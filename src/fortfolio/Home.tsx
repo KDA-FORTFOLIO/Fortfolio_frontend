@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { debugUser, logout } from '../api'
 import { I, cl, sg, swon, won } from './display.ts'
 
 interface HoldingRow {
@@ -101,6 +102,7 @@ function AssetSheet({ view }: { view: HomeView }) {
         <button type="button" className="row1" data-a="go:conf">
           <Icon paths={I.build} size={18} />마을 이름·공개<small>{scope}</small><Icon paths={I.fwd} size={14} />
         </button>
+        {!debugUser && <button type="button" className="row1" onClick={logout}>로그아웃</button>}
       </div>
     </div>
   )

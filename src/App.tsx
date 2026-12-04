@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react'
+import { ApiError, debugUser, getMe, getToken, logout } from './api'
+import EnterScreen from './EnterScreen'
 import Home, { type HomeView } from './fortfolio/Home'
 import ConnectedPortfolio from './fortfolio/ConnectedPortfolio'
 
@@ -7,11 +10,41 @@ export type Frame = { revision: number; webview: boolean; toast: string } & (
   | { kind: 'markup'; markup: string }
 )
 
-export default function App({ frame }: { frame?: Frame }) {
+type Screen = 'checking' | 'offline' | 'enter' | 'app'
+
+export default function App({ frame, onReady }: { frame?: Frame; onReady: () => void }) {
+  const [screen, setScreen] = useState<Screen>(() => debugUser ? 'app' : getToken() ? 'checking' : 'enter')
+  const [welcome, setWelcome] = useState('')
+
+  useEffect(() => {
+    if (screen !== 'checking') return
+    const controller = new AbortController()
+    getMe(controller.signal).then(
+      () => setScreen('app'),
+      error => {
+        // 401은 api()가 토큰을 지우고 입장 화면으로 보내요. 그 밖의 실패는 토큰을 남겨요.
+        if (controller.signal.aborted || (error instanceof ApiError && error.status === 401)) return
+        setScreen('offline')
+      },
+    )
+    return () => controller.abort()
+  }, [screen])
+
+  // 시제품은 flushSync로 그려서 effect가 끝난 뒤에 시작해야 해요.
+  useEffect(() => {
+    if (screen === 'app') queueMicrotask(onReady)
+  }, [screen, onReady])
+
+  useEffect(() => {
+    if (!welcome) return
+    const timer = setTimeout(() => setWelcome(''), 3000)
+    return () => clearTimeout(timer)
+  }, [welcome])
+
   const statusBar = <div className="sb"><span>9:41</span><span>키움</span></div>
   return (
     <>
-      <nav id="side" aria-label="시제품 바로 가기">
+      {screen === 'app' && <nav id="side" aria-label="시제품 바로 가기">
         <b>게임</b>
         <button type="button" data-j="start">시작 화면</button>
         <button type="button" data-j="home">내 마을</button>
@@ -23,10 +56,34 @@ export default function App({ frame }: { frame?: Frame }) {
         <button type="button" data-j="market" id="mk">장 시간</button>
         <button type="button" data-j="full">학습 모두 열기</button>
         <button type="button" data-j="reset">처음부터</button>
-      </nav>
+      </nav>}
       <div id="wrap">
         <div id="app">
-          {frame && (
+          {screen !== 'app' && (
+            <div className="ff">
+              <div className="ff-phone">
+                {statusBar}
+                <div className="ff-host">FortFolio</div>
+                {screen === 'enter' ? (
+                  <EnterScreen onEnter={({ nickname, created }) => {
+                    if (created) setWelcome(`${nickname}님, 환영해요`)
+                    setScreen('app')
+                  }} />
+                ) : screen === 'checking' ? (
+                  <div className="pg" aria-busy="true"><span className="mut ctr" role="status">불러오는 중이에요</span></div>
+                ) : (
+                  <>
+                    <div className="pg"><span className="mut ctr" role="alert">서버에 연결하지 못했어요</span></div>
+                    <div className="pf">
+                      <button type="button" className="ff-btn ff-btn--flat" onClick={logout}>로그아웃</button>
+                      <button type="button" className="ff-btn ff-btn--pri" onClick={() => setScreen('checking')}>다시 시도</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+          {screen === 'app' && frame && (
             <div className="ff">
               {frame.kind === 'markup' ? (
                 <div key={frame.revision} className="ff-phone" dangerouslySetInnerHTML={{
@@ -39,6 +96,7 @@ export default function App({ frame }: { frame?: Frame }) {
                   {frame.toast && <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: frame.toast }} />}
                 </div>
               )}
+              {welcome && <div className="toast welcome" role="status">{welcome}</div>}
             </div>
           )}
         </div>

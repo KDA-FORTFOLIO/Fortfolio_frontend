@@ -11,8 +11,8 @@ npm run dev
 
 - 게임은 [기본 주소](http://127.0.0.1:5173/), 진지 모드는 [포트폴리오 진입점](http://127.0.0.1:5173/?entry=portfolio)에서 열어요.
 - 데스크톱 미리보기에는 화면 이동 메뉴가 있어요. `?webview=1`로 메뉴와 가상 상태 바를 숨기고, `?time=day` 또는 `?time=night`로 마을 조명을 고정할 수 있어요.
-- 서버 없이도 튜토리얼, 가상 거래, 학습, 스트레스 테스트 예시를 체험할 수 있어요. 게임 진행은 브라우저에 저장해요.
-- 연결된 계좌를 확인하려면 `.env.example`을 `.env.local`로 복사하고 개발용 사용자 ID와 API 주소를 지정하세요. 백엔드의 `CORS_ORIGINS`에 프런트 주소가 있어야 해요. 진지 모드에서 `GET /portfolio/me`의 잔고를 조회하고, 스트레스 테스트는 예시 계좌로 전환해서 체험해요. `?entry=portfolio&demo=1`로 예시 계좌를 바로 열 수 있어요.
+- 앱을 열면 닉네임과 PIN으로 입장해요. 서버 없이 튜토리얼, 가상 거래, 학습, 스트레스 테스트 예시를 체험하려면 `VITE_DEBUG_USER_ID`를 설정해 입장 화면을 건너뛰세요. 게임 진행은 브라우저에 저장해요.
+- API 주소는 `.env.example`을 `.env.local`로 복사해 지정하세요. 백엔드의 `CORS_ORIGINS`에 프런트 주소가 있어야 해요. 진지 모드에서 `GET /portfolio/me`의 잔고를 조회하고, 스트레스 테스트는 예시 계좌로 전환해서 체험해요. `?entry=portfolio&demo=1`로 예시 계좌를 바로 열 수 있어요.
 - 12월 4일 시제품을 기준으로 홈·자산 시트는 React 컴포넌트로 옮겼고, 나머지 화면은 시제품 마크업과 동작을 가져왔어요. 코드는 `src/fortfolio/`에 있어요.
 
 ---
@@ -38,29 +38,42 @@ npm run dev
 
 ## 2. 붙이는 방법
 
-1. **`api.ts`(또는 지금은 `api.js`)를 하나 만들어요.** `fetch`와 응답 타입만 담아요. 지금 화면에 붙일 때 쓰고, React로 옮길 때 그대로 가져가요.
+1. **요청은 `src/api.ts`를 거쳐요.** `fetch`와 응답 타입만 담아요. 새 API는 `api<T>(path, options)`로 추가하면 인증 헤더와 401 처리가 따라와요.
 2. **`data.js`의 예시값을 API 응답으로 바꿔요.** 데이터를 공급하는 부분만 바꾸고 화면 코드는 건드리지 않아요.
-3. **`localStorage`에는 화면 상태만 남겨요.** 보유 종목이나 돈 같은 게임 데이터는 서버에서 받아요.
+3. **`localStorage`에는 입장 토큰과 화면 상태만 남겨요.** 보유 종목이나 돈 같은 게임 데이터는 서버에서 받아요.
 
-```js
-const API = "http://localhost:8000/api/v1"; // Render 주소로 바꿔서 배포
-const USER = "dev-yourname";                // 로그인 전까지 쓰는 임시 사용자 ID
+```ts
+import { api, type Portfolio } from './api'
 
-export async function api(path, options = {}) {
-  const response = await fetch(API + path, {
-    ...options,
-    headers: { "Content-Type": "application/json", "X-Debug-User-ID": USER, ...options.headers },
-  });
-  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
-  return response.json();
-}
+const portfolio = await api<Portfolio>('/portfolio/me')
 ```
 
+### 입장 API
+
+회원가입 화면은 따로 없어요. 닉네임과 숫자 4자리 PIN을 받는 입장 화면(`src/EnterScreen.tsx`) 하나예요.
+
+`POST /api/v1/auth/enter`, 요청: `{"nickname": "개미왕", "pin": "1234"}`
+
+| 응답 | 뜻 | 화면 문구 |
+|---|---|---|
+| 200 `{"nickname", "token", "created"}` | 처음 쓰는 닉네임이면 등록(`created: true`), 있으면 로그인(`false`) | 등록이면 "OOO님, 환영해요" |
+| 401 | 이미 있는 닉네임인데 PIN이 틀림 | 이미 쓰는 닉네임이거나 PIN이 틀렸어요 |
+| 429 | PIN을 5번 틀려 15분 잠김 | 잠시 후 다시 시도해 주세요 |
+| 422 | 형식 오류. 닉네임은 한글·영문·숫자·`_` 2–16자, PIN은 숫자 4자리 | 닉네임은 한글·영문·숫자·_ 2–16자, PIN은 숫자 4자리예요 |
+
+`GET /api/v1/auth/me`(토큰 필요) → `{"nickname": "개미왕"}`. 앱을 열 때 저장된 토큰이 유효한지 확인해요.
+
+- **토큰:** `localStorage`의 `token`에 저장하고, 요청마다 `Authorization: Bearer <token>`으로 보내요.
+- **401:** 토큰을 지우고 입장 화면으로 보내요. 다른 기기에서 같은 닉네임으로 들어가면 예전 토큰은 401이 나요.
+- **연결 실패:** 앱을 열 때 서버에 닿지 않으면 토큰은 남기고 "다시 시도"를 보여줘요.
+- **로그아웃:** 홈 자산 시트 맨 아래와 내 포트폴리오 상단에 있어요. 토큰만 지우고, 브라우저에 저장한 게임 진행은 남아요.
+- **플레이어 ID:** 닉네임이 곧 ID예요. 포트폴리오의 `owner_id`, 공격 상대 `defender_id`에 닉네임이 들어가요.
+- **로컬 개발:** `.env.local`에 `VITE_DEBUG_USER_ID`를 넣으면 토큰 대신 `X-Debug-User-ID` 헤더를 붙이고 입장 화면을 건너뛰어요. 배포 빌드에는 넣지 마세요.
+
 **알아둘 규칙**
-- **임시 로그인:** 모든 요청에 `X-Debug-User-ID` 헤더를 붙여요. 정식 로그인 전까지 쓰는 개발용 사용자 구분값이에요. 없으면 401이 나요.
 - **숫자는 문자열로 와요** (`"209000"`). 돈 계산 정확도 때문이에요. 화면에 보여줄 때만 `Number()`로 바꿔요.
 - **`seed`는 그대로 쓰지 마세요.** JS 숫자 범위를 넘어서 값이 틀어져요. 화면에 쓸 일도 없어요.
-- **CORS:** 프론트를 여는 주소(예: `http://localhost:5500`)를 백엔드 `CORS_ORIGINS`에 넣어야 브라우저가 요청을 막지 않아요. 주소를 알려주면 백엔드에서 추가할게요.
+- **CORS:** 프론트를 여는 주소(예: `http://localhost:5173`)를 백엔드 `CORS_ORIGINS`에 넣어야 브라우저가 요청을 막지 않아요. 주소를 알려주면 백엔드에서 추가할게요.
 - **전체 형식:** 백엔드를 로컬에서 띄우면 `http://localhost:8000/docs`에 모든 API와 필드가 나와요. 필드명은 이걸 기준으로 해요. 나중에 여기서 TS 타입을 자동으로 뽑을 수 있어요(`openapi-typescript`).
 
 ## 3. 포트폴리오 조회 (홈·자산 시트)
@@ -136,7 +149,7 @@ export async function api(path, options = {}) {
 
 ### 4-1. 공격: `POST /api/v1/attacks`
 
-요청: `{"defender_id": "상대 사용자 ID", "card_code": "tightening_shock"}`
+요청: `{"defender_id": "상대 닉네임", "card_code": "tightening_shock"}`
 
 ```json
 {
@@ -231,4 +244,4 @@ export async function api(path, options = {}) {
 - 플레이어 현금, 매수·매도 주문
 - 섹터별 시가총액 상위 10개, 종목 검색
 - 튜토리얼(굳건주식), 퀘스트와 진행 상황
-- 정식 로그인
+- 키움 계정 로그인 연동

@@ -8,9 +8,17 @@ import './fortfolio/app.css'
 
 const root = createRoot(document.getElementById('root')!)
 
+let started = false
+
+// 시제품은 전역 이벤트를 등록하므로 입장한 뒤에 한 번만 시작해요.
+function start() {
+  if (started) return
+  started = true
+  startFortfolio(render)
+}
+
 function render(frame?: Frame) {
-  flushSync(() => root.render(<App frame={frame} />))
+  flushSync(() => root.render(<App frame={frame} onReady={start} />))
 }
 
 render()
-startFortfolio(render)

@@ -88,3 +88,7 @@
 .ins{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:14px}.ins li{counter-increment:n;display:grid;grid-template-columns:22px 1fr;gap:2px 8px}.ins li:before{content:counter(n);grid-row:span 2;width:20px;height:20px;border-radius:99px;background:var(--brand-soft);color:var(--brand);font-size:11px;font-weight:700;display:grid;place-items:center}.ins span{font-size:12px;color:var(--ink-muted);line-height:1.5}
 .ln.al{grid-template-columns:minmax(0,1fr) auto auto;gap:0 12px}.al>span:nth-child(2){display:flex;align-items:baseline;gap:5px;font-size:11px;color:var(--ink-muted)}.al>span:nth-child(2)>b{font-size:15px}.al .ff-btn{width:auto;white-space:nowrap}
 .wide .bars div{grid-template-columns:96px 1fr 50px}
+/* 입장 */
+.enter{flex:1;min-height:0;display:flex;flex-direction:column}.enter .srch:focus-within{outline:2px solid var(--focus)}.enter-err{font-size:12px;font-weight:700;color:var(--up)}[data-webview] .ff .enter input{font-size:16px}
+.ff .ff-host .logout{all:unset;margin-left:auto;cursor:pointer;font-size:12px;color:var(--ink-muted)}.ff .ff-host .logout:focus-visible{outline:2px solid var(--focus)}
+.ff{position:relative}.toast.welcome{top:auto;bottom:120px;z-index:30;justify-content:center;pointer-events:none}

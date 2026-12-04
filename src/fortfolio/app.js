@@ -7,7 +7,9 @@ const REWARD=100000,KEY='ff1203',NAMES=['하늘 마을 12','노을 마을 34','�
 const params = new URLSearchParams(location.search);
 const webview = params.get('webview') === '1' ||
   (!params.has('webview') && matchMedia('(max-width: 560px)').matches);
-const connectedAccount = Boolean(import.meta.env.VITE_DEBUG_USER_ID) && params.get('demo') !== '1';
+const connectedAccount = params.get('demo') !== '1';
+// 입장 화면에도 적용되도록 시작 전에 붙인다
+if(webview)document.documentElement.dataset.webview='';
 
 /** @param {(frame: import('../App').Frame) => void} render */
 export function startFortfolio(render) {
@@ -340,7 +342,6 @@ if(webview){
  app.addEventListener('touchcancel',finish,{passive:true});
 }
 function fit(){document.documentElement.style.setProperty('--z',innerWidth<=560?Math.min(1.4,(innerWidth-16)/270):Math.max(.9,Math.min(1.7,(innerHeight-24)/560,(innerWidth-200)/270)));draw()}
-if(webview)document.documentElement.dataset.webview='';
 addEventListener('resize',webview?coach:fit);
 {const f=params.get('time'),h=new Date().getHours();document.documentElement.dataset.ffTime=f||(h<6||h>=18?'night':'day')}
 if (params.get('entry') === 'portfolio')R={s:'pf'};

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ApiError, getMyPortfolio, type Portfolio } from '../api'
+import { ApiError, debugUser, getMyPortfolio, logout, type Portfolio } from '../api'
 import { won } from './display.ts'
 
 type AccountState =
@@ -32,7 +32,10 @@ export default function ConnectedPortfolio() {
 
   return (
     <>
-      <div className="ff-host">내 포트폴리오</div>
+      <div className="ff-host">
+        내 포트폴리오
+        {!debugUser && <button type="button" className="logout r" onClick={logout}>로그아웃</button>}
+      </div>
       <div className="pg" aria-busy={account.status === 'loading'}>
         {portfolio && (
           <section className="ff-card2">

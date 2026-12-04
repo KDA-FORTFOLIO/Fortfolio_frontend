@@ -1,6 +1,8 @@
 // fetch와 응답 타입만 둬요. 필드명 기준은 백엔드 http://localhost:8000/docs
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'
-const USER = import.meta.env.VITE_DEBUG_USER_ID ?? 'dev-yourname'
+const TOKEN_KEY = 'token'
+// 값이 있으면 토큰 대신 X-Debug-User-ID를 쓰고 입장 화면을 건너뛰어요(로컬 개발용).
+export const debugUser: string = import.meta.env.VITE_DEBUG_USER_ID ?? ''
 
 export class ApiError extends Error {
   readonly status: number
@@ -12,14 +14,54 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+export const getToken = () => localStorage.getItem(TOKEN_KEY)
+
+// 새로 열면 App이 토큰이 없는 것을 보고 입장 화면을 띄워요. 시제품의 타이머와 화면 상태도 함께 초기화돼요.
+export function logout() {
+  localStorage.removeItem(TOKEN_KEY)
+  location.reload()
+}
+
+async function request<T>(path: string, options: RequestInit, auth: Record<string, string>): Promise<T> {
   const response = await fetch(API + path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', 'X-Debug-User-ID': USER, ...options.headers },
+    headers: { 'Content-Type': 'application/json', ...auth, ...options.headers },
   })
   if (!response.ok) throw new ApiError(response.status, `${response.status} ${await response.text()}`)
   return response.json()
 }
+
+export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = debugUser ? null : getToken()
+  const auth: Record<string, string> = {}
+  if (debugUser) auth['X-Debug-User-ID'] = debugUser
+  else if (token) auth.Authorization = `Bearer ${token}`
+  try {
+    return await request<T>(path, options, auth)
+  } catch (error) {
+    // 늦게 도착한 예전 토큰의 401이 새 토큰을 지우지 않게, 보낸 토큰이 그대로일 때만 내보내요.
+    if (error instanceof ApiError && error.status === 401 && token && getToken() === token) logout()
+    throw error
+  }
+}
+
+export interface Me {
+  nickname: string
+}
+
+export interface Entered extends Me {
+  token: string
+  created: boolean
+}
+
+// 처음 쓰는 닉네임이면 등록, 있으면 로그인. 여기의 401은 PIN 오류라 api()를 거치지 않아요.
+export async function enter(nickname: string, pin: string) {
+  const entered = await request<Entered>('/auth/enter', { method: 'POST', body: JSON.stringify({ nickname, pin }) }, {})
+  localStorage.setItem(TOKEN_KEY, entered.token)
+  return entered
+}
+
+export const getMe = (signal?: AbortSignal) => api<Me>('/auth/me', { signal })
 
 // 숫자는 문자열로 와요. 화면에 보여줄 때만 Number()로 바꿔요.
 type Decimal = string
