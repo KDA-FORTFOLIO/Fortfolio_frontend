@@ -110,4 +110,39 @@ export interface Prices {
 // 한 번에 최대 50개. 키움 키가 없는 서버는 503이거나 quotes가 비어 와요.
 export const getPrices = (symbols: string[]) => api<Prices>('/prices?symbols=' + symbols.join(','))
 
+export interface Candle {
+  time: string
+  open: Decimal
+  high: Decimal
+  low: Decimal
+  close: Decimal
+  volume: Decimal
+}
+
+export interface Chart {
+  symbol: string
+  interval: 'minute' | 'day'
+  as_of: string
+  candles: Candle[]
+}
+
+// 오래된 것부터 와요. 분봉은 약 2거래일치예요.
+export const getChart = (symbol: string) => api<Chart>('/charts/' + symbol)
+
+export interface Stock {
+  symbol: string
+  name: string
+  market: string
+  sector_code: string
+  sector_name: string
+  group_code: string
+  group_name: string
+  market_cap: number | null
+  market_cap_as_of: string | null
+}
+
+// 시가총액 큰 순서예요. q는 이름 일부나 코드 앞자리, 다음 페이지는 offset만큼 건너뛰어요.
+export const getStocks = (params: { q?: string; sector_code?: string; limit: number; offset: number }) =>
+  api<Stock[]>('/stocks?' + new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)])))
+
 export const getMyPortfolio =(signal?: AbortSignal) => api<Portfolio>('/portfolio/me', { signal })
