@@ -34,4 +34,6 @@ function village(hold,{top=96,width=96,act,home=false}={}){
  const tags=bs.filter(b=>b.h[3]!=null).map(b=>`<span class="vtag ${cl(r1(b.h[3]))}" data-i="${b.i}" style="--n:${b.i};left:${b.cx/10}%;top:${Math.max(4,(b.cy-(348-b.roof)*b.k)/8.4)}%">${sg(b.h[3])}</span>`).join('');
  return `<div class="ff-vlg" role="img" aria-label="건물 ${bs.length}채" style="top:${top}px;left:${(100-width)/2}%;width:${width}%;aspect-ratio:1000/840"><svg viewBox="0 0 1000 840" aria-hidden="true">${g}</svg>${bh}${tags}</div>`}
 
-export { secColor, village };
+const SAMPLE=[["삼성전자","it",22],["SK하이닉스","it",14],["현대차","mobility",10],["KB금융","finance",9],["셀트리온","health",8],["HD현대중공업","industrial",7],["NAVER","media",6],["POSCO홀딩스","materials",6],["LG화학","energy",5],["아모레퍼시픽","consumer",5],["신한지주","finance",4],["기아","mobility",4]];
+
+export { SAMPLE, secColor, village };

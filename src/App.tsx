@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError, debugUser, getMe, getToken, logout } from './api'
-import EnterScreen from './EnterScreen'
+import EnterScreen, { Gate } from './EnterScreen'
 import Home, { type HomeView } from './fortfolio/Home'
 import ConnectedPortfolio from './fortfolio/ConnectedPortfolio'
 
@@ -70,15 +70,14 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
                     setScreen('app')
                   }} />
                 ) : screen === 'checking' ? (
-                  <div className="pg" aria-busy="true"><span className="mut ctr" role="status">불러오는 중이에요</span></div>
+                  <Gate pose="hello" title="불러오는 중이에요" busy />
                 ) : (
-                  <>
-                    <div className="pg"><span className="mut ctr" role="alert">서버에 연결하지 못했어요</span></div>
-                    <div className="pf">
+                  <Gate pose="worry" title={<>서버에 연결하지<br />못했어요</>}>
+                    <div className="row2" role="alert">
                       <button type="button" className="ff-btn ff-btn--flat" onClick={logout}>로그아웃</button>
                       <button type="button" className="ff-btn ff-btn--pri" onClick={() => setScreen('checking')}>다시 시도</button>
                     </div>
-                  </>
+                  </Gate>
                 )}
               </div>
             </div>

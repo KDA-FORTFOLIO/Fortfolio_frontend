@@ -1,6 +1,6 @@
 import { ACCTS, CARD, CH, ICON, IMP, K, MIX, MW, PRACTICE, SCN, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
 import { I, ic, won, swon, r1, sg, cl, esc, r100 } from './display.ts';
-import { secColor, village } from './village.js';
+import { secColor, SAMPLE, village } from './village.js';
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
 const REWARD=100000,KEY='ff1203',NAMES=['하늘 마을 12','노을 마을 34','바다 마을 08','별빛 마을 57'];
@@ -10,6 +10,9 @@ const webview = params.get('webview') === '1' ||
 const connectedAccount = params.get('demo') !== '1';
 // 입장 화면에도 적용되도록 시작 전에 붙인다
 if(webview)document.documentElement.dataset.webview='';
+{const f=params.get('time'),h=new Date().getHours();document.documentElement.dataset.ffTime=f||(h<6||h>=18?'night':'day')}
+const zoom=()=>document.documentElement.style.setProperty('--z',innerWidth<=560?Math.min(1.4,(innerWidth-16)/270):Math.max(.9,Math.min(1.7,(innerHeight-24)/560,(innerWidth-200)/270)));
+if(!webview){zoom();addEventListener('resize',zoom)}
 
 /** @param {(frame: import('../App').Frame) => void} render */
 export function startFortfolio(render) {
@@ -45,7 +48,7 @@ const holdList=h=>`<div class="hold">${h.map(x=>`<div><i style="background:${sec
 const hitList=(f,h)=>{const W=r100(h.map(x=>x[2]));return `<div>${h.map((x,i)=>[...x,W[i],impact(f,x[0],x[1])]).sort((a,b)=>a[2]*a[4]-b[2]*b[4]).map(x=>ln(x[0],reason(f,x[1],x[4]),`<b class="${cl(x[4])}">${sg(x[4])}</b>`,`<small>비중 ${x[3]}%</small>`)).join('')}</div>`};
 // ── 게임 화면
 const V={};
-V.start=()=>host('FortFolio','')+`<div class="ff-stage ff-hero"><div class="ff-village">${village([["삼성전자","it",22],["SK하이닉스","it",14],["현대차","mobility",10],["KB금융","finance",9],["셀트리온","health",8],["HD현대중공업","industrial",7],["NAVER","media",6],["POSCO홀딩스","materials",6],["LG화학","energy",5],["아모레퍼시픽","consumer",5],["신한지주","finance",4],["기아","mobility",4]],{top:40})}<span class="ff-vtag">예시 마을</span></div><div class="foot"><h2>위기를 공략하며<br>내 마을을 키워요</h2>${btn('시작하기','begin')}</div></div>`;
+V.start=()=>host('FortFolio','')+`<div class="ff-stage ff-hero"><div class="ff-village">${village(SAMPLE,{top:40})}<span class="ff-vtag">예시 마을</span></div><div class="foot"><h2>위기를 공략하며<br>내 마을을 키워요</h2>${btn('시작하기','begin')}</div></div>`;
 const homeScreen = () => {
  const open = R.s === 'acct';
  const holdings = held();
@@ -341,9 +344,8 @@ if(webview){
  app.addEventListener('touchend',finish,{passive:false});
  app.addEventListener('touchcancel',finish,{passive:true});
 }
-function fit(){document.documentElement.style.setProperty('--z',innerWidth<=560?Math.min(1.4,(innerWidth-16)/270):Math.max(.9,Math.min(1.7,(innerHeight-24)/560,(innerWidth-200)/270)));draw()}
+function fit(){zoom();draw()}
 addEventListener('resize',webview?coach:fit);
-{const f=params.get('time'),h=new Date().getHours();document.documentElement.dataset.ffTime=f||(h<6||h>=18?'night':'day')}
 if (params.get('entry') === 'portfolio')R={s:'pf'};
 else if(S.began&&S.tut==null)R={s:'home'};
 else if(S.tut!=null)resume();

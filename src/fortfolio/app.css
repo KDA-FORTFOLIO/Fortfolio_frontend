@@ -88,7 +88,12 @@
 .ins{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:14px}.ins li{counter-increment:n;display:grid;grid-template-columns:22px 1fr;gap:2px 8px}.ins li:before{content:counter(n);grid-row:span 2;width:20px;height:20px;border-radius:99px;background:var(--brand-soft);color:var(--brand);font-size:11px;font-weight:700;display:grid;place-items:center}.ins span{font-size:12px;color:var(--ink-muted);line-height:1.5}
 .ln.al{grid-template-columns:minmax(0,1fr) auto auto;gap:0 12px}.al>span:nth-child(2){display:flex;align-items:baseline;gap:5px;font-size:11px;color:var(--ink-muted)}.al>span:nth-child(2)>b{font-size:15px}.al .ff-btn{width:auto;white-space:nowrap}
 .wide .bars div{grid-template-columns:96px 1fr 50px}
-/* 입장 */
-.enter{flex:1;min-height:0;display:flex;flex-direction:column}.enter .srch:focus-within{outline:2px solid var(--focus)}.enter-err{font-size:12px;font-weight:700;color:var(--up)}[data-webview] .ff .enter input{font-size:16px}
+/* 입장. 시작 화면(.ff-hero)과 같은 마을과 아래 패널 */
+.ff-hero.gate .foot{grid-template-columns:minmax(0,1fr);gap:10px;padding-top:56px}.ff-hero.gate .foot::before{-webkit-mask-image:linear-gradient(transparent,#000 48px);mask-image:linear-gradient(transparent,#000 48px);background:linear-gradient(transparent,color-mix(in srgb,var(--surface) 80%,transparent) 36px,var(--surface) 76px)}[data-ff-time="night"] .ff-hero.gate .foot::before{background:linear-gradient(transparent,rgba(13,19,46,.84) 36px,#0d132e 76px)}.gate-t{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}.ff .ff-hero.gate .foot h2{align-self:center;font-size:20px;white-space:nowrap;min-width:0}.ff-hero.gate .ff-vlg{top:max(12px,50% - 270px)!important}.gate-t img{flex:none;width:76px;aspect-ratio:1;margin:-32px -6px -6px 0}
+.enter{display:grid;gap:8px}.enter .srch{border:1.5px solid var(--line);border-radius:14px;height:44px}.enter input::placeholder{color:var(--ink-muted)}.enter .srch:focus-within{border-color:var(--ink)}.ff .enter input:focus-visible{outline:0}.ff .enter .ff-btn{width:100%;margin-top:4px}.enter>.mut,.enter-err{margin:0 4px;line-height:16px}
+.enter .dots{display:flex;gap:7px;pointer-events:none}.dots i{width:9px;height:9px;border-radius:50%;background:var(--track)}.dots i.f{background:var(--brand)}
+.enter .pin input{color:transparent;caret-color:transparent}.enter .pin input::selection{background:transparent}
+.enter-err{font-size:11px;font-weight:700;color:var(--up)}[data-webview] .ff .enter input{font-size:16px}
+[data-ff-time="night"] .enter>.mut{color:#cfd8ff}[data-ff-time="night"] .enter-err{color:#ff9a94}
 .ff .ff-host .logout{all:unset;margin-left:auto;cursor:pointer;font-size:12px;color:var(--ink-muted)}.ff .ff-host .logout:focus-visible{outline:2px solid var(--focus)}
 .ff{position:relative}.toast.welcome{top:auto;bottom:120px;z-index:30;justify-content:center;pointer-events:none}
