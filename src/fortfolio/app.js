@@ -21,6 +21,8 @@ let revision = 0;
 let samplePortfolio = false;
 const fresh=()=>({name:NAMES[0],scope:'전체 공개',cash:10000,hold:{},px:Object.fromEntries(Object.entries(STOCKS).map(([k,v])=>[k,v[2]])),done:{},log:[],atks:null,atk:null,ch:[],v:2,tut:null,began:false,real:0,market:true,presets:[],ser:null});
 let S=fresh();try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');S={...fresh(),...o};if(o.tut>=10&&o.v!==2)S={...fresh(),began:true,tut:0}}catch{}
+// 저장된 실제 가격에 맞는 등락률도 함께 불러와요. 없으면 첫 시세가 올 때까지 예시 등락률이 붙어요.
+for(const c in S.rt)if(STOCKS[c])STOCKS[c][3]=S.rt[c];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 let R={s:'start'},ses=null,toastMsg='',timer=0;
 // 실제 시세(백엔드 /prices, 키움). 받은 종목은 예시 가격 대신 이 값을 써요. 못 받으면 예시 가격 그대로예요.
@@ -28,7 +30,7 @@ const live=new Set();
 function loadPrices(first){
  if(document.hidden&&!first)return; // 백그라운드 탭에서 열려도 첫 시세는 받아요
  getPrices(Object.values(STOCKS).map(v=>v[4]).filter(Boolean)).then(({quotes})=>{
-  for(const q of quotes){const c=Object.keys(STOCKS).find(k=>STOCKS[k][4]===q.symbol);STOCKS[c][2]=S.px[c]=Number(q.price);STOCKS[c][3]=Number(q.change_rate??0);live.add(c)}
+  for(const q of quotes){const c=Object.keys(STOCKS).find(k=>STOCKS[k][4]===q.symbol);STOCKS[c][2]=S.px[c]=Number(q.price);(S.rt??={})[c]=STOCKS[c][3]=Number(q.change_rate??0);live.add(c)}
   if(!quotes.length)return;
   save();
   // 홈은 다시 그리면 3D 건물을 새로 띄우고, 주문 중이거나 검색 중이면 입력이 끊겨서 처음과 매매 화면만 다시 그려요.
