@@ -2,12 +2,22 @@
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'
 const USER = import.meta.env.VITE_DEBUG_USER_ID ?? 'dev-yourname'
 
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(API + path, {
     ...options,
     headers: { 'Content-Type': 'application/json', 'X-Debug-User-ID': USER, ...options.headers },
   })
-  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
+  if (!response.ok) throw new ApiError(response.status, `${response.status} ${await response.text()}`)
   return response.json()
 }
 
@@ -40,4 +50,4 @@ export interface Portfolio {
   holdings: Holding[]
 }
 
-export const getMyPortfolio = () => api<Portfolio>('/portfolio/me')
+export const getMyPortfolio = (signal?: AbortSignal) => api<Portfolio>('/portfolio/me', { signal })

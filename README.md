@@ -5,21 +5,21 @@ React + TypeScript + Vite.
 ## 시작하기
 
 ```bash
-npm install
-cp .env.example .env   # VITE_DEBUG_USER_ID를 내 이름으로 바꿔요
-npm run dev            # http://localhost:5173
+npm ci
+npm run dev
 ```
 
-- 백엔드를 로컬에서 띄워야 해요(`http://localhost:8000`). 백엔드 `.env`의 `CORS_ORIGINS`에 `http://localhost:5173`이 있어야 요청이 막히지 않아요.
-- 처음 열면 `GET /portfolio/me` 결과를 보여주는 임시 화면이 떠요. 404가 나오면 저장된 포트폴리오가 없는 거예요(아래 3번 참고).
-- API 호출과 응답 타입은 [`src/api.ts`](src/api.ts)에 있어요.
-- 시제품(`ux/fortfolio/`)은 이 레포의 `ux/fortfolio/`에 두고, 홈 + 자산 시트부터 `src/`로 옮겨요.
+- 게임은 [기본 주소](http://127.0.0.1:5173/), 진지 모드는 [포트폴리오 진입점](http://127.0.0.1:5173/?entry=portfolio)에서 열어요.
+- 데스크톱 미리보기에는 화면 이동 메뉴가 있어요. `?webview=1`로 메뉴와 가상 상태 바를 숨기고, `?time=day` 또는 `?time=night`로 마을 조명을 고정할 수 있어요.
+- 서버 없이도 튜토리얼, 가상 거래, 학습, 스트레스 테스트 예시를 체험할 수 있어요. 게임 진행은 브라우저에 저장해요.
+- 연결된 계좌를 확인하려면 `.env.example`을 `.env.local`로 복사하고 개발용 사용자 ID와 API 주소를 지정하세요. 백엔드의 `CORS_ORIGINS`에 프런트 주소가 있어야 해요. 진지 모드에서 `GET /portfolio/me`의 잔고를 조회하고, 스트레스 테스트는 예시 계좌로 전환해서 체험해요. `?entry=portfolio&demo=1`로 예시 계좌를 바로 열 수 있어요.
+- 12월 4일 시제품을 기준으로 홈·자산 시트는 React 컴포넌트로 옮겼고, 나머지 화면은 시제품 마크업과 동작을 가져왔어요. 코드는 `src/fortfolio/`에 있어요.
 
 ---
 
 # FortFolio 프론트 연동 가이드
 
-프론트(지금 `ux/fortfolio/` 시제품)를 백엔드에 붙일 때 읽는 문서예요. 아래 응답 예시는 2026-12-04 로컬 서버에서 실제 키움 시세로 받은 값이에요.
+프론트(지금 `ux/fortfolio/` 시제품)를 백엔드에 붙일 때 읽는 문서예요. 아래는 후속 API 연동 가이드예요. 응답 예시는 2026-12-04 로컬 서버에서 실제 키움 시세로 받은 값이에요.
 
 ## 1. 정한 방향
 
