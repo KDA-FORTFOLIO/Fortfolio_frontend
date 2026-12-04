@@ -92,4 +92,22 @@ export interface Portfolio {
   holdings: Holding[]
 }
 
-export const getMyPortfolio = (signal?: AbortSignal) => api<Portfolio>('/portfolio/me', { signal })
+export interface Quote {
+  symbol: string
+  price: Decimal
+  change: Decimal | null
+  change_rate: Decimal | null
+  as_of: string
+  source: 'rest' | 'realtime'
+}
+
+export interface Prices {
+  quotes: Quote[]
+  missing: string[]
+  realtime: boolean
+}
+
+// 한 번에 최대 50개. 키움 키가 없는 서버는 503이거나 quotes가 비어 와요.
+export const getPrices = (symbols: string[]) => api<Prices>('/prices?symbols=' + symbols.join(','))
+
+export const getMyPortfolio =(signal?: AbortSignal) => api<Portfolio>('/portfolio/me', { signal })

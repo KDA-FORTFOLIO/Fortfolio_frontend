@@ -1,6 +1,7 @@
 import { ACCTS, CARD, CH, ICON, IMP, K, MIX, MW, PRACTICE, SCN, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
 import { I, ic, won, swon, r1, sg, cl, esc, r100 } from './display.ts';
 import { secColor, SAMPLE, village } from './village.js';
+import { getPrices } from '../api';
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
 const REWARD=100000,KEY='ff1203',NAMES=['하늘 마을 12','노을 마을 34','바다 마을 08','별빛 마을 57'];
@@ -22,6 +23,19 @@ const fresh=()=>({name:NAMES[0],scope:'전체 공개',cash:10000,hold:{},px:Obje
 let S=fresh();try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');S={...fresh(),...o};if(o.tut>=10&&o.v!==2)S={...fresh(),began:true,tut:0}}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 let R={s:'start'},ses=null,toastMsg='',timer=0;
+// 실제 시세(백엔드 /prices, 키움). 받은 종목은 예시 가격 대신 이 값을 써요. 못 받으면 예시 가격 그대로예요.
+const live=new Set();
+function loadPrices(first){
+ if(document.hidden&&!first)return; // 백그라운드 탭에서 열려도 첫 시세는 받아요
+ getPrices(Object.values(STOCKS).map(v=>v[4]).filter(Boolean)).then(({quotes})=>{
+  for(const q of quotes){const c=Object.keys(STOCKS).find(k=>STOCKS[k][4]===q.symbol);STOCKS[c][2]=S.px[c]=Number(q.price);STOCKS[c][3]=Number(q.change_rate??0);live.add(c)}
+  if(!quotes.length)return;
+  save();
+  // 홈은 다시 그리면 3D 건물을 새로 띄우고, 주문 중이거나 검색 중이면 입력이 끊겨서 처음과 매매 화면만 다시 그려요.
+  if(first?R.s!=='ses':(R.s==='trade'||R.s==='stock')&&!R.o&&document.activeElement?.id!=='q')draw();
+ },()=>{});
+}
+setInterval(loadPrices,60000);
 // ── 계산
 const held=()=>Object.entries(S.hold).map(([k,h])=>({k,n:STOCKS[k][0],s:STOCKS[k][1],q:h.q,a:h.a,p:S.px[k],v:h.q*S.px[k]})).sort((a,b)=>b.v-a.v);
 const bld=()=>held().reduce((a,h)=>a+h.v,0),cost=()=>held().reduce((a,h)=>a+h.q*h.a,0),tot=()=>bld()+S.cash;
@@ -267,7 +281,7 @@ function draw() {
 function nav(r){toastMsg='';R=r;save();draw()}
 function toast(a,b=''){toastMsg=`<div class="toast" role="status"><span>${a}</span><span>${b}</span></div>`;draw();clearTimeout(toast.t);toast.t=setTimeout(()=>{toastMsg='';$('.toast')?.remove()},2600)}
 // 학습을 하나 깰 때마다 시세가 조금 움직인다(시제품)
-function tick(){const k=Object.keys(S.done).length;Object.keys(S.px).forEach((c,i)=>{if(c==='gk')return;const m=((i*7+k*5)%9-3.4)/100;S.px[c]=Math.max(100,Math.round(S.px[c]*(1+m)/100)*100)})}
+function tick(){const k=Object.keys(S.done).length;Object.keys(S.px).forEach((c,i)=>{if(c==='gk'||live.has(c))return;const m=((i*7+k*5)%9-3.4)/100;S.px[c]=Math.max(100,Math.round(S.px[c]*(1+m)/100)*100)})}
 const A={
 go:s=>{if(s==='home'&&R.s==='home')return;if(s==='map')ses=null;nav({s})},back:s=>nav({s,custom:R.custom}),close:()=>{const q=R.quit;delete R.o;delete R.n;delete R.quit;delete R.acc;draw();if(q&&ses?.phase==='storm')storm()},
 begin:()=>{const m=S.market;S=fresh();S.market=m;S.began=true;S.tut=0;nav({s:'home'})},
@@ -350,5 +364,6 @@ if (params.get('entry') === 'portfolio')R={s:'pf'};
 else if(S.began&&S.tut==null)R={s:'home'};
 else if(S.tut!=null)resume();
 if(webview)draw();else fit();
+loadPrices(true);
 document.fonts?.ready.then(coach);
 }
