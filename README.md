@@ -4,16 +4,93 @@ React + TypeScript + Vite.
 
 ## 시작하기
 
+Node.js 22.12 이상이 필요해요.
+
 ```bash
+git clone https://github.com/KDA-FORTFOLIO/Fortfolio_frontend.git
+cd Fortfolio_frontend
 npm ci
+cp .env.example .env.local
 npm run dev
 ```
+
+환경 변수는 `.env.local`에만 적어요. 토큰이나 키는 커밋하지 마세요.
+
+| 키 | 쓰임 |
+|---|---|
+| `VITE_API_URL` | 백엔드 API 주소(`/api/v1`까지) |
+| `VITE_DEBUG_USER_ID` | 로컬 개발용. 입장 화면을 건너뛰어요. 배포 빌드에는 넣지 않아요 |
 
 - 게임은 [기본 주소](http://127.0.0.1:5173/), 진지 모드는 [포트폴리오 진입점](http://127.0.0.1:5173/?entry=portfolio)에서 열어요.
 - 데스크톱 미리보기에는 화면 이동 메뉴가 있어요. `?webview=1`로 메뉴와 가상 상태 바를 숨기고, `?time=day` 또는 `?time=night`로 마을 조명을 고정할 수 있어요.
 - 앱을 열면 닉네임과 PIN으로 입장해요. 서버 없이 튜토리얼, 가상 거래, 학습, 스트레스 테스트 예시를 체험하려면 `VITE_DEBUG_USER_ID`를 설정해 입장 화면을 건너뛰세요. 게임 진행은 브라우저에 저장해요.
 - API 주소는 `.env.example`을 `.env.local`로 복사해 지정하세요. 백엔드의 `CORS_ORIGINS`에 프런트 주소가 있어야 해요. 진지 모드에서 `GET /portfolio/me`의 잔고를 조회하고, 스트레스 테스트는 예시 계좌로 전환해서 체험해요. `?entry=portfolio&demo=1`로 예시 계좌를 바로 열 수 있어요.
 - 12월 4일 시제품을 기준으로 홈·자산 시트는 React 컴포넌트로 옮겼고, 나머지 화면은 시제품 마크업과 동작을 가져왔어요. 코드는 `src/fortfolio/`에 있어요.
+
+## 팀 작업 방법
+
+각자 최신 `main`에서 브랜치를 만들고 PR로 합쳐요. `main`에 바로 push하지 않아요.
+
+```bash
+git switch main
+git pull --ff-only
+git switch -c feat/작업이름
+# 작업한 뒤
+npm run build && npm run lint && npm run check:street
+git push -u origin feat/작업이름
+```
+
+PR은 base를 `main`으로 열어요. `.env.local`, `node_modules`, `dist`는 올리지 않아요.
+
+## 내 마을: 키움 거리
+
+홈과 "내 마을 스트레스 테스트"의 마을은 승인한 키움 거리 시안이에요. 시작·입장 화면의 예시 마을과 학습 마을은 이전 마을(`village.js`) 그대로예요.
+
+| 파일 | 역할 |
+|---|---|
+| `src/fortfolio/street/layout.js` | 필지·앵커·카메라·단계 계산. DOM이 필요 없어요 |
+| `src/fortfolio/street/draw.js` | 시안의 캔버스 그리기와 탭 판정 |
+| `src/fortfolio/street/index.js` | 앱과 잇는 어댑터. 마크업과 캔버스 |
+| `docs/building-damage/` | 아틀라스와 파손 4상태 그림. 앱이 이 파일을 직접 빌드해요. 옮기거나 지우지 마세요 |
+| `docs/kiwoom-street/approved-preview.html` | 승인 시안 단독 미리보기. 브라우저로 직접 열어요. 예시 데이터와 자체 저장소를 써서 앱 장부와 관계없고, 빌드에 들어가지 않아요 |
+
+### 어댑터 계약
+
+```js
+const view = streetVillage({
+  holdings: [{id, name, sector, value, change}], // sector는 data.js의 업종 키(etf 포함), value는 원
+  cash,                  // 주문 가능 현금(원)
+  anchors,               // 저장해 둔 [[id, 블록, 필지]]
+  interactive,           // 건물·현금을 누를 수 있는지
+  layout,                // 'home' | 'self'
+})
+view.anchors             // 다시 저장할 앵커
+view.fits                // false면 view.unplaced가 있고 markup·mount가 없어요
+view.markup              // 마을 영역에 넣을 HTML
+view.mount(root, signal) // root는 .ff-street. 캔버스를 그리고 pick(event)를 돌려줘요
+```
+
+- **데이터:** 홈은 지금처럼 게임 장부(`localStorage`의 `ff1203`: `cash`, `hold`)를 써요. 앵커만 같은 곳의 `street`에 더 저장해요. `GET /portfolio/me`는 진지 모드의 목록에만 보여주고 홈 마을에는 연결하지 않았어요.
+- **누르기:** 건물을 누르면 그 종목 화면이 열리고, 현금 광장을 누르면 현금 금액을 보여줘요. 건물 버튼은 `.ff-vt[data-k]`이고 키보드와 튜토리얼이 써요.
+- **앵커:** 블록 9곳, 필지 12곳이고 한 블록은 한 업종만 받아요. 저장한 자리는 유지하고, 새 종목은 같은 업종에서 가까운 빈자리에 넣어요. 다 판 종목의 자리는 다음에 마을을 그릴 때 비워요. 서버에 저장하게 되면 `(포트폴리오, 종목)`과 `(포트폴리오, 블록, 필지)`가 각각 유일해야 해요.
+- **자리가 모자랄 때:** 13종목 이상이거나, 10개 업종(ETF 포함)을 모두 가졌거나, 남은 필지가 다른 업종 블록에만 있으면 키움 거리 대신 이전 마을 전체를 보여주고 안내 문구를 띄워요. 종목을 빼거나 매수를 막지 않아요. 이전 마을은 한 업종에 6종목이 넘으면 "외 N종목"으로 묶어요.
+- **건물 단계:** 시안대로 평가금액 50만 원 미만 1단계, 200만 원 미만 2단계, 그 이상 3단계예요. 임시 기준이에요.
+- **파손:** 손실률(`-change`) 5% 이상 `minor`, 15% 이상 `moderate`, 25% 이상 `severe`예요. 프레임은 342×636, 지면 앵커 (171, 518)로 아틀라스와 겹쳐요. **ETF는 파손 그림이 없어** 정상 그림의 색을 낮춰 구분해요. 그림을 못 받은 경우도 같아요. 지금 파손을 보여주는 곳은 내 마을 스트레스 테스트뿐이고, 값은 `data.js`의 예시 영향률이에요.
+- **백엔드 값을 연결할 때:** Model B의 `impact_pct`는 비율이라 `change = impact_pct * 100`으로 넘겨요. `/portfolio/me`는 `id = symbol`, `value = Number(current_value ?? market_value)`, `sector`는 `sector_code`를 앱 업종 키로 바꿔요. `sector_code`가 `null`인 종목은 거리에 못 올리니 대체 표시를 먼저 정하세요.
+- **애니메이션:** 새로 만들지 않았어요. 프론트팀 담당이에요. 이미 있던 먹구름·흔들림·변화율 표시만 이어 써요.
+- **밤 화면:** 키움 거리는 낮 그림만 있어요.
+
+## 확인 방법
+
+```bash
+npm run build
+npm run lint
+npm run check:street   # 파손 108장·아틀라스 해시, 필지 배치와 앵커 계약
+```
+
+- **화면:** 390px와 320px 폭에서 빈 마을, 한 종목, 여러 업종(ETF 포함), 13종목을 확인해요.
+- **백엔드(읽기 전용):** 서버를 띄운 뒤 `http://localhost:8000/docs`에서 필드를 대조하고, 확인용 계정으로 입장해 `/auth/me`, `/prices`, `/stocks`, `/charts/{symbol}`, `/portfolio/me`가 화면에 보이는지 확인해요. 백엔드 `CORS_ORIGINS`에 프런트 주소가 있어야 해요.
+- **매매와 스트레스 테스트:** 매수·매도는 브라우저 안의 모의 체결이고, 스트레스 테스트는 예시 영향률이에요. `POST /attacks`, `POST /stress-tests/me`(Model B)는 아직 프런트에서 부르지 않아요.
 
 ---
 
@@ -27,7 +104,7 @@ npm run dev
 |---|---|
 | 프레임워크 | React + TypeScript로 옮겨요. 지금 화면이 기준본이에요. 새로 디자인하지 않고 HTML 구조·CSS·아이콘·동작을 그대로 가져가요. |
 | 옮기는 순서 | 홈 + 자산 시트 한 세트만 먼저 옮기고, 전후 캡처를 나란히 비교해요. 건물 탭과 시트 드래그가 그대로 되면 나머지로 넓혀요. |
-| 마을 | 지금처럼 `.glb` 건물을 Three.js로 띄워요. PixiJS는 성능이나 연출이 부족할 때만 건물 한 채로 비교해 봐요. |
+| 마을 | 홈의 내 마을은 위의 키움 거리(2D 캔버스)예요. 이전 마을(`.glb` + Three.js)은 자리가 모자랄 때의 대체 화면으로 남아 있어요. |
 | 계산 | 피해율·손익·마을 가치는 서버가 확정해요. 프론트는 받은 값으로 건물 상태와 애니메이션만 보여줘요. 프론트에서 다시 계산하지 마세요. |
 | 첫 작업 | 지금 홈 디자인 그대로 `GET /portfolio/me` 하나 붙이기. |
 
