@@ -4,6 +4,7 @@ import { learningHoldings, learningResult } from './learning.js';
 import { exampleHoldings } from './street/sample.js';
 import { ZONES } from './street/layout.js';
 import { streetVillage } from './street/index.js';
+import { playAttack } from './attack-fx/index.js';
 import { getChart, getPrices, getStocks } from '../api';
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
@@ -203,7 +204,13 @@ V.conf=()=>pg('마을 이름·공개',R.first?'':'go:acct',card('마을 이름',
 // 내 마을 스트레스 테스트
 const CK=Object.keys(CARD);
 const hand=(cards,sel,act,used={},say='')=>`<div class="hand">${sel?`<div class="use"><span><b>${CARD[sel][0]}</b><small>${CARD[sel][1]}</small></span>${btn('사용',act,'pri ff-btn--sm')}</div>`:say}<div class="grid6">${cards.map(c=>{const u=used[c]!=null&&dmg(-used[c]);return `<button type="button" class="ff-card${c===sel?' ff-card--sel':''}" data-a="pick:${c}" aria-pressed="${c===sel}"><span class="art">${ic(ICON[c])}</span><b>${CARD[c][0]}</b>${u?`<i class="ud ${u[2]}" aria-label="${u[0]} ${u[1]}">${u[1]}</i>`:''}</button>`}).join('')}</div></div>`;
-V.self=()=>st('내 마을 스트레스 테스트','go:acct',myVillage({layout:'self',hit:R.hit?R.f:undefined}),R.hit?`<div class="ff-storm"></div><div class="stormkm">${km('worry')}</div>`:hand(['chip','oil','rate','crisis','virus','china'],R.f,'selfuse'),R.hit?'shake':'');
+// 공격 연출(attack-fx). 스트레스 테스트는 카드를 쓰면 정상 마을 위에서 연출이 먼저 돌고(R.fx), 끝나면 파손 그림으로 다시 그려요(R.hit).
+// 학습 한 판은 playCard에서 연출과 파손 그림 준비를 함께 기다린 뒤 revealCard로 바꿔요.
+let fx;
+function stopFx(){fx?.stop();fx=undefined}
+addEventListener('pagehide',stopFx);
+const fxTargets=f=>held().map(h=>({id:h.k,loss:-impact(f,h.n,h.s)}));
+V.self=()=>{const playing=R.fx&&fx;return st('내 마을 스트레스 테스트','go:acct',myVillage({layout:'self',hit:R.hit?R.f:undefined}),R.hit?`<div class="ff-storm"></div><div class="stormkm">${km('worry')}</div>`:playing?'':hand(['chip','oil','rate','crisis','virus','china'],R.f,'selfuse'),R.hit?'shake':'')};
 const weigh=(f,h)=>{const m=total(f,h),L=h.map(x=>[x[0],x[2]*impact(f,x[0],x[1])/100]).filter(x=>x[1]<0).sort((a,b)=>a[1]-b[1]),top=L[0];if(!top)return {m,html:''};const row=h.find(x=>x[0]===top[0]),tw=row[2],w=R.w??Math.round(tw),ti=impact(f,top[0],row[1]),m2=tw>99.9?m*(w/100):(m-tw*ti/100)*(100-w)/(100-tw)+w*ti/100;return {m,top,share:Math.round(top[1]/L.reduce((a,x)=>a+x[1],0)*100),html:card('비중을 바꾸면',`<label>${top[0]} <b id="sw">${w}%</b><input type="range" id="selfw" min="0" max="${Math.round(tw)}" value="${w}" aria-label="${top[0]} 비중"></label>${kv([['지금',sg(m),cl(m)],['바꾼 뒤',`<span id="sm">${sg(m2)}</span>`,cl(m2)]])}<span class="mut">줄인 만큼 ${tw>99.9?'현금으로':'나머지 종목에'} 나눈 모의 계산이에요. 투자 권유가 아니에요</span>`)}};
 V.selfr=()=>{const h=myHold(),f=R.f,z=weigh(f,h);return pg(CARD[f][0],'go:acct',card('얼마나',`<div class="big ${cl(z.m)}">${sg(z.m)}</div>`+bars([['코스피',kospi(f),1],['내 마을',z.m]]))+card('손실이 몰린 곳',z.top?`<div><b>${z.top[0]}</b> · 전체 손실의 <b>${z.share}%</b></div>`:'<span class="mut">내린 종목이 없어요</span>')+card('종목별 영향',hitList(f,h))+z.html+note,btn('다른 위기','go:self','flat')+btn('마을로','go:home'))};
 const bars=a=>{const m=Math.max(...a.map(x=>Math.abs(x[1])),1);return `<div class="bars">${a.map(x=>`<div class="${x[2]?'o':''}"><span>${x[0]}</span><em><i class="${r1(x[1])>0?'up':''}" style="width:${Math.abs(x[1])/m*100}%"></i></em><b class="${cl(x[1])}">${sg(x[1])}</b></div>`).join('')}</div>`};
@@ -334,6 +341,8 @@ function mountStreet(){
 }
 function draw() {
  attack();
+ const fxScreen = (R.s === 'self' && (R.fx || R.hit)) || (R.s === 'ses' && ['processing', 'show'].includes(ses?.phase));
+ if (!fxScreen) stopFx();   // 연출 중인 화면(스트레스 테스트·학습 한 판)을 떠나거나 다른 카드로 돌아가면 연출을 지워요
  const previousPageScroll = $('.pg')?.scrollTop;
  const previousSheetScroll = $('.ff-sheet-full')?.scrollTop;
  const sameScreen = draw.last === R.s;
@@ -374,7 +383,9 @@ fill:()=>{const c=R.c,q=R.n,p=S.px[c],sell=R.o==='sell',h=S.hold[c],a=q*p,n=STOC
  // 튜토리얼은 마을로 돌아가고, 그 밖에는 주문한 화면에 체결 창을 띄운다
  nav(S.tut!=null?{s:'home'}:{s:R.s,c,from:R.from,k:R.k,g:R.g,q:R.q,tv:R.tv,done:{sell,n,q,p,a,pl,left:S.hold[c]?.q||0,avg:S.hold[c]?.a,at:new Date().toTimeString().slice(0,8)}})},
 rename:()=>{S.name=NAMES[(NAMES.indexOf(S.name)+1)%NAMES.length];draw()},scope:x=>{const n=$('#nm').value.trim();if(n)S.name=n;S.scope=x;draw()},confok:()=>{const n=$('#nm').value.trim();if(n)S.name=n;nav({s:R.first?'home':'acct'});toast(R.s==='home'&&S.log.length<3?`${esc(S.name)}에 온 걸 환영해요`:'저장했어요')},
-pick:c=>{if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!R.quit)ses.sel=c;else return;draw()},selfuse:()=>{R.hit=1;draw();const run=R;clearTimeout(timer);timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f:run.f})},2000)},
+pick:c=>{if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!R.quit)ses.sel=c;else return;draw()},selfuse:()=>{if(R.fx||R.hit)return;const run=R,f=R.f;clearTimeout(timer);stopFx();
+ const mine=fx=playAttack({stage:()=>$('.ff-stage'),card:f,targets:fxTargets(f)});R.fx=1;draw();
+ mine.done.then(()=>{if(R!==run||fx!==mine)return;delete R.fx;R.hit=1;draw();mine.aftermath();timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f})},2200)})},
 node:id=>{if(R.s==='map'&&S.tut==null)slide(id)},step:d=>{const s=STAGES[STAGES.indexOf(sel())+ +d];if(s)slide(s.id)},play:id=>{if(R.s==='map'&&String(sel().id)===id&&(id==='p'||open(+id)))startSes(id)},quit:()=>{if(S.tut!=null)return;if(ses.phase!=='processing'&&!Object.keys(ses.used).length)return A.go('map');R.quit=1;draw();$('[data-a="close"].ff-btn')?.focus()},
 use:playCard,
 again:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;mountedStreet?.resetDamage();Object.assign(ses,{phase:'pick',card:null,result:null,line:ses.s.tip});draw();$('[data-a^="pick:"]')?.focus()},
@@ -398,7 +409,13 @@ async function playCard(){
  await mount.ready;
  if(ses!==z||mount!==mountedStreet)return;
  emitCard('use',z);
- z.reveal=await mount.prepareDamage(z.result.buildings);
+ // 연출과 파손 그림 준비를 함께 기다려요. 나가기 창이 떠 있으면 revealCard가 보류하고, 계속하기에서 이어가요.
+ stopFx();
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
+ const [reveal]=await Promise.all([mount.prepareDamage(z.result.buildings),mine.done]);
+ if(ses!==z||mount!==mountedStreet)return;
+ z.reveal=reveal;
+ z.fx=mine;
  revealCard(z);
 }
 function revealCard(z){
@@ -410,6 +427,7 @@ function revealCard(z){
  z.used[z.card]=-z.result.villageReturnPercent;
  if(S.tut!=null){S.tut++;save()}
  draw();
+ if(z.fx===fx)fx?.aftermath();
  emitCard('result',z);
  if(S.tut==null)$('[data-a="again"]')?.focus();
 }

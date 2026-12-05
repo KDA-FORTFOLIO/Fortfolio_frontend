@@ -161,3 +161,6 @@
 }
 
 .ff-battle-part{display:contents}
+
+/* 공격 연출 오버레이 (attack-fx). 마을 위에 겹치고 누르기는 막지 않아요 */
+.ff-afx{position:fixed;z-index:30;pointer-events:none}.ff-afx canvas{position:absolute;inset:0;width:100%;height:100%}.ff-afx-skip{position:absolute;right:10px;top:10px;pointer-events:auto;border:0;border-radius:99px;background:rgba(30,34,53,.78);color:#fff;font:inherit;font-size:12px;font-weight:700;padding:6px 12px;cursor:pointer}.ff-afx--after .ff-afx-skip{display:none}
