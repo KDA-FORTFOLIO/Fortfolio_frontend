@@ -1,5 +1,5 @@
 // 키움 거리의 배치 규칙. 캔버스·DOM 없이 계산만 해요.
-// 승인 시안(kiwoom-street-original-tuned/village.js)의 좌표·필지·카메라 값을 그대로 옮겼어요.
+// 승인 시안의 기본 필지와 그 위아래에 이어지는 확장 행을 사용해요.
 
 // 장면은 390 × 456. 땅은 월드 좌표 (u, v)로 그린다. u는 화면 오른쪽 아래, v는 왼쪽 아래 방향이다.
 const W = 390;
@@ -65,6 +65,31 @@ const world = (x, y) => { const X = x - OX, Y = y - OY; return [X / 2 + Y, Y - X
 const rectPoints = ([u0, v0, u1, v1]) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
 const screen = (camera, x, y) => [x * camera.zoom + camera.x, y * camera.zoom + camera.y];
 
+const ROW_COLUMNS = [0, -102, 102];
+function extensionRow(row) {
+  const north = row % 2 === 0;
+  return {north, y: OY + (north ? -1 : 1) * ((north ? 225 : 239) + Math.floor(row / 2) * 164)};
+}
+const extensionKey = (row, column) => `row-${row}-${column}`;
+
+function streetBlock(block) {
+  if (Object.hasOwn(BLOCKS_BY_ID, block)) return BLOCKS_BY_ID[block];
+  const match = /^row-(0|[1-9]\d*)-([0-2])$/.exec(block);
+  if (!match || !Number.isSafeInteger(Number(match[1]))) return;
+  const row = Number(match[1]);
+  const [u, v] = world(OX + ROW_COLUMNS[Number(match[2])], extensionRow(row).y);
+  return {row, anchors: [[u, v]], rect: [u - 24, v - 24, u + 24, v + 24]};
+}
+
+function extensionLots(placed) {
+  const rows = new Set(placed.map(stock => streetBlock(stock.block).row));
+  rows.delete(undefined);
+  return [...rows].map(row => ({
+    ...extensionRow(row),
+    blocks: ROW_COLUMNS.map((_, column) => extensionKey(row, column)),
+  }));
+}
+
 const levelFor = value => LEVEL_KRW.filter(min => value >= min).length + 1;
 // loss: 종목 손실률(%). 오르거나 값이 없으면 정상이에요.
 const damageState = loss => DAMAGE_LOSS.find(([min]) => loss >= min)?.[1] ?? 'normal';
@@ -87,11 +112,12 @@ function distances(sources) {
   return cost;
 }
 
-// 같은 업종 가까이의 빈자리. 한 블록은 한 업종만 받아요. 자리가 없으면 null.
+// 기본 필지의 빈자리부터 같은 업종 가까이에 채워요. 한 기본 블록은 한 업종을 받아요.
 function placement(sector, placed) {
   const peers = placed.filter(s => s.sector === sector);
   const sources = peers.length ? peers : placed;
-  const cost = distances(sources.length ? sources.map(s => s.block) : ['start']);
+  const local = sources.filter(s => Object.hasOwn(BLOCKS_BY_ID, s.block));
+  const cost = distances(local.length ? local.map(s => s.block) : ['start']);
   const free = [...blockIds].sort((a, b) => cost.get(a) - cost.get(b));
   for (const block of free) {
     const taken = placed.filter(s => s.block === block);
@@ -99,12 +125,25 @@ function placement(sector, placed) {
     const slot = BLOCKS_BY_ID[block].anchors.findIndex((_, i) => taken.every(s => s.slot !== i));
     if (slot !== -1) return {block, slot};
   }
-  return null;
+  const rows = extensionLots(placed);
+  const taken = new Set(placed.map(s => s.block));
+  const available = rows.flatMap(row => row.blocks.filter(block => !taken.has(block)));
+  if (available.length) {
+    const distance = block => {
+      const [[u, v]] = streetBlock(block).anchors;
+      return peers.length ? Math.min(...peers.map(s => (s.u - u) ** 2 + (s.v - v) ** 2)) : 0;
+    };
+    return {block: available.sort((a, b) => distance(a) - distance(b))[0], slot: 0};
+  }
+  const occupiedRows = new Set(placed.map(s => streetBlock(s.block).row));
+  let row = 0;
+  while (occupiedRows.has(row)) row++;
+  return {block: extensionKey(row, 0), slot: 0};
 }
 
 /**
  * 보유 종목에 필지를 배정해요. 저장된 앵커는 그대로 지키고, 새 종목만 빈자리에 넣어요.
- * 자리를 못 받은 종목은 unplaced에 담아요. 버리지 않으니 부르는 쪽이 대신 그릴 방법을 정해야 해요.
+ * 아틀라스에 없는 업종은 unplaced로 돌려줘요.
  *
  * holdings: [{id, name, sector, value, loss?}]  value는 원, loss는 손실률(%)
  * saved:    [[id, block, slot]]
@@ -115,28 +154,28 @@ function planStreet(holdings, saved = []) {
   const waiting = [];
   const unplaced = [];
   const put = (holding, block, slot) => {
-    const [u, v] = BLOCKS_BY_ID[block].anchors[slot];
+    const [u, v] = streetBlock(block).anchors[slot];
     const value = Number.isFinite(holding.value) ? holding.value : 0;
     placed.push({...holding, value, level: levelFor(value), block, slot, u, v});
   };
   for (const holding of holdings) {
     if (!Object.hasOwn(ZONES, holding.sector)) { unplaced.push(holding); continue; }
     const [, block, slot] = anchors.get(holding.id) ?? [];
-    const valid = Object.hasOwn(BLOCKS_BY_ID, block) && Boolean(BLOCKS_BY_ID[block].anchors[slot])
+    const valid = Number.isInteger(slot) && Boolean(streetBlock(block)?.anchors[slot])
       && placed.every(s => s.block !== block || (s.sector === holding.sector && s.slot !== slot));
     if (valid) put(holding, block, slot);
     else waiting.push(holding);
   }
   for (const holding of waiting) {
-    const spot = placement(holding.sector, placed);
-    if (spot) put(holding, spot.block, spot.slot);
-    else unplaced.push(holding);
+    const {block, slot} = placement(holding.sector, placed);
+    put(holding, block, slot);
   }
-  return {placed, unplaced, anchors: placed.map(({id, block, slot}) => [id, block, slot])};
+  const stable = placed.map(({id, block, slot}) => [id, block, slot]).sort(([a], [b]) => String(a).localeCompare(String(b)));
+  return {placed, unplaced, anchors: stable};
 }
 
 function plotRect(block, slot) {
-  const {rect: [a, b, c, d], anchors} = BLOCKS_BY_ID[block];
+  const {rect: [a, b, c, d], anchors} = streetBlock(block);
   if (anchors.length === 1) return [a, b, c, d];
   const split = (anchors[0][1] + anchors[1][1]) / 2;
   return slot === 0 ? [a, split, c, d] : [a, b, c, split];
@@ -146,14 +185,14 @@ function layoutLots(placed) {
   return new Map([...new Set(placed.map(s => s.block))].map(block => {
     const stocks = placed.filter(s => s.block === block);
     const key = stocks[0].sector;
-    const site = BLOCKS_BY_ID[block];
+    const site = streetBlock(block);
     const rect = stocks.length === 1 ? plotRect(block, stocks[0].slot) : site.rect;
     return [block, {...ZONES[key], key, site, rect, points: rectPoints(rect), road: rect[1] >= 73 ? 'v0' : 'v1'}];
   }));
 }
 
 function buildingAnchor({u, v, block}) {
-  const [du, dv] = BLOCKS_BY_ID[block].setback ?? [0, 0];
+  const [du, dv] = streetBlock(block).setback ?? [0, 0];
   return [u + du, v + dv];
 }
 
@@ -168,33 +207,52 @@ function spriteRect(stock, level = stock.level, anchor = buildingAnchor(stock)) 
   };
 }
 
-function frameCamera(placed) {
-  if (!placed.length) return {zoom: 1, x: 0, y: 0};
-  // 레벨을 바꿔도 카메라가 움직이지 않도록 각 건물의 세 실루엣을 모두 포함한다.
-  const sprites = placed.flatMap(stock => [1, 2, 3].map(level => spriteRect(stock, level, [stock.u, stock.v])));
-  const moved = placed.flatMap(stock => [1, 2, 3].map(level => spriteRect(stock, level)));
-  const context = placed.flatMap(({u, v}) => [P(u + 28, v), P(u, v + 30)]);
-  const left = Math.min(...sprites.map(r => r.x), ...context.map(([x]) => x));
-  const right = Math.max(...sprites.map(r => r.x + r.w), ...context.map(([x]) => x));
-  const top = Math.min(...sprites.map(r => r.y));
-  const bottom = Math.max(...sprites.map(r => r.y + r.h), ...context.map(([, y]) => y));
-  const limit = Math.max(1.1, 1.38 - Math.max(0, placed.length - 2) * .07);
-  const movedLeft = Math.min(...moved.map(r => r.x));
-  const movedRight = Math.max(...moved.map(r => r.x + r.w));
-  const zoom = Math.min(limit, (W - 38) / (right - left), (H - 140) / (bottom - top), (W - 20) / (movedRight - movedLeft));
-  // 도로에서 물린 자리도 화면 안에 가두되, 평소 확대 중심은 배정된 자리를 따른다.
-  const x = Math.max(10 - movedLeft * zoom, Math.min(W - 10 - movedRight * zoom, W / 2 - (left + right) * zoom / 2));
-  const y = H / 2 - (top + bottom) * zoom / 2 - 9;
-  return {zoom, x, y};
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+
+function streetBounds(placed) {
+  // Keep the framing steady across price and damage changes.
+  if (!placed.length) return [18, 40, W - 18, H - 30];
+  const bounds = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const stock of placed) {
+    for (const level of [1, 2, 3]) {
+      const {x, y, w, h} = spriteRect(stock, level);
+      bounds[0] = Math.min(x, bounds[0]);
+      bounds[1] = Math.min(y, bounds[1]);
+      bounds[2] = Math.max(x + w, bounds[2]);
+      bounds[3] = Math.max(y + h, bounds[3]);
+    }
+  }
+  return bounds;
 }
 
-function cashInFrame(camera) {
-  const [x, y] = screen(camera, ...P(PLAZA.u, PLAZA.v, 2));
-  const r = (PLAZA.r + 3) * camera.zoom;
-  return x >= r * 1.45 && x <= W - r * 1.45 && y >= r * .75 && y <= H - r * .75 - 19;
+const FRAME_PAD = 18;
+function cameraLimits(bounds, count, height) {
+  const [left, top, right, bottom] = bounds;
+  const widthFit = (W - 2 * FRAME_PAD) / (right - left);
+  const heightFit = Math.max(1, height - 2 * FRAME_PAD) / (bottom - top);
+  const preferred = count <= 1 ? 1.17 : count <= 3 ? 1.23 : 1.1;
+  const cap = count <= 1 ? 1.38 : 1.68;
+  const horizontalMax = Math.min(widthFit, cap);
+  // Use the whole-town view at maximum zoom unless the town is much taller than the viewport.
+  const max = !count ? Math.min(widthFit, heightFit, preferred)
+    : Math.min(horizontalMax, horizontalMax > heightFit * 1.65 ? heightFit * 2 : heightFit);
+  const fit = Math.min(preferred, heightFit, max * (count > 3 ? .91 : 1));
+  return {fit, max};
+}
+
+function frameCamera(bounds, height, zoom, y) {
+  const [left, top, right, bottom] = bounds;
+  const center = (height - (top + bottom) * zoom) / 2;
+  const minY = height - FRAME_PAD - bottom * zoom;
+  const maxY = FRAME_PAD - top * zoom;
+  return {
+    zoom,
+    x: (W - (left + right) * zoom) / 2,
+    y: minY < maxY - .001 ? clamp(y ?? center, minY, maxY) : center,
+  };
 }
 
 export {
   ATLAS, BLOCKS_BY_ID, FOOT, H, OX, OY, P, PLAZA, W, ZONES,
-  buildingAnchor, cashInFrame, damageState, frameCamera, layoutLots, levelFor, planStreet, plotRect, rectPoints, screen, spriteRect, world,
+  buildingAnchor, cameraLimits, damageState, extensionLots, frameCamera, layoutLots, levelFor, planStreet, plotRect, rectPoints, screen, spriteRect, streetBlock, streetBounds, world,
 };

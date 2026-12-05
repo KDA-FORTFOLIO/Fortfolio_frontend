@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "check:street": "node scripts/check-street.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:learning": "node scripts/check-learning.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

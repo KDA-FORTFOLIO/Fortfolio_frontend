@@ -1,11 +1,11 @@
 // 승인 시안(kiwoom-street-original-tuned/village.js)의 캔버스 그리기를 옮긴 파일이에요.
-// 보유·현금·선택 상태는 view로 받아요. 도로·구역·도시 그림 값은 시안과 맞춰 두세요.
+// 보유·현금 상태는 view로 받아요. 도로·구역·도시 그림 값은 시안과 맞춰 두세요.
 import {
   ATLAS, BLOCKS_BY_ID, FOOT, OX, OY, P, PLAZA, ZONES,
-  buildingAnchor, layoutLots, plotRect, rectPoints, spriteRect, world,
+  buildingAnchor, extensionLots, layoutLots, plotRect, spriteRect, streetBlock, world,
 } from './layout.js';
 
-let ctx, view, lots;          // 그리기와 판정은 동기라서 부를 때마다 다시 채워요
+let ctx, view, lots, parcels, roads;          // 그리기와 판정은 동기라서 부를 때마다 다시 채워요
 
 const overlaps = ([u0, v0, u1, v1], [a, b, c, d]) => u0 < c && u1 > a && v0 < d && v1 > b;
 
@@ -455,61 +455,23 @@ function car(u, v, column, row, w = 27) {
 const parked = (u, v, column, row) => ({depth: u + v, draw: () => car(u, v, column, row, 25)});
 const prop = (u, v, draw) => ({depth: u + v, draw});
 
-function lotGround(u0, v0, u1, v1) {
-  slab([u0, v0, u1, v1], '#c6ccda', '#bcc3d3');
-}
-
 const vacant = {
   start: {
-    ground() {
-      lotGround(...plotRect('start', 0));
-      flat(() => {
-        ctx.translate(-2, -2);
-        for (let u = 46; u <= 74; u += 13) { line(u, -36, u, -17, C.paint, 1); line(u, -5, u, 13, C.paint, 1); }
-        line(46, -17, 75, -17, C.paint, 1);
-      });
-    },
     objects: () => [parked(54, -27, 5, 2), parked(70, 5, 1, 3)],
   },
   east: {
-    ground() { lotGround(...plotRect('east', 0)); },
     objects: () => [parked(113, -27, 2, 2), parked(131, 5, 5, 3), prop(147, -4, planter(142, -36, 148, 13))],
   },
   westMid: {
-    ground() {
-      const rect = plotRect('westMid', 0);
-      slab(rect, C.paving, '#c9cfdc');
-      flat(() => { ctx.translate(-2, -2); joints(rect, 9.3, '#dde1ea', .7); });
-    },
     objects: () => [
       prop(-51, -26, kiosk(-61, -34, -40, -17)), prop(-34, -27, planter(-44, -34, -26, -28)),
       prop(-34, -6, bench(-46, -8, -32, -4)), prop(-58, 4, planter(-61, -2, -55, 12)), prop(-38, 7, bench(-46, 5, -32, 9)),
     ],
   },
   west: {
-    ground() {
-      const rect = plotRect('west', 0);
-      slab(rect, '#d9e0e2', '#c2cad2');
-      flat(() => {
-        ctx.translate(-2, -2);
-        area(-134, -32, -101, 9, '#b9cac4');
-        area(-118, -40, -110, 17, C.paving);
-        area(rect[0], -15, rect[2], -8, C.paving);
-      });
-    },
     objects: () => [prop(-127, -27, planter(-138, -36, -120, -29)), prop(-110, 9, planter(-119, 7, -101, 13)), prop(-109, -26, bench(-116, -28, -102, -24)), prop(-130, 3, bench(-134, -2, -130, 11))],
   },
   frontWest: {
-    ground() {
-      const rect = plotRect('frontWest', 0);
-      slab(rect, C.paving, '#c9cfdc');
-      flat(() => {
-        ctx.translate(-2, -2);
-        joints(rect, 8, '#dde1ea', .6);
-        area(-57, 81, -37, 128, '#b9cac4');
-        area(-29, 81, -15, 106, '#bccdc6');
-      });
-    },
     objects: () => [prop(-21, 120, kiosk(-30, 112, -13, 132)), prop(-47, 95, planter(-54, 87, -41, 104)), prop(-47, 123, bench(-50, 116, -44, 130)), prop(-20, 92, planter(-26, 86, -16, 98))],
   },
 };
@@ -530,7 +492,7 @@ function plazaGround() {
     arc(0, Math.PI * 2, '#d3d8e5', 2.8);
     // 위쪽(화면 12시)부터 시계 방향.
     const start = Math.PI * 1.25;
-    arc(start, start + Math.PI * 2 * view.cashRatio, view.cashSelected ? C.brand : C.cash, 2.8);
+    arc(start, start + Math.PI * 2 * view.cashRatio, C.cash, 2.8);
     disc(ring - 6, '#ffffff');
     ctx.strokeStyle = '#e1e4ec';
     ctx.lineWidth = .8;
@@ -544,7 +506,7 @@ const plazaObjects = () => [
   prop(104, 87, planter(99, 77, 106, 93)),
   prop(160, 80, planter(150, 76, 168, 82)),
   prop(103, 155, bench(100, 147, 105, 163)),
-].map(item => ({...item, plaza: true}));
+];
 
 /* ---------- 거리: 차량, 보도 소품, 신호등 하나 ---------- */
 
@@ -633,10 +595,13 @@ function dulled(s) {
 
 // 깊이 순서로 정렬한 서 있는 물체들. stock이 있는 것만 종목이 열린다.
 function sceneObjects() {
-  const developed = [...lots.values()];
-  const background = city.filter(item => !developed.some(lot => overlaps(lot.rect, item.rect)));
+  const background = city.filter(item => {
+    if (parcels.some(plot => overlaps(plot, item.rect))) return false;
+    const bounds = projectedRect(item.rect);
+    return !roads.some(({bounds: road}) => overlaps(road, bounds));
+  });
   const objects = [...background, ...traffic(), ...plazaObjects(), {depth: signal.u + signal.v, draw: drawSignal}];
-  for (const key of vacantKeys()) {
+  for (const key of vacantProps()) {
     const [u, v] = BLOCKS_BY_ID[key].anchors[0];
     for (const {depth, draw} of vacant[key].objects()) objects.push({depth, draw: () => backgroundPaint(u, v, draw)});
   }
@@ -649,14 +614,64 @@ function sceneObjects() {
   return objects.sort((a, b) => a.depth - b.depth);
 }
 
-function vacantKeys() {
+function vacantProps() {
   const front = new Set(view.placed.filter(stock => stock.slot === 0).map(stock => stock.block));
   return Object.keys(vacant).filter(key => !front.has(key));
 }
 
+const projectedRect = ([u0, v0, u1, v1]) => [P(u0, v1)[0], P(u0, v0)[1], P(u1, v0)[0], P(u1, v1)[1]];
+function extensionRoads(rows) {
+  // Screen-aligned branches join the existing north arterial and the plaza side street.
+  const segment = (x, y, a, b, join = false) => ({
+    points: [x, y, a, b], join,
+    bounds: [Math.min(x, a) - 9, Math.min(y, b) - 9, Math.max(x, a) + 9, Math.max(y, b) + 9],
+  });
+  return [true, false].flatMap(north => {
+    const side = rows.filter(row => row.north === north);
+    if (!side.length) return [];
+    const x = OX + (north ? 160 : -160);
+    const from = OY + (north ? -68 : 165);
+    const ends = side.map(row => row.y + 33);
+    const end = north ? Math.min(...ends) : Math.max(...ends);
+    const branches = ends.map(y => segment(x, y, OX + (north ? -102 : 102), y));
+    return [segment(x, from, x, end, true), ...branches];
+  });
+}
+
 function paintGround() {
   ground();
-  for (const key of vacantKeys()) backgroundPaint(...BLOCKS_BY_ID[key].anchors[0], vacant[key].ground);
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [width, color] of [[18, C.walk], [14, C.kerb], [12, C.asphalt], [1, C.center]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    if (width === 1) ctx.setLineDash([5, 7]);
+    ctx.beginPath();
+    for (const {points: [x, y, a, b]} of roads) { ctx.moveTo(x, y); ctx.lineTo(a, b); }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = C.asphalt;
+  ctx.lineWidth = 12;
+  ctx.beginPath();
+  for (const {points: [x, y, , end], join} of roads) {
+    if (!join) continue;
+    const direction = Math.sign(end - y);
+    ctx.moveTo(x, y - direction * 5);
+    ctx.lineTo(x, y + direction * 9);
+  }
+  ctx.stroke();
+  ctx.restore();
+  for (const rect of parcels) {
+    slab(rect, '#eff1f5', '#c7cedb');
+    flat(() => {
+      ctx.translate(-2, -2);
+      ctx.strokeStyle = '#fbfcff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(rect[0] + 2, rect[1] + 2, rect[2] - rect[0] - 4, rect[3] - rect[1] - 4);
+    });
+  }
   for (const [key, zone] of lots) zoneGround(key, zone);
   plazaGround();
 }
@@ -681,62 +696,24 @@ function worldTransform() {
   ctx.scale(view.camera.zoom, view.camera.zoom);
 }
 
-// 현금 광장을 고르면 광장만 밝게 두고 흰 선을 두른다.
-function dimOthers(objects) {
-  const {width, height} = ctx.canvas;
-  const [mask, stamp, layer] = [0, 1, 2].map(() => Object.assign(document.createElement('canvas'), {width, height}));
-  const m = mask.getContext('2d');
-  const o = stamp.getContext('2d');
-  const plaza = rectPoints(PLAZA.rect);
-  m.fillStyle = C.ink;
-  m.fillRect(0, 0, width, height);
-  onto(m, () => {
-    worldTransform();
-    ctx.globalCompositeOperation = 'destination-out';
-    poly(plaza.map(([u, v]) => P(u, v, 2)), '#000');
-  });
-  objects.forEach(item => {
-    o.setTransform(1, 0, 0, 1, 0, 0);
-    o.clearRect(0, 0, width, height);
-    onto(o, () => { worldTransform(); item.draw(); });
-    if (!item.plaza) {
-      o.save();
-      o.setTransform(1, 0, 0, 1, 0, 0);
-      o.globalCompositeOperation = 'source-in';
-      o.fillStyle = C.ink;
-      o.fillRect(0, 0, width, height);
-      o.restore();
-    }
-    m.setTransform(1, 0, 0, 1, 0, 0);
-    m.globalCompositeOperation = item.plaza ? 'destination-out' : 'source-over';
-    m.drawImage(stamp, 0, 0);
-  });
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = .26;
-  ctx.drawImage(mask, 0, 0);
-  ctx.restore();
-  onto(layer.getContext('2d'), () => {
-    worldTransform();
-    plaza.forEach((a, i) => seg(P(...a, 2), P(...plaza[(i + 1) % plaza.length], 2), '#ffffff', 2.4 / view.camera.zoom));
-  });
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.shadowColor = '#1b235066';
-  ctx.shadowBlur = 6;
-  ctx.drawImage(layer, 0, 0);
-  ctx.restore();
-}
-
-// view: {placed, camera, cashRatio, cashSelected, frame: {scale, x, y}, art: {atlas, cars, damaged}}
 function bindView(next, context) {
-  view = next;
   ctx = context;
+  if (view === next) return;
+  view = next;
   lots = layoutLots(view.placed);
+  const rows = extensionLots(view.placed);
+  roads = extensionRoads(rows);
+  parcels = [...Object.keys(BLOCKS_BY_ID), ...rows.flatMap(row => row.blocks)].flatMap(block => {
+    const {anchors} = streetBlock(block);
+    return anchors.map((_, slot) => plotRect(block, slot));
+  });
+
 }
 
 function paintStreet(canvas, next) {
   bindView(next, canvas.getContext('2d'));
+  // Keep line joins and caps from the previous paint out of the next frame.
+  ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = C.city;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -746,12 +723,22 @@ function paintStreet(canvas, next) {
   paintGround();
   sidewalkProps.forEach(drawProp => drawProp());
   const objects = sceneObjects();
-  objects.forEach(o => o.draw());
-
-  if (view.cashSelected) dimOthers(objects);
+  for (const object of objects) {
+    if (!object.stock) { object.draw(); continue; }
+    ctx.save();
+    const {x, y, scale, height} = view.frame;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(x, y, canvas.width, height * scale);
+    ctx.clip();
+    worldTransform();
+    object.draw();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
-// 탭 판정: 보이는 건물 그림, 보유 업종 구역 바닥, 광장 바닥만 열린다. 도로·보도·배경은 열리지 않는다.
+// 탭 판정: 보이는 건물 그림, 보유 업종 구역 바닥만 열린다. 도로·보도·배경은 열리지 않는다.
 let probeContext;
 
 // 물체 하나를 누른 점 하나에만 그려 본다. 옅은 그림자는 몸통으로 치지 않는다.
@@ -765,7 +752,7 @@ function solidAt(paint, x, y) {
 
 const inside = ([u0, v0, u1, v1], u, v) => u >= u0 && u <= u1 && v >= v0 && v <= v1;
 
-// (x, y)는 390 × 456 장면 좌표. 건물이면 그 종목, 광장이면 'cash', 그 밖에는 null.
+// (x, y)는 390 × 456 장면 좌표. 건물이면 그 종목, 그 밖에는 null.
 function pickStreet(next, x, y) {
   bindView(next, null);              // 판정은 solidAt의 한 점 캔버스에만 그려요
   const {zoom, x: cx, y: cy} = view.camera;
@@ -773,7 +760,6 @@ function pickStreet(next, x, y) {
   const front = sceneObjects().reverse().find(item => solidAt(item.draw, px, py));
   if (front?.stock) return front.stock;
   const [u, v] = world(px, py + 2);             // 구역 윗면은 2px 위에 있다
-  if (inside(PLAZA.rect, u, v)) return 'cash';
   if (front) return null;                       // 배경 건물·차·신호등에 가린 곳
   const distance = s => (s.u - u) ** 2 + (s.v - v) ** 2;
   const near = view.placed.filter(s => inside(plotRect(s.block, s.slot), u, v)).sort((a, b) => distance(a) - distance(b));

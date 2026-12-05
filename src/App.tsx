@@ -8,6 +8,7 @@ export type Frame = { revision: number; webview: boolean; toast: string } & (
   | { kind: 'home'; home: HomeView }
   | { kind: 'portfolio' }
   | { kind: 'markup'; markup: string }
+  | { kind: 'battle'; battle: {header: string; street: string; overlay: string; dialog: string; phase: string} }
 )
 
 type Screen = 'checking' | 'offline' | 'enter' | 'app'
@@ -88,6 +89,17 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
                 <div key={frame.revision} className="ff-phone" dangerouslySetInnerHTML={{
                   __html: (frame.webview ? '' : '<div class="sb"><span>9:41</span><span>키움</span></div>') + frame.markup + frame.toast,
                 }} />
+              ) : frame.kind === 'battle' ? (
+                <div className="ff-phone" key="battle">
+                  {!frame.webview && statusBar}
+                  <div className="ff-battle-part" inert={Boolean(frame.battle.dialog)} dangerouslySetInnerHTML={{ __html: frame.battle.header }} />
+                  <div className="ff-stage ses" data-phase={frame.battle.phase} inert={Boolean(frame.battle.dialog)}>
+                    <div className="ff-village" dangerouslySetInnerHTML={{ __html: frame.battle.street }} />
+                    <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.overlay }} />
+                  </div>
+                  <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.dialog }} />
+                  {frame.toast && <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.toast }} />}
+                </div>
               ) : (
                 <div key={frame.kind === 'portfolio' ? 'portfolio' : frame.revision} className="ff-phone">
                   {!frame.webview && statusBar}
