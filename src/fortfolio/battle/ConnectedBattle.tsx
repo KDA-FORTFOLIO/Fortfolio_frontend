@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  advanceTutorial, getGameCards, getVillage, getVillages, playTutorial, submitAttack,
-  type AttackDetails, type AttackResult, type GameCard, type Portfolio, type TutorialAttack, type TutorialState,
+  getGameCards, getVillage, getVillages, submitAttack,
+  type AttackDetails, type AttackResult, type GameCard, type Portfolio,
 } from '../../api'
 import { sg, won } from '../display.ts'
 import DistrictPreview from '../street/DistrictPreview'
@@ -31,23 +31,33 @@ function ScoutStreet({ village, details }: { village: Portfolio; details?: Attac
 }
 
 function ServerCardPicker({ cards, selected, select }: { cards: GameCard[]; selected: string; select: (code: string) => void }) {
-  const [index, setIndex] = useState(0)
-  const card = cards[index]
-  if (!card) return <p role="status">사용할 수 있는 카드가 없어요</p>
-  const art = serverCardArt(card.code)
-  return <section className="battle-panel">
-    <div className="server-card-nav">
-      <button type="button" className="ff-btn ff-btn--flat" aria-label="이전 카드" disabled={index === 0} onClick={() => setIndex(index - 1)}>‹</button>
-      <span role="status">{index + 1} / {cards.length}</span>
-      <button type="button" className="ff-btn ff-btn--flat" aria-label="다음 카드" disabled={index === cards.length - 1} onClick={() => setIndex(index + 1)}>›</button>
+  const current = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    current.current?.scrollIntoView({
+      block: 'nearest', inline: 'center',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
+  }, [selected])
+  if (!cards.length) return <p role="status">사용할 수 있는 카드가 없어요</p>
+  const active = cards.find(card => card.code === selected)
+  return <section className="server-hand">
+    <div className={`ff-hand battle-hand-row${active ? ' has-selection' : ''}`} role="group" aria-label="서버 공격 카드">
+      {cards.map(card => {
+        const chosen = card === active
+        const art = serverCardArt(card.code)
+        return <div className={`battle-card-slot${chosen ? ' is-selected' : ''}`} key={card.code}>
+          <button ref={chosen ? current : null} type="button" className={`ff-card${chosen ? ' ff-card--sel' : ''}`}
+            aria-pressed={chosen} aria-describedby={chosen ? 'server-card-summary' : undefined} onClick={() => select(card.code)}>
+            <b className="battle-card-title">{card.name}</b>
+            <span className="battle-card-symbol">
+              {art ? <img src={art} alt="" /> : card.event_type === 'acute' ? '급성 위기' : '장기 위기'}
+              {chosen && <span className="battle-card-check" aria-hidden="true" />}
+            </span>
+          </button>
+        </div>
+      })}
     </div>
-    <button type="button" className="server-card-choice" aria-pressed={selected === card.code} onClick={() => select(card.code)}>
-      <span>{card.event_type === 'acute' ? '급성 위기' : '장기 위기'}</span>
-      {art && <img src={art} alt="" />}
-      <b>{card.name}</b>
-      <span>{selected === card.code ? '선택됨' : '선택하기'}</span>
-    </button>
-    <p>{card.summary}</p>
+    {active && <p className="battle-muted" id="server-card-summary">{active.summary}</p>}
   </section>
 }
 
@@ -106,7 +116,11 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
   }, [])
 
   return <>
-    <div className="ff-host">전투</div>
+    <div className="ff-host battle-host">
+      <button type="button" className="bk" data-a="go:home" aria-label="내 마을로">‹</button>
+      <h2>전투</h2>
+      <div className="battle-header-links"><button type="button" className="battle-link" disabled={pending} data-a="go:practice">카드 도감·모의 연습</button></div>
+    </div>
     <div className="pg battle-page" aria-busy={pending}>
       {error && <p role="alert">{error}</p>}
       {target ? <>
@@ -140,54 +154,5 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
         : <button type="button" className="ff-btn ff-btn--flat" onClick={list}>다시 불러오기</button>}
     </div>
     <div className="pf"><button type="button" className="ff-btn ff-btn--flat" data-a="go:home" disabled={pending}>내 마을로</button></div>
-  </>
-}
-
-export function ConnectedTutorial({ initial, onDone }: { initial: TutorialState; onDone: () => void }) {
-  const [state, setState] = useState(initial)
-  const [cards, setCards] = useState<GameCard[]>([])
-  const [selected, setSelected] = useState('')
-  const [result, setResult] = useState<TutorialAttack>()
-  const [error, setError] = useState('')
-  const busy = useRef(false)
-  const [pending, setPending] = useState(false)
-  useEffect(() => {
-    if (state.step !== 'attack') return
-    getGameCards().then(setCards, () => setError('카드를 불러오지 못했어요.'))
-  }, [state.step])
-
-  const text = {
-    start: '연습 자금을 받아요', buy: '첫 건물을 지어요', attack: '연습 마을을 공격해요',
-    sell: '연습 건물을 팔아요', done: '내 마을로',
-  }[state.step]
-  return <>
-    <div className="ff-host">게임 안내</div>
-    <div className="pg battle-page">
-      <section className="battle-panel">
-        <h2>{text}</h2><p>현금 {won(Number(state.cash_balance))}</p>
-        {['buy', 'sell'].includes(state.step) && <p>{state.stock_name} · {won(Number(state.stock_price))}</p>}
-      </section>
-      {state.step === 'attack' && <ServerCardPicker cards={cards} selected={selected} select={setSelected} />}
-      {result && <ServerResult wonFight={result.won} reward={result.reward} change={result.result.weighted_return_pct} details={result.result} />}
-      {error && <p role="alert">{error} <button type="button" onClick={onDone}>서버 단계 다시 확인</button></p>}
-    </div>
-    <div className="pf"><button type="button" className="ff-btn ff-btn--pri" disabled={pending || (state.step === 'attack' && !selected)} onClick={async () => {
-      if (busy.current) return
-      if (state.step === 'done') return onDone()
-      busy.current = true
-      setPending(true)
-      setError('')
-      try {
-        if (state.step === 'attack') {
-          const next = await playTutorial(selected)
-          setResult(next)
-          setState(next)
-        } else {
-          setState(await advanceTutorial(state.step))
-          setResult(undefined)
-        }
-      } catch { setError('서버에서 단계 완료를 확인하지 못했어요.') }
-      finally { busy.current = false; setPending(false) }
-    }}>{pending ? '처리 중…' : text}</button></div>
   </>
 }

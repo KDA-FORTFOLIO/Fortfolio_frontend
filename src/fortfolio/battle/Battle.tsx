@@ -113,8 +113,8 @@ function Result({ result }: { result: BattleResult }) {
   </>
 }
 
-export default function Battle({ history, record }: {
-  history: BattleResult[]; record: (result: BattleResult) => void
+export default function Battle({ history, record, practice = false }: {
+  history: BattleResult[]; record: (result: BattleResult) => void; practice?: boolean
 }) {
   type PlayScreen = 'scout' | 'hand' | 'result'
   const [screen, setScreen] = useState<PlayScreen | 'history' | 'gallery'>('scout')
@@ -191,8 +191,8 @@ export default function Battle({ history, record }: {
 
   return <>
     <header className="ff-host battle-host">
-      <button type="button" className="bk" data-a={screen === 'scout' ? 'go:home' : undefined}
-        aria-label={screen === 'scout' ? '내 마을로 돌아가기' : '이전 화면'}
+      <button key={screen === 'scout' ? 'exit' : 'back'} type="button" className="bk" data-a={screen === 'scout' ? (practice ? 'go:battle' : 'go:home') : undefined}
+        aria-label={screen === 'scout' ? (practice ? '서버 전투로 돌아가기' : '내 마을로 돌아가기') : '이전 화면'}
         onClick={() => {
           if (screen === 'gallery') navigate(galleryReturn, 'gallery')
           if (screen === 'history') {
@@ -210,7 +210,7 @@ export default function Battle({ history, record }: {
         }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={I.back} /></svg>
       </button>
-      <h2 ref={heading} tabIndex={-1}>{({ scout: '상대 정찰', hand: '카드 선택', result: '전투 결과', history: '전투 기록', gallery: '카드 도감' })[screen]}</h2>
+      <h2 ref={heading} tabIndex={-1}>{({ scout: practice ? '모의 연습' : '상대 정찰', hand: '카드 선택', result: '전투 결과', history: '전투 기록', gallery: '카드 도감' })[screen]}</h2>
       {playScreen && <div className="battle-header-links">
         <button ref={galleryButton} className="battle-link" onClick={() => { setGalleryReturn(screen); navigate('gallery') }}>카드 도감</button>
         {!(screen === 'result' && resultFromHistory) && <button ref={historyButton} className="battle-link"

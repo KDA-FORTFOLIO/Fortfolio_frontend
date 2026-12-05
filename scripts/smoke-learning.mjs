@@ -167,7 +167,10 @@ try {
     await page.getByRole('button', {name: '내 마을 스트레스 테스트', exact: true}).tap();
     await sceneReady(page, 'self');
     assert.equal(await building(page, 'ss').getAttribute('data-site'), homeSite);
+    assert.equal(await page.locator('.tst .battle-hand-row .battle-card-symbol svg').count(), 6);
+    assert.equal(await page.locator('.tst .grid6, .tst .battle-card-symbol img').count(), 0);
     await tap(page, 'pick:chip');
+    assert.equal(await page.locator('.tst [data-card=chip]').getAttribute('aria-pressed'), 'true');
     await tap(page, 'selfuse');
     await sceneReady(page, 'self');
     await page.locator('.ff-street--self [data-k=ss][data-damage=severe]').waitFor();
@@ -176,7 +179,9 @@ try {
     assert.equal(await building(page, 'ss').getAttribute('data-damage'), 'normal');
 
     await tap(page, 'go:trade');
-    await page.getByRole('textbox', {name: '회사 이름 또는 종목 코드'}).fill('삼성');
+    await page.locator('.shop .shelf').waitFor();
+    assert.equal(await page.locator('.shop input').count(), 0);
+    await tap(page, 'kind:it');
     await tap(page, 'stock:ss');
     await page.locator('.shop-detail .ff-street--product[data-ready]').waitFor();
     await tap(page, 'order:buy');

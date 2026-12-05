@@ -160,28 +160,9 @@ const battleCardSector={
  virus:'health',china:'materials',ad:'media',drug:'health',order:'industrial'
 };
 function hand(cards,sel,act,used={}){
- const battle=act==='use';
- const action=sel?(battle?'':`<div class="use"><span><b>${CARD[sel][0]}</b><small>${CARD[sel][1]}</small></span>${btn('사용',act,'pri ff-btn--sm')}</div>`):'';
- const row=battle?`class="ff-hand battle-hand-row${sel?' has-selection':''}" role="group" aria-label="공격 카드"`:'class="grid6"';
- const handOrder=battle?[...cards.filter(c=>!Object.hasOwn(used,c)),...Object.keys(used)]:cards;
- return `<div class="hand${battle?' battle-hand':''}">${action}<div ${row}>${handOrder.map(c=>{
-  const spent=battle&&Object.hasOwn(used,c);
-  const selected=!spent&&c===sel;
-  const content=battle?`
-   <b class="battle-card-title">${CARD[c][0]}</b>
-   <span class="battle-card-symbol"><img src="img/cards/${c}.png" alt="">
-    ${selected?'<span class="battle-card-check" aria-hidden="true"></span>':''}
-   </span>`
-   :`<span class="art">${ic(ICON[c])}</span><b>${CARD[c][0]}</b>`;
-  const detail=selected?' aria-describedby="battle-cond"':'';
-  const style=battle?` style="--card-sector:${secColor(battleCardSector[c])}"${detail}`:'';
-  const actionAttr=spent?`disabled aria-label="${esc(CARD[c][0])}, 사용한 카드"`:`data-a="pick:${c}"`;
-  const face=`<button type="button" class="ff-card${selected?' ff-card--sel':''}" ${actionAttr} data-card="${c}" aria-pressed="${selected}"${style}>${content}</button>`;
-  if(!battle)return face;
-  const use=selected?btn('사용',act,'pri ff-btn--sm battle-use',`aria-label="${esc(CARD[c][0])} 사용"${detail}`):'';
-  const effect=selected?`<small class="battle-card-effect" id="battle-cond">${CARD[c][1].split(', ').map(line=>`<span>${esc(line)}</span>`).join(' ')}</small>`:'';
-  return `<div class="battle-card-slot${selected?' is-selected':''}">${face}${use}${effect}</div>`;
- }).join('')}</div></div>`;
+ return globalThis.renderLearningHand(cards,sel,act,used,{esc,btn,ic,describe:c=>({
+  title:CARD[c][0],conditions:CARD[c][1].split(', '),icon:ICON[c],color:secColor(battleCardSector[c]),
+ })});
 }
 V.self=()=>st('내 마을 스트레스 테스트','go:acct',village(R.hit?myHold().map(h=>[...h,impact(R.f,h[0],h[1])]):myHold(),{cash:S.cash/(tot()||1)}),R.hit?`<div class="ff-storm"></div><div class="stormkm">${km('worry')}</div>`:hand(['chip','oil','rate','crisis','virus','china'],R.f,'selfuse'),'tst'+(R.hit?' shake':''));
 const weigh=(f,h)=>{const m=total(f,h),L=h.map(x=>[x[0],x[2]*impact(f,x[0],x[1])/100]).filter(x=>x[1]<0).sort((a,b)=>a[1]-b[1]),top=L[0];if(!top)return {m,html:''};const row=h.find(x=>x[0]===top[0]),tw=row[2],w=R.w??Math.round(tw),ti=impact(f,top[0],row[1]),m2=tw>99.9?m*(w/100):(m-tw*ti/100)*(100-w)/(100-tw)+w*ti/100;return {m,top,share:Math.round(top[1]/L.reduce((a,x)=>a+x[1],0)*100),html:card('비중을 바꾸면',`<label>${top[0]} <b id="sw">${w}%</b><input type="range" id="selfw" min="0" max="${Math.round(tw)}" value="${w}" aria-label="${top[0]} 비중"></label>${kv([['지금',sg(m),cl(m)],['바꾼 뒤',`<span id="sm">${sg(m2)}</span>`,cl(m2)]])}<span class="mut">줄인 만큼 ${tw>99.9?'현금으로':'나머지 종목에'} 나눈 모의 계산이에요. 투자 권유가 아니에요</span>`)}};
@@ -298,6 +279,7 @@ function draw(){attack();scale();const a=$('#app'),old=$('.pg')?.scrollTop,same=
  if(nextHand&&previousHand){nextHand.scrollLeft=handScroll;if(focusedCard)nextHand.querySelector(`[data-card="${focusedCard}"]`)?.focus({preventScroll:true})}
  // 결과에서 돌아오면 아직 쓸 수 있는 카드부터 보여 준다.
  if(nextHand&&R.s==='ses'&&(!previousHand||S.tut!=null))center(ses.sel||ses.cards.find(c=>!Object.hasOwn(ses.used,c)));
+ if(nextHand&&R.s==='self'&&R.f&&!previousHand)center(R.f);
  if(same&&old&&$('.pg'))$('.pg').scrollTop=old;if(same&&keep&&$('.ff-sheet-full'))$('.ff-sheet-full').scrollTop=keep;draw.last=R.s;toastMsg=toastMsg.replace('class="toast"','class="toast on"');mountVillages(R.s==='home'&&S.tut==null?R.sel||'':undefined);coach();look();
  $$('#side [data-j]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.j===(['pf','scn','scd','sres','edit','add','cmp','presets'].includes(R.s)?'pf':['map','ses'].includes(R.s)?'map':R.s)));const m=$('#mk');if(m)m.textContent='장 시간: '+(S.market?'열림':'닫힘')}
 // 손패에서 카드 한 장을 가운데에 세운다. 양끝 카드는 빈 곳이 생기지 않게 끝에 붙는다
@@ -463,9 +445,9 @@ function look(ease){const v=$('.hom .ff-vlg');if(!v||R.s!=='home')return;if(S.tu
  addEventListener('click',e=>{if(moved&&area()?.contains(e.target)){e.stopPropagation();e.preventDefault()}moved=false},true);
  addEventListener('wheel',e=>{const f=area();if(!f||!f.contains(e.target))return;e.preventDefault();zoom(cam.s*Math.exp(-e.deltaY*(e.ctrlKey?.012:.0018)),rel(e.clientX,e.clientY))},{passive:false})}
 // 화면은 폭 약 325px 기준. 웹뷰는 기기 폭에 맞춰 키우고, 미리보기 틀은 320×692를 창 높이에 맞춘다
-function scale(){const d=document.documentElement,k=Math.max(1,Math.min(1.2,innerWidth/325));d.toggleAttribute('data-tall',!webview||innerHeight/k>=640);
+function scale(){const d=document.documentElement,width=d.clientWidth,k=Math.max(1,Math.min(1.2,width/325));d.toggleAttribute('data-tall',!webview||innerHeight/k>=640);
  if(webview)return d.style.setProperty('--wz',k);
- d.style.setProperty('--z',innerWidth<=560?Math.min(1.4,(innerWidth-16)/332):Math.max(.7,Math.min(1.5,(innerHeight-24)/704,(innerWidth-200)/332)))}
+ d.style.setProperty('--z',width<=560?Math.min(1.4,(width-16)/332):Math.max(.7,Math.min(1.5,(innerHeight-24)/704,(width-200)/332)))}
 if(webview)document.documentElement.dataset.webview='';
 addEventListener('resize',()=>webview||document.activeElement?.matches('input')?(scale(),coach()):draw());
 syncVillageLight();

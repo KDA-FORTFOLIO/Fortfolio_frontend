@@ -189,11 +189,13 @@ export interface ReceivedAttack {
 }
 export interface TutorialState {
   step: 'start' | 'buy' | 'attack' | 'sell' | 'done'
+  stock_symbol: string
   stock_name: string
   stock_price: Decimal
   cash_balance: Decimal
 }
 export interface TutorialAttack extends TutorialState {
+  defender_id: string
   won: boolean
   reward: Decimal
   result: AttackDetails & { weighted_return_pct: Decimal }

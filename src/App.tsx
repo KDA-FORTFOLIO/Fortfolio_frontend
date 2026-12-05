@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiError, debugUser, getMe, getToken, logout } from './api'
 import EnterScreen, { Gate } from './EnterScreen'
 import Home, { type HomeView } from './fortfolio/Home'
-import ConnectedBattle, { ConnectedTutorial } from './fortfolio/battle/ConnectedBattle'
-import type { TutorialState } from './api'
+import ConnectedBattle from './fortfolio/battle/ConnectedBattle'
 import Battle from './fortfolio/battle/Battle'
 import type { BattleResult } from './fortfolio/battle/fixtures'
 
@@ -11,8 +10,7 @@ const demo = new URLSearchParams(location.search).get('demo') === '1'
 
 export type Frame = { revision: number; webview: boolean; toast: string } & (
   | { kind: 'home'; home: HomeView }
-  | { kind: 'duel'; onSettled: () => Promise<void> }
-  | { kind: 'tutorial'; tutorial: TutorialState; onDone: () => void }
+  | { kind: 'duel'; practice: boolean; onSettled: () => Promise<void> }
   | { kind: 'markup'; markup: string }
   | { kind: 'battle'; battle: {header: string; street: string; overlay: string; dialog: string; phase: string} }
 )
@@ -113,8 +111,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
                 <div key={frame.kind === 'home' ? frame.revision : frame.kind} className="ff-phone">
                   {!frame.webview && statusBar}
                   {frame.kind === 'home' ? <Home view={frame.home} demo={demo} />
-                    : frame.kind === 'tutorial' ? <ConnectedTutorial key={frame.revision} initial={frame.tutorial} onDone={frame.onDone} />
-                    : demo ? <Battle history={history} record={result => setHistory(previous => [result, ...previous])} />
+                    : demo || frame.practice ? <Battle practice={frame.practice} history={history} record={result => setHistory(previous => [result, ...previous])} />
                     : <ConnectedBattle onSettled={frame.onSettled} />}
                   {frame.toast && <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: frame.toast }} />}
                 </div>

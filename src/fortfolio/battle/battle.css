@@ -164,7 +164,3 @@ details.battle-panel[open] { padding-bottom: 12px; }
 }
 
 .server-scout-street{position:relative;min-height:230px;overflow:hidden;border-radius:14px}
-.server-card-nav{display:flex;align-items:center;justify-content:space-between}
-.server-card-choice{display:grid;gap:6px;width:100%;justify-items:center;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}
-.server-card-choice[aria-pressed=true]{border-color:var(--brand)}
-.server-card-choice img{width:100%;max-height:138px;object-fit:contain}
