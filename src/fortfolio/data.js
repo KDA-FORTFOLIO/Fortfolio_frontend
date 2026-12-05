@@ -35,13 +35,4 @@ const STAGES=[
 {id:14,c:2,s:'health',t:'시소 마을',tt:[10,13,16],hold:[['카카오','media',65],['셀트리온','health',25],['신한지주','finance',10]],best:'ad',tip:'어떤 위기에는 오히려 커지는 마을이래요.',aha:'비중이 큰 건물 하나가 마을을 끌고 갔어요.'},
 {id:15,c:2,s:'boss',t:'마지막 성',boss:1,tt:[10,14,18],hold:[['KODEX 200','etf',70],['삼성전자','it',30]],best:'crisis',tip:'마지막 성이에요! ETF 한 채에 200개 종목이 들어 있어요.',aha:'ETF 한 채에도 여러 업종이 담겨 시장과 함께 흔들려요.'}];
 
-// 진지 모드. 코스피 하락폭과 연준 조건은 공개 자료, 업종별 차이(b)는 예시
-const SCN=[
-{id:'fed',t:'세계 심각 침체',tag:'가정',src:'미 연준 2026 심각한 악화 시나리오',k:-58,vars:[['미국 주가','−58%'],['미국 실업률','10%까지 상승'],['미국 GDP','−4.6%'],['주택 가격','−30%'],['변동성 지수(VIX)','72까지 상승']],note:'미국 주가 하락폭을 코스피에 똑같이 적용한 가정',b:{it:1.05,finance:1.2,industrial:1.05,mobility:1.05,health:.7,energy:1,materials:1.1,consumer:.8,media:.95},why:{it:'세계 전자제품 수요 감소',finance:'대출 손실과 신용 경색',industrial:'투자와 주문 감소',mobility:'새 차 구매 감소',health:'필수 수요라 덜 하락',energy:'공장 가동 감소',materials:'제조·건설 수요 감소',consumer:'필수 소비라 덜 하락',media:'광고비 감소'}},
-{id:'gfc',t:'글로벌 금융위기',tag:'과거',src:'2007.10.31 ~ 2008.10.24 코스피 종가',k:-54.5,vars:[['코스피','2,064.85 → 938.75'],['기간','약 1년'],['핵심 충격','신용 경색, 수출 급감']],b:{it:.85,finance:1.2,industrial:1.3,mobility:.95,health:.65,energy:1.1,materials:1.2,consumer:.75,media:.9},why:{it:'수출 감소, 원화 약세가 일부 완충',finance:'대출 손실과 자금 경색',industrial:'조선·설비 주문 취소',mobility:'세계 차 판매 감소',health:'필수 수요라 덜 하락',energy:'제품 수요 감소',materials:'금속 가격 하락',consumer:'필수 소비라 덜 하락',media:'광고비 감소'}},
-{id:'covid',t:'코로나19 충격',tag:'과거',src:'2020.1.22 ~ 2020.3.19 코스피 종가',k:-35.7,vars:[['코스피','2,267.25 → 1,457.64'],['기간','약 2개월'],['핵심 충격','이동 제한, 공급 중단']],b:{it:.9,finance:1.2,industrial:1.2,mobility:1.35,health:.7,energy:1.25,materials:1.15,consumer:1.15,media:.75},why:{it:'비대면 수요가 일부 완충',finance:'금리 하락과 대출 손실 우려',industrial:'공사와 운송 차질',mobility:'공장 중단과 판매 감소',health:'진단·치료 수요 증가',energy:'유가와 이동 수요 하락',materials:'공장 가동 감소',consumer:'여행·매장 매출 감소',media:'온라인 이용 증가'}},
-{id:'rate',t:'금리 급등기',tag:'과거',src:'2021.7.6 ~ 2022.9.30 코스피 종가',k:-34.8,vars:[['코스피','3,305.21 → 2,155.49'],['기간','약 15개월'],['핵심 충격','물가와 금리 급등']],b:{it:1.15,finance:.6,industrial:.8,mobility:.8,health:1.25,energy:1,materials:.9,consumer:1,media:1.6},why:{it:'미래 이익 가치와 수요 감소',finance:'이자 수익이 일부 완충',industrial:'늘어난 주문이 일부 완충',mobility:'원화 약세가 일부 완충',health:'연구 자금 조달 부담',energy:'원료비 변동',materials:'원자재 가격 변동',consumer:'물가 상승으로 소비 감소',media:'미래 이익의 현재 가치 하락'}}];
-SCN.forEach(s=>{const m=Object.entries(MW).reduce((a,[k,w])=>a+s.b[k]*w/100,0);s.r=Object.fromEntries(Object.entries(s.b).map(([k,b])=>[k,s.k*b/m]))});
-const ACCTS=[{n:'종합 계좌',h:[['삼성전자','it',4710000],['LG화학','energy',2230000],['현대차','mobility',1740000],['NAVER','media',1490000],['KB금융','finance',1240000],['KODEX 200','etf',990000]]},{n:'새 계좌',h:[]}];
-
-export { ACCTS, CARD, CH, ICON, IMP, K, MIX, MW, PRACTICE, SCN, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total };
+export { CARD, CH, ICON, IMP, K, MIX, MW, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total };

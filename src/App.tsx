@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react'
 import { ApiError, debugUser, getMe, getToken, logout } from './api'
 import EnterScreen, { Gate } from './EnterScreen'
 import Home, { type HomeView } from './fortfolio/Home'
-import ConnectedPortfolio from './fortfolio/ConnectedPortfolio'
+import ConnectedBattle, { ConnectedTutorial } from './fortfolio/battle/ConnectedBattle'
+import type { TutorialState } from './api'
+import Battle from './fortfolio/battle/Battle'
+import type { BattleResult } from './fortfolio/battle/fixtures'
+
+const demo = new URLSearchParams(location.search).get('demo') === '1'
 
 export type Frame = { revision: number; webview: boolean; toast: string } & (
   | { kind: 'home'; home: HomeView }
-  | { kind: 'portfolio' }
+  | { kind: 'duel'; onSettled: () => Promise<void> }
+  | { kind: 'tutorial'; tutorial: TutorialState; onDone: () => void }
   | { kind: 'markup'; markup: string }
   | { kind: 'battle'; battle: {header: string; street: string; overlay: string; dialog: string; phase: string} }
 )
@@ -14,8 +20,9 @@ export type Frame = { revision: number; webview: boolean; toast: string } & (
 type Screen = 'checking' | 'offline' | 'enter' | 'app'
 
 export default function App({ frame, onReady }: { frame?: Frame; onReady: () => void }) {
-  const [screen, setScreen] = useState<Screen>(() => debugUser ? 'app' : getToken() ? 'checking' : 'enter')
+  const [screen, setScreen] = useState<Screen>(() => demo || debugUser ? 'app' : getToken() ? 'checking' : 'enter')
   const [welcome, setWelcome] = useState('')
+  const [history, setHistory] = useState<BattleResult[]>([])
 
   useEffect(() => {
     if (screen !== 'checking') return
@@ -45,14 +52,13 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
   const statusBar = <div className="sb"><span>9:41</span><span>키움</span></div>
   return (
     <>
-      {screen === 'app' && <nav id="side" aria-label="시제품 바로 가기">
+      {screen === 'app' && demo && <nav id="side" aria-label="시제품 바로 가기">
         <b>게임</b>
         <button type="button" data-j="start">시작 화면</button>
         <button type="button" data-j="home">내 마을</button>
         <button type="button" data-j="map">학습</button>
-        <button type="button" data-j="trade">매매</button>
-        <b>진지 모드</b>
-        <button type="button" data-j="pf">내 포트폴리오</button>
+        <button type="button" data-j="trade">건물 상점</button>
+        {demo && <button type="button" data-j="battle">전투</button>}
         <b>확인용</b>
         <button type="button" data-j="market" id="mk">장 시간</button>
         <button type="button" data-j="full">학습 모두 열기</button>
@@ -66,10 +72,13 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
                 {statusBar}
                 <div className="ff-host">FortFolio</div>
                 {screen === 'enter' ? (
-                  <EnterScreen onEnter={({ nickname, created }) => {
-                    if (created) setWelcome(`${nickname}님, 환영해요`)
-                    setScreen('app')
-                  }} />
+                  <>
+                    <EnterScreen onEnter={({ nickname, created }) => {
+                      if (created) setWelcome(`${nickname}님, 환영해요`)
+                      setScreen('app')
+                    }} />
+                    <div className="pf"><a className="ff-btn ff-btn--flat" href="?demo=1">모의 게임 체험</a></div>
+                  </>
                 ) : screen === 'checking' ? (
                   <Gate pose="hello" title="불러오는 중이에요" busy />
                 ) : (
@@ -101,9 +110,12 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
                   {frame.toast && <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.toast }} />}
                 </div>
               ) : (
-                <div key={frame.kind === 'portfolio' ? 'portfolio' : frame.revision} className="ff-phone">
+                <div key={frame.kind === 'home' ? frame.revision : frame.kind} className="ff-phone">
                   {!frame.webview && statusBar}
-                  {frame.kind === 'home' ? <Home view={frame.home} /> : <ConnectedPortfolio />}
+                  {frame.kind === 'home' ? <Home view={frame.home} demo={demo} />
+                    : frame.kind === 'tutorial' ? <ConnectedTutorial key={frame.revision} initial={frame.tutorial} onDone={frame.onDone} />
+                    : demo ? <Battle history={history} record={result => setHistory(previous => [result, ...previous])} />
+                    : <ConnectedBattle onSettled={frame.onSettled} />}
                   {frame.toast && <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: frame.toast }} />}
                 </div>
               )}

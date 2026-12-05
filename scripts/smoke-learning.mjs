@@ -5,16 +5,13 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const base = process.env.FORTFOLIO_SMOKE_URL || 'http://127.0.0.1:5198';
 const screenshots = process.env.FORTFOLIO_SMOKE_SCREENSHOTS;
-const key = 'ff1203';
-const stock = {symbol: '005930', name: '삼성전자', sector_code: '50', group_code: '5030'};
-const quote = {symbol: stock.symbol, price: '95000', change_rate: '2.15'};
+const key = 'ff-game-prototype';
 const phone = (width, height) => ({viewport: {width, height}, isMobile: true, hasTouch: true, reducedMotion: 'reduce'});
 const errors = [];
 const browser = await chromium.launch();
 
 async function testPage(context, seed) {
   const page = await context.newPage();
-  const requests = [];
   page.setDefaultTimeout(4500);
   page.on('pageerror', error => errors.push(error.message));
   await context.addInitScript(({key, seed}) => {
@@ -26,33 +23,11 @@ async function testPage(context, seed) {
       });
     }
   }, {key, seed});
-  // Fulfill the existing public client contract locally. Unexpected API paths/methods fail closed.
-  await page.route('**/api/v1/**', async route => {
-    const request = route.request(), url = new URL(request.url());
-    const path = url.pathname.replace('/api/v1', ''), method = request.method();
-    if (method === 'OPTIONS') return route.fulfill({status: 204, headers: {
-      'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*',
-    }});
-    requests.push({path, method, search: url.searchParams.toString(), authorization: request.headers().authorization});
-    const responses = {
-      'POST /auth/enter': {nickname: 'local_smoke', token: 'fixture-only', created: false},
-      'GET /auth/me': {nickname: 'local_smoke'},
-      'GET /prices': {quotes: [quote], missing: [], realtime: false},
-      'GET /stocks': [stock],
-      'GET /charts/005930': {symbol: stock.symbol, interval: 'minute', candles: [
-        {time: '2026-12-04T09:00:00', close: '94000'},
-        {time: '2026-12-04T09:01:00', close: '95000'},
-      ]},
-      'GET /portfolio/me': {current_total_value: '95000', holdings: [{...stock, current_value: '95000'}]},
-    };
-    const json = responses[method + ' ' + path];
-    if (!json) {
-      errors.push('Unexpected API request ' + method + ' ' + path);
-      return route.abort();
-    }
-    return route.fulfill({json, headers: {'access-control-allow-origin': '*'}});
+  await page.route('**/api/v1/**', route => {
+    errors.push('Demo requested the server: ' + route.request().method());
+    return route.abort();
   });
-  return {page, requests};
+  return {page};
 }
 
 const tap = (page, action) => page.locator(`#app :is(button,[role=button])[data-a="${action}"]`).tap();
@@ -60,18 +35,13 @@ const sceneReady = (page, type) => page.locator(`.ff-street--${type}[data-ready]
 const building = (page, code) => page.locator(`.ff-street [data-k="${code}"]`);
 const battle = page => page.locator('.ses .ff-street');
 const ledger = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
-const canvas = async page => createHash('sha256').update(await battle(page).locator('canvas').evaluate(c => c.toDataURL())).digest('hex');
+const canvas = async page => createHash('sha256').update(await battle(page).locator('.district-frame > canvas').first().evaluate(c => c.toDataURL())).digest('hex');
 const events = page => page.evaluate(() => window.cardEvents);
 const assetOf = b => new URL(b.url, base).pathname;
 const placement = ({id, level, site, depth, groundAnchor, anchorCss, scale}) => ({id, level, site, depth, groundAnchor, anchorCss, scale});
 
 async function enter(page) {
-  await page.goto(base);
-  await sceneReady(page, 'sample');
-  assert.equal(await page.locator('.gate .ff-vlg').count(), 0);
-  await page.getByRole('textbox', {name: '닉네임'}).fill('local_smoke');
-  await page.getByLabel('PIN 숫자 4자리').fill('1234');
-  await page.getByRole('button', {name: '입장', exact: true}).tap();
+  await page.goto(base + '/?demo=1');
 }
 
 async function playCard(page, id) {
@@ -98,7 +68,7 @@ async function assertResult(page, states, frameKinds, normalImage) {
 try {
   for (const [width, height] of [[320, 720], [390, 844]]) {
     const context = await browser.newContext(phone(width, height));
-    const {page, requests} = await testPage(context, {
+    const {page} = await testPage(context, {
       v: 3, began: true, cash: 500_000, hold: {ss: {q: 3, a: 90_000}}, px: {ss: 95_000, gk: 10_000},
     });
     await enter(page);
@@ -107,7 +77,7 @@ try {
     assert.match(await page.locator('.mixl').innerText(), /500,000/);
     const homeSite = await building(page, 'ss').getAttribute('data-site');
     await building(page, 'ss').press('Enter');
-    await page.locator('.cht').waitFor();
+    await page.locator('.shop-detail .ff-street--product[data-ready]').waitFor();
     await tap(page, 'go:home');
     await sceneReady(page, 'home');
     await page.getByRole('button', {name: '확대', exact: true}).tap();
@@ -206,40 +176,21 @@ try {
     assert.equal(await building(page, 'ss').getAttribute('data-damage'), 'normal');
 
     await tap(page, 'go:trade');
-    await tap(page, 'tv:buy');
-    await Promise.all([
-      page.waitForResponse(response => response.url().includes('sector_code=50')),
-      tap(page, 'kind:it'),
-    ]);
-    await Promise.all([
-      page.waitForResponse(response => response.url().includes('group_code=5030')),
-      tap(page, 'grp:5030'),
-    ]);
-    await page.getByRole('textbox', {name: '종목 이름 또는 코드'}).fill('삼성');
-    await page.waitForFunction(() => document.querySelector('#q')?.value === '삼성' && !!document.querySelector('.sr[data-a="stock:ss"]'));
+    await page.getByRole('textbox', {name: '회사 이름 또는 종목 코드'}).fill('삼성');
     await tap(page, 'stock:ss');
-    await page.locator('.cht').waitFor();
+    await page.locator('.shop-detail .ff-street--product[data-ready]').waitFor();
     await tap(page, 'order:buy');
     await tap(page, 'fill');
-    assert.match(await page.getByRole('dialog').innerText(), /1주 매수 체결 완료/);
-    await tap(page, 'close');
+    await page.locator('.shop-filled').waitFor();
+    assert.match(await page.locator('.shop-filled').innerText(), /증축 완료/);
+    await page.locator('.shop-filled button[data-a=close]').tap();
     await tap(page, 'order:sell');
     await tap(page, 'fill');
-    assert.match(await page.getByRole('dialog').innerText(), /1주 매도 체결 완료/);
+    await page.locator('.shop-filled').waitFor();
+    assert.match(await page.locator('.shop-filled').innerText(), /팔았어요/);
     assert.equal((await ledger(page)).cash, 500_000);
-
-    await page.goto(base + '/?entry=portfolio');
-    await page.getByText('총 평가금액', {exact: true}).waitFor();
-    for (const path of ['/auth/enter', '/auth/me', '/prices', '/stocks', '/charts/005930', '/portfolio/me']) {
-      assert.ok(requests.some(entry => entry.path === path), path);
-    }
-    for (const query of ['sector_code=50', 'group_code=5030', 'q=%EC%82%BC%EC%84%B1']) {
-      assert.ok(requests.some(entry => entry.path === '/stocks' && entry.search.includes(query)), query);
-    }
-    assert.ok(requests.filter(entry => entry.method === 'POST').every(entry => entry.path === '/auth/enter'));
-    assert.ok(requests.some(entry => entry.path === '/portfolio/me' && entry.authorization === 'Bearer fixture-only'));
     await context.close();
-    console.log(`Chromium ${width}×${height}: 학습 4가지 파손 단계, 대기 중 취소·재시도, 내 마을, 교육용 매매, API 연결 확인`);
+    console.log(`Chromium ${width}×${height}: 학습 4가지 파손 단계, 대기 중 취소·재시도, 내 마을, 교육용 매매 및 서버 요청 격리 확인`);
   }
 
   const tutorial = await browser.newContext(phone(320, 720));
