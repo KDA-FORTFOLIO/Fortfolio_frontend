@@ -326,7 +326,8 @@ function productVillage(k){
   return {id:h.k,name:h.n,sector:h.s,value:h.v,level:weight<10?1:weight<=25?2:3};
  }):[fallback];
  const tag=selected?`${selected[0]} ${owned.length?owned[0].q+'주':'미리보기'}`:owned.length?'보유 '+owned.length+'채':'';
- return streetMarkup({holdings:products,cash:0,layout:'product'})+(tag?`<span class="ff-vtag">${esc(tag)}</span>`:'');
+ const layout=selected&&!owned.length?'product-preview':'product';
+ return streetMarkup({holdings:products,cash:0,layout})+(tag?`<span class="ff-vtag">${esc(tag)}</span>`:'');
 }
 // 매매. 전일 종가는 현재가와 등락률로 계산해요. 연습 종목 차트만 예시예요
 const unit=(c,p)=>STOCKS[c][1]==='etf'?(p<2000?1:5):p<2000?1:p<5000?5:p<20000?10:p<50000?50:p<200000?100:p<500000?500:1000;
