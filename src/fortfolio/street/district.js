@@ -18,19 +18,21 @@ const damageTint = {normal:0, minor:1, moderate:2, severe:3};
 const MIN_PIXEL_RATIO = 1.7;
 const MAX_CANVAS_EDGE = 2200;
 
-/** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string, tutorial?:boolean}} input */
-export function districtStreet({holdings, cash, interactive, seats, layout = 'home', tutorial = false}) {
+/** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string, tutorial?:boolean, previewId?:string}} input */
+export function districtStreet({holdings, cash, interactive, seats, layout = 'home', tutorial = false, previewId}) {
   const total = holdings.reduce((sum, item) => sum + item.value, 0);
   const stocks = holdings.filter(item => item.value > 0).map(item => {
     const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'etf';
     const weight = 100 * item.value / total;
     return {...item, sector, weight, zone: zone(sector), atlas: ZONES[sector].atlas, house: item.id === 'gk',
-      level: item.level ?? (['home','self'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
+      level: item.level ?? (['home','self','product-preview'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
   });
   const home = interactive && layout === 'home';
   const markup = `<div class="ff-street ff-street--district ff-street--${layout}${home && !tutorial ? ' ff-street--home-gestures' : ''}" role="group" aria-label="키움 거리, 건물 ${stocks.length}채"><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && !home && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
   function mount(root, signal) {
     const frame = root.querySelector('.district-frame');
+    const productSheet = layout === 'product-preview' ? root.closest('.shop-detail').querySelector('.shopsheet') : null;
+    let sheetTop;
     const layer = root.querySelector('.district-buildings');
     const canvas = root.querySelector('canvas');
     let selectedId;
@@ -72,6 +74,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       if (!width || !height || signal.aborted) return;
       const stage = root.closest('.ff-stage');
       const controls = layout === 'home' && stage?.querySelector('.acts');
+      sheetTop = productSheet?.offsetTop;
       // Keep the battle's safe area fixed across selection, processing and results.
       const margins = {
         home: [interactive ? 48 : 10, controls ? height - controls.offsetTop + 8 : Math.min(height * .55, 225)],
@@ -81,10 +84,11 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         battle: [54, Math.min(height * .46, 252)],
         scout: [8, 10],
         product: [12, Math.min(height * .49, 300)],
+        'product-preview': [0, height - sheetTop],
       };
       const [top, bottom] = margins[layout];
       const plan = scene.layout(stocks, width, height, top, bottom,
-        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, layout === 'home');
+        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, layout === 'home', previewId);
       current = plan;
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level} = sprite;
@@ -97,9 +101,11 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     }
     const ready = layoutDistrict();
     const observer = new ResizeObserver(() => {
-      if (root.clientWidth !== current?.fitted.width || root.clientHeight !== current?.fitted.height) layoutDistrict();
+      if (root.clientWidth !== current?.fitted.width || root.clientHeight !== current?.fitted.height
+        || productSheet?.offsetTop !== sheetTop) layoutDistrict();
     });
     observer.observe(root);
+    if (productSheet) observer.observe(productSheet, {box: 'border-box'});
     window.addEventListener('resize', scheduleCanvasPaint, {signal});
     signal.addEventListener('abort', () => {
       observer.disconnect();
