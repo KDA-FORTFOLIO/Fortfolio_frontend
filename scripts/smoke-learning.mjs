@@ -251,7 +251,7 @@ try {
   await enter(page);
   await sceneReady(page, 'sample');
   await tap(page, 'begin');
-  const advance = () => page.locator('.veil').tap({position: {x: 2, y: 2}});
+  const advance = () => page.touchscreen.tap(160, 200);
   await advance();
   const tutorialTap = async action => {
     const {x, y, width, height} = await page.locator(`[data-a="${action}"]`).boundingBox();
@@ -274,8 +274,6 @@ try {
   for (const action of ['finish', 'prac']) await tutorialTap(action);
   await sceneReady(page, 'home');
   assert.equal((await ledger(page)).cash, 10_000_000);
-  await advance();
-  await sceneReady(page, 'home');
   const {x,y,width,height} = await building(page, 'gk').boundingBox();
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   for (const action of ['order:sell', 'fill']) await tutorialTap(action);
