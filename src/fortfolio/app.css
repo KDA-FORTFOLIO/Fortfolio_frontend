@@ -280,3 +280,11 @@ html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:no
 
 .tutorial-exit{position:absolute;right:10px;bottom:4px;z-index:24;min-height:30px;padding:0 9px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink);font-size:11px}
 .tutorial-error{position:absolute;z-index:25;top:18%;inset-inline:12px;display:grid;gap:10px;padding:12px;border-radius:var(--radius-md);background:var(--surface);box-shadow:var(--shadow-hud)}
+
+/* 홈 마을의 손가락 카메라와 선택 정보 */
+.ff-street--home-gestures .district-frame{touch-action:none;transform-origin:center;cursor:grab}
+.ff-street--home-gestures .district-frame:active{cursor:grabbing}
+.home-building-info:not([hidden]){position:absolute;z-index:1;inset:auto 10px 168px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-hud);font-size:12px}
+.home-building-info [role="status"]{display:grid;min-width:0;gap:2px;overflow-wrap:anywhere;text-align:left}
+.home-building-info small{color:var(--ink-muted)}
+.home-building-info button{flex:none;color:var(--brand)}

@@ -65,6 +65,45 @@ async function assertResult(page, states, frameKinds, normalImage) {
   return end;
 }
 
+async function checkHomeGestures(context, page) {
+  const home = page.locator('.ff-street--home');
+  const frame = home.locator('.district-frame');
+  const picture = frame.locator('canvas').first();
+  const resolution = () => picture.evaluate(canvas => canvas.width);
+  const originalWidth = await resolution();
+  const {x, y, width, height} = await building(page, 'ss').boundingBox();
+  const center = {x: x + width / 2, y: y + height / 2};
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: points});
+  const pair = spread => [-spread, spread].map((dx, id) => ({x: center.x + dx, y: center.y, id}));
+
+  await touch('touchStart', ...pair(20));
+  await touch('touchMove', ...pair(40));
+  await touch('touchEnd');
+  await page.waitForFunction(initial => document.querySelector('.ff-street--home canvas').width > initial, originalWidth);
+  const zoomedWidth = await resolution();
+  assert.equal(await home.locator('[aria-pressed="true"]').count(), 0);
+
+  const transform = await frame.evaluate(node => node.style.transform);
+  await touch('touchStart', {...center, id: 0});
+  await touch('touchMove', {...center, x: center.x + 18, y: center.y + 12, id: 0});
+  await touch('touchEnd');
+  assert.notEqual(await frame.evaluate(node => node.style.transform), transform);
+  assert.equal(await home.locator('[aria-pressed="true"]').count(), 0);
+
+  const zoomed = await building(page, 'ss').boundingBox();
+  await page.touchscreen.tap(zoomed.x + zoomed.width / 2, zoomed.y + zoomed.height / 2);
+  assert.deepEqual(await home.locator('[aria-pressed="true"]').evaluateAll(nodes => nodes.map(n => n.dataset.k)), ['ss']);
+  assert.equal(await resolution(), zoomedWidth);
+
+  await touch('touchStart', ...pair(40));
+  await touch('touchMove', ...pair(20));
+  await touch('touchEnd');
+  await page.waitForFunction(initial => document.querySelector('.ff-street--home canvas').width === initial, originalWidth);
+  assert.equal(await building(page, 'ss').getAttribute('aria-pressed'), 'true');
+  await cdp.detach();
+}
+
 try {
   for (const [width, height] of [[320, 720], [390, 844]]) {
     const context = await browser.newContext(phone(width, height));
@@ -76,12 +115,16 @@ try {
     assert.equal(await page.locator('.ff-st-cash, .ff-st-plaza').count(), 0);
     assert.match(await page.locator('.mixl').innerText(), /500,000/);
     const homeSite = await building(page, 'ss').getAttribute('data-site');
+    assert.equal(await page.locator('.ff-street--home [data-zoom]').count(), 0);
     await building(page, 'ss').press('Enter');
+    assert.equal(await building(page, 'ss').getAttribute('aria-pressed'), 'true');
+    assert.match(await page.locator('.home-building-info').innerText(), /삼성전자[\s\S]*3주[\s\S]*285,000/);
+    await page.locator('.home-building-info button').tap();
     await page.locator('.shop-detail .ff-street--product[data-ready]').waitFor();
     await tap(page, 'go:home');
     await sceneReady(page, 'home');
-    await page.getByRole('button', {name: '확대', exact: true}).tap();
-    await page.getByRole('button', {name: '전체 보기', exact: true}).tap();
+
+    await checkHomeGestures(context, page);
 
     await tap(page, 'go:map');
     await sceneReady(page, 'learn');

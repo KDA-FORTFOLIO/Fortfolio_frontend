@@ -345,7 +345,7 @@ function loadArt(atlasUrl = 'street/village-buildings.png', carsUrl = 'street/ca
   ready = Promise.all([atlas.decode(), cars.decode()]);
   ready.catch(() => {});
 }
-let canvas, ctx, viewport, selected, cashShare, coinTier, mine, crossings, town, districts;
+let canvas, ctx, viewport, selected, selectedBuilding, cashShare, coinTier, mine, crossings, town, districts;
 const owned = () => mine;
 const levelFor = stock => stock.level;
 function distances(sources) {
@@ -1971,7 +1971,18 @@ function building(stock) {
     ctx.save();
     if (stock.damage) ctx.filter = ['none', 'saturate(.75)', 'grayscale(.85) brightness(.9)', 'grayscale(1) brightness(.8)'][stock.damage];
     const height = stock.damage === 3 ? .55 : 1;
-    ctx.drawImage(atlas, s.sx, s.sy, s.sw, s.sh, s.x, y + (s.y - y) * height, s.w, s.h * height);
+    const drawAtlas = () => ctx.drawImage(atlas, s.sx, s.sy, s.sw, s.sh, s.x, y + (s.y - y) * height, s.w, s.h * height);
+    if (selectedBuilding != null && stock.id === selectedBuilding) {
+      ctx.shadowColor = '#fff';
+      ctx.shadowBlur = 2;
+      ctx.filter = 'brightness(1.16)';
+      const edge = canvas.width / viewport.width * 2;
+      for (const [dx, dy] of [[-edge, 0], [edge, 0], [0, -edge], [0, edge]]) {
+        ctx.shadowOffsetX = dx;
+        ctx.shadowOffsetY = dy;
+        drawAtlas();
+      }
+    } else drawAtlas();
     ctx.restore();
   }
 }
@@ -2217,7 +2228,8 @@ function paintReady(target, scene, focus) {
   else target.width = target.width;
   ({sprites: mine, framing: camera, fitted: viewport, share: cashShare, coinTier, crossings, town} = scene);
   districts = town?.districts;
-  selected = mine.find(stock => stock.name === focus);
+  selectedBuilding = focus?.buildingId;
+  selected = typeof focus === 'string' ? mine.find(stock => stock.name === focus) : undefined;
   lots = layoutLots(mine);
   draw();
 }
