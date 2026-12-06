@@ -232,15 +232,21 @@ function streetMarkup(input){
 }
 V.start=()=>host('FortFolio','')+`<div class="ff-stage ff-hero"><div class="ff-village">${streetMarkup({holdings:exampleHoldings,cash:0,layout:'sample'})}<span class="ff-vtag">예시 마을</span></div><div class="foot"><h2>위기를 공략하며<br>내 마을을 키워요</h2>${!connectedAccount?'<p>상점에서 건물을 짓고 다른 마을에 도전해요.</p>':''}${btn('시작하기','begin')}</div></div>`;
 // 보유·현금과 별도로 업종 자리 순서를 저장해요.
-function myVillage({layout='home',interactive=false,hit}){
- const values=new Map(held().map(h=>[h.k,h]));
-  const holdings=Object.keys(S.hold).map(key=>{const h=values.get(key);return {id:key,name:h.n,sector:h.s,value:h.v,change:hit?impact(hit,h.n,h.s):undefined}});
+function villagePlan(positions,hit){
+  const holdings=Object.entries(positions).map(([id,h])=>{
+   const [name,sector]=STOCKS[id];
+   return {id,name,sector,value:h.v??h.q*S.px[id],change:hit?impact(hit,name,sector):undefined};
+  });
   const active=[...new Set(holdings.map(h=>h.sector))];
   const seats=(S.seats||[]).map(sector=>active.includes(sector)?sector:null);
   for(const sector of active)if(!seats.includes(sector)){
    const vacancy=seats.indexOf(null);
    if(vacancy<0)seats.push(sector);else seats[vacancy]=sector;
   }
+  return {holdings,seats};
+}
+function myVillage({layout='home',interactive=false,hit}){
+  const {holdings,seats}=villagePlan(S.hold,hit);
   S.seats=seats;save();
   return streetMarkup({holdings,cash:S.cash,interactive,seats,layout});
 }
@@ -316,8 +322,15 @@ function shopFirm(c){
  return `<button type="button" class="firm" data-a="stock:${c}" aria-pressed="${R.s==='stock'&&R.c===c}"><span><b>${esc(name)}</b><small>${h?`${h.q}주 보유`:'아직 없어요'}</small></span><span class="pr"><b>${ready?'1주 '+won(p):'시세 확인 중'}</b>${ready?`<small class="${cl(change)}">${sg(change)}</small>`:''}</span></button>`;
 }
 function productVillage(k){
- const holdings=held();
  const selected=R.c&&STOCKS[R.c];
+ if(selected&&!S.hold[R.c]&&!R.done){
+  const price=S.px[R.c]??selected[2];
+  const value=price>0?price*(R.n??1):1_000_000;
+  const plan=villagePlan({...S.hold,[R.c]:{v:value}});
+  return streetMarkup({...plan,cash:S.cash,layout:'product-preview',previewId:R.c})
+   +`<span class="ff-vtag">${esc(selected[0])} 미리보기</span>`;
+ }
+ const holdings=held();
  const owned=selected?holdings.filter(h=>h.k===R.c):holdings.filter(h=>h.s===k&&h.k!=='gk');
  const value=bld();
  const fallback={id:R.c||k,name:selected?.[0]??shopSectors[k],sector:k,value:1_000_000,level:2};
@@ -326,8 +339,7 @@ function productVillage(k){
   return {id:h.k,name:h.n,sector:h.s,value:h.v,level:weight<10?1:weight<=25?2:3};
  }):[fallback];
  const tag=selected?`${selected[0]} ${owned.length?owned[0].q+'주':'미리보기'}`:owned.length?'보유 '+owned.length+'채':'';
- const layout=selected&&!owned.length?'product-preview':'product';
- return streetMarkup({holdings:products,cash:0,layout})+(tag?`<span class="ff-vtag">${esc(tag)}</span>`:'');
+ return streetMarkup({holdings:products,cash:0,layout:'product'})+(tag?`<span class="ff-vtag">${esc(tag)}</span>`:'');
 }
 // 매매. 전일 종가는 현재가와 등락률로 계산해요. 연습 종목 차트만 예시예요
 const unit=(c,p)=>STOCKS[c][1]==='etf'?(p<2000?1:5):p<2000?1:p<5000?5:p<20000?10:p<50000?50:p<200000?100:p<500000?500:1000;

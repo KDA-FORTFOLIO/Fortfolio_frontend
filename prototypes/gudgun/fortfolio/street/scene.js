@@ -2137,7 +2137,7 @@ function damageFrame(stock) {
   return damageFrames.get(path);
 }
 
-function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, centerProduct = false) {
+function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, previewId) {
   const placed = [];
   const town = expand ? planDistricts(stocks, seats) : null;
   for (const stock of stocks) {
@@ -2161,18 +2161,15 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
   let framing;
   const scale = Math.min(width / W, Math.max(1, height - top - bottom) / H);
   const fitted = {width, height, scale, x: (width - W * scale) / 2, y: top + (height - top - bottom - H * scale) / 2};
-  if (centerProduct && placed.length === 1) {
-    const {x, y, w, h} = spriteRect(placed[0]);
+  const preview = previewId == null ? null : placed.find(stock => stock.id === previewId);
+  if (preview) {
+    const {x, y, w, h} = spriteRect(preview);
     const centerX = x + w / 2, centerY = y + h / 2;
     const visibleHeight = height - top - bottom;
-    const [hubX, hubY] = P(HUB.u, HUB.v);
-    const reach = HUB.island * Math.SQRT2;
-    const hubHalfWidth = Math.abs(hubX - centerX) + reach;
-    const hubHalfHeight = Math.max(centerY - hubY - HUB_FRAME_TOP, hubY + reach / 2 - centerY);
     // Leave space for the preview label above the building.
     const inset = Math.min(44, visibleHeight / 4);
-    const zoom = Math.min(1.7, width * .94 / (w * scale), (visibleHeight - 2 * inset) / (h * scale),
-      width * .48 / (hubHalfWidth * scale), visibleHeight * .48 / (hubHalfHeight * scale));
+    const zoom = Math.min(2.5, width * .68 / (w * scale),
+      Math.min(visibleHeight * .66, visibleHeight - 2 * inset) / (h * scale));
     framing = {zoom, x: W / 2 - centerX * zoom, y: H / 2 - centerY * zoom};
   } else if (town) {
     // 광장은 좌우 한가운데 두고, 보유 구역과 건물이 화면을 채울 만큼 가까이 봐요. 건물 없는 들판은 잘려도 돼요.

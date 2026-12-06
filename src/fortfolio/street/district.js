@@ -15,14 +15,14 @@ const damageTint = {normal:0, minor:1, moderate:2, severe:3};
 const MIN_PIXEL_RATIO = 1.7;
 const MAX_CANVAS_EDGE = 2200;
 
-/** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string}} input */
-export function districtStreet({holdings, cash, interactive, seats, layout = 'home'}) {
+/** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string, previewId?:string}} input */
+export function districtStreet({holdings, cash, interactive, seats, layout = 'home', previewId}) {
   const total = holdings.reduce((sum, item) => sum + item.value, 0);
   const stocks = holdings.filter(item => item.value > 0).map(item => {
     const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'etf';
     const weight = 100 * item.value / total;
     return {...item, sector, weight, zone: zone(sector), atlas: ZONES[sector].atlas,
-      level: item.level ?? (['home','self'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
+      level: item.level ?? (['home','self','product-preview'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
   });
   const markup = `<div class="ff-street ff-street--district ff-street--${layout}" role="group" aria-label="키움 거리, 건물 ${stocks.length}채"><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
   function mount(root, signal) {
@@ -83,7 +83,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       };
       const [top, bottom] = margins[layout];
       const plan = scene.layout(stocks, width, height, top, bottom,
-        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, layout === 'home', Boolean(productSheet));
+        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, layout === 'home', previewId);
       current = plan;
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level} = sprite;
