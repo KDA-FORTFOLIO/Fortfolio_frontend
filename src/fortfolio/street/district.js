@@ -1,5 +1,6 @@
 import '../../../prototypes/gudgun/fortfolio/street/scene.js';
 import atlas from '../../../prototypes/gudgun/fortfolio/street/village-buildings.png?url';
+import house from '../../../prototypes/gudgun/fortfolio/street/house-yard.png?url';
 import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
 import {cl, esc, sg} from '../display.ts';
 import {ZONES, damageState, levelFor} from './layout.js';
@@ -8,7 +9,7 @@ export const approvedAtlas = atlas;
 const scene = globalThis.KiwoomStreet;
 const damageUrls = import.meta.glob('../../../docs/building-damage/frames/*/{minor,moderate,severe}.png', {eager:true,query:'?url',import:'default'});
 const damageUrl = ({sector,level,damage}) => damageUrls[`../../../docs/building-damage/frames/${sector}-${level}/${damage}.png`];
-scene.loadArt(atlas, cars, damageUrl);
+scene.loadArt(atlas, cars, damageUrl, house);
 export const approvedBounds = scene.BOUNDS;
 const zone = sector => ({it:'tech', industrial:'industry'})[sector] ?? sector;
 const damageTint = {normal:0, minor:1, moderate:2, severe:3};
@@ -21,7 +22,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
   const stocks = holdings.filter(item => item.value > 0).map(item => {
     const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'etf';
     const weight = 100 * item.value / total;
-    return {...item, sector, weight, zone: zone(sector), atlas: ZONES[sector].atlas,
+    return {...item, sector, weight, zone: zone(sector), atlas: ZONES[sector].atlas, house: item.id === 'gk',
       level: item.level ?? (['home','self'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
   });
   const markup = `<div class="ff-street ff-street--district ff-street--${layout}" role="group" aria-label="키움 거리, 건물 ${stocks.length}채"><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
