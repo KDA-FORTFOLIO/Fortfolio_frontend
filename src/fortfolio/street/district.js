@@ -2,6 +2,7 @@ import '../../../prototypes/gudgun/fortfolio/street/scene.js';
 import atlas from '../../../prototypes/gudgun/fortfolio/street/village-buildings.png?url';
 import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
 import {cl, esc, sg} from '../display.ts';
+import {SEC} from '../data.js';
 import {mountHomeCamera} from './home-camera.js';
 import {ZONES, damageState, levelFor} from './layout.js';
 
@@ -26,7 +27,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       level: item.level ?? (['home','self'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
   });
   const home = interactive && layout === 'home';
-  const markup = `<div class="ff-street ff-street--district ff-street--${layout}${home && !tutorial ? ' ff-street--home-gestures' : ''}" role="group" aria-label="키움 거리, 건물 ${stocks.length}채"><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && !home && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}${home && !tutorial ? '<div class="home-building-info" hidden></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
+  const markup = `<div class="ff-street ff-street--district ff-street--${layout}${home && !tutorial ? ' ff-street--home-gestures' : ''}" role="group" aria-label="키움 거리, 건물 ${stocks.length}채"><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && !home && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
   function mount(root, signal) {
     const frame = root.querySelector('.district-frame');
     const layer = root.querySelector('.district-buildings');
@@ -90,6 +91,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         const tag=`<span class="vtag ${cl(change)}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${change==null?'hidden':''}>${change==null?'':sg(change)}</span>`;
         return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>` : `<i role="img" ${attributes}></i>`) + tag;
       }).join('');
+      if (selectedId) renderHomeLabel();
       return paintCanvas(true);
     }
     const ready = layoutDistrict();
@@ -102,7 +104,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       observer.disconnect();
       cancelAnimationFrame(paintFrame);
     }, {once:true});
-    let x = 0, y = 0, moved = false;
+    let x = 0, y = 0, moved = false, camera = [0, 0];
     const transform = () => {
       const clamp = (value, max) => Math.max(-max, Math.min(max, value));
       x=clamp(x, root.clientWidth*(zoom-1)/2);
@@ -112,7 +114,10 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     if (home && !tutorial) {
       mountHomeCamera(root, frame, signal, (scale, offsetX, offsetY) => {
         zoom = scale;
+        camera = [offsetX, offsetY];
         frame.style.transform = `translate(${offsetX}px,${offsetY}px) scale(${zoom})`;
+        frame.style.setProperty('--z', zoom);
+        placeHomeLabel();
       }, scheduleCanvasPaint);
     }
     if (!home && interactive && stocks.length) {
@@ -163,15 +168,34 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         return x>=0 && x<1 && y>=0 && y<1 && scene.hasPixel(current.sprites[button.dataset.sprite].sprite,x,y);
       });
     };
-    function selectHome(id, detail = '') {
-      const info = root.querySelector('.home-building-info');
-      if (!info || selectedId === id) return;
+    function renderHomeLabel() {
+      const stock = current.sprites.find(sprite => sprite.id === selectedId);
+      frame.toggleAttribute('data-focus', Boolean(stock));
+      frame.querySelector('.vsel')?.remove();
+      if (!stock) return;
+      const {width, height} = current.fitted;
+      const mid = 100 * (stock.left + stock.width / 2) / width;
+      const top = 100 * Math.max(30, stock.top - 6) / height;
+      const label = `${esc(stock.name)} ${Math.round(stock.weight)}%${stock.merged ? '' : ` · ${SEC[stock.sector]}`}`;
+      frame.insertAdjacentHTML('beforeend', `<button type="button" class="vsel" data-a="${stock.merged ? 'go:acct' : 'bld'}" data-k="${esc(stock.id)}" data-go data-mid="${mid}" style="top:${top}%">${label}</button>`);
+      placeHomeLabel();
+    }
+    // 확대해도 이름표는 같은 크기로 건물 위에 두고, 보이는 화면 안에 가둔다.
+    function placeHomeLabel() {
+      const pill = frame.querySelector('.vsel');
+      if (!pill) return;
+      const width = root.clientWidth, half = pill.offsetWidth / 2 + 4;
+      const lo = width / 2 + (half - width / 2 - camera[0]) / zoom, hi = width / 2 + (width - half - width / 2 - camera[0]) / zoom;
+      const mid = width * Number(pill.dataset.mid) / 100;
+      pill.style.left = `${Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), mid))}px`;
+    }
+    function selectHome(id) {
+      if (!home || tutorial || !current || selectedId === id) return;
       selectedId = id;
       layer.querySelectorAll('button').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.k === id));
       });
-      info.innerHTML = detail;
-      info.hidden = !id;
+      renderHomeLabel();
       paintCanvas(true);
     }
     function snapshot() {
@@ -219,7 +243,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         tag.className = `vtag ${cl(stock.change)}`;
       });
       ++generation;
-      scene.paintReady(canvas, current);
+      scene.paintReady(canvas, current, selectedId ? {buildingId: selectedId} : undefined);
     }
 
     async function prepareDamage(buildings) {

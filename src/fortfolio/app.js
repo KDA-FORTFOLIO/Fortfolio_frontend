@@ -244,12 +244,6 @@ function myVillage({layout='home',interactive=false,hit}){
   S.seats=seats;save();
   return streetMarkup({holdings,cash:S.cash,interactive,seats,layout,tutorial:layout==='home'&&S.tut!=null});
 }
-function selectHomeBuilding(code) {
- const holding=held().find(item=>item.k===code);
- if(!holding)return;
- const {n,s,q,v}=holding;
- mountedStreet.selectHome(code,`<div role="status"><b>${esc(n)}</b><small>${esc(SEC[s])} · ${q}주 보유</small><span>평가 가치 <b>${won(v)}</b></span></div>${btn('종목 상세',`homeStock:${esc(code)}`,'flat ff-btn--sm')}`);
-}
 const homeScreen = () => {
  const open = R.s === 'acct';
  const holdings = held();
@@ -696,11 +690,10 @@ go:s=>{
 leaveTutorial:()=>logout(),
 begin:()=>{if(connectedAccount)return connect();const m=S.market;S=fresh();S.market=m;S.began=true;S.tut=0;nav({s:'home'})},
 soon:()=>toast('공격은 준비 중이에요'),alertd:i=>{if(S.atks?.[i])S.atks[i].seen=true;nav({s:'alertd',i:+i})},retest:f=>nav({s:'self',f}),
-homeStock:c=>{if(S.hold[c])nav({s:'stock',c,from:'go:home'})},
 bld:(x,e)=>{
  const c=e.dataset.k||Object.keys(STOCKS).find(k=>STOCKS[k][0]===e.dataset.v);
- if(R.s==='home'&&S.tut==null&&e.getAttribute('aria-pressed')==='false')return selectHomeBuilding(c);
- A.homeStock(c);
+ if(R.s==='home'&&S.tut==null&&e.getAttribute('aria-pressed')==='false')return mountedStreet.selectHome(c);
+ if(S.hold[c])nav({s:'stock',c,from:'go:home'});
 },
 stock:(c,side)=>{
  const from=R.from||(R.s==='acct'?'go:acct':'go:trade');
@@ -779,7 +772,7 @@ document.addEventListener('click',e=>{const j=e.target.closest('[data-j]');if(j)
  if(t){if(R.s==='ses'&&ses?.phase==='processing')return;if(t[4]){tutNext();return}const el=$('#app').querySelector(t[1]);if(!el)return;const r=el.getBoundingClientRect(),hit=e.detail===0?el.contains(e.target):(e.clientX>=r.left-6&&e.clientX<=r.right+6&&e.clientY>=r.top-6&&e.clientY<=r.bottom+6);if(!hit)return;if(guidedServer()&&el.dataset.a==='fill'){act(el);return}
  const use=t[1].includes('"use"');if(!use)S.tut++;act(el);if(!use){save();draw()}return}
  const inStreet=mountedStreet?.root.contains(e.target);
- const mapTap=inStreet&&e.detail&&!e.target.closest('.vtag,.home-building-info');
+ const mapTap=inStreet&&e.detail&&!e.target.closest('.vtag,.vsel');
  const el=mapTap?mountedStreet.pick(e):e.target.closest('[data-a]');
  if(el?.dataset.a&&!el.disabled)act(el);
  else if(mapTap&&R.s==='home'&&S.tut==null)mountedStreet.selectHome();

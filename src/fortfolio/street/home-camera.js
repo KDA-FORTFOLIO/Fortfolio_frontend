@@ -9,7 +9,7 @@ export function mountHomeCamera(root, frame, signal, update, onPinchEnd) {
     if (!pointers.size) moved = false;
     pointers.set(event.pointerId, [event.clientX, event.clientY]);
     if (pointers.size > 1) moved = true;
-    frame.setPointerCapture(event.pointerId);
+    if (!event.target.closest('.vsel')) frame.setPointerCapture(event.pointerId);
   }, options);
 
   frame.addEventListener('pointermove', event => {
@@ -19,6 +19,7 @@ export function mountHomeCamera(root, frame, signal, update, onPinchEnd) {
     const dx = next[0] - previous[0], dy = next[1] - previous[1];
     if (!moved && Math.hypot(dx, dy) < 6) return;
     moved = true;
+    if (!frame.hasPointerCapture(event.pointerId)) frame.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, next);
 
     const rect = root.getBoundingClientRect();
@@ -45,6 +46,7 @@ export function mountHomeCamera(root, frame, signal, update, onPinchEnd) {
 
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     frame.addEventListener(type, event => {
+      if (type === 'lostpointercapture' && event.target !== frame) return;
       const pinching = pointers.size === 2;
       if (!pointers.delete(event.pointerId)) return;
       if (type !== 'pointerup') moved = true;

@@ -32,7 +32,7 @@ async function testPage(context, seed) {
 
 const tap = (page, action) => page.locator(`#app :is(button,[role=button])[data-a="${action}"]`).tap();
 const sceneReady = (page, type) => page.locator(`.ff-street--${type}[data-ready]`).waitFor();
-const building = (page, code) => page.locator(`.ff-street [data-k="${code}"]`);
+const building = (page, code) => page.locator(`.ff-street [data-k="${code}"].ff-vt`);
 const battle = page => page.locator('.ses .ff-street');
 const ledger = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
 const canvas = async page => createHash('sha256').update(await battle(page).locator('.district-frame > canvas').first().evaluate(c => c.toDataURL())).digest('hex');
@@ -118,8 +118,13 @@ try {
     assert.equal(await page.locator('.ff-street--home [data-zoom]').count(), 0);
     await building(page, 'ss').press('Enter');
     assert.equal(await building(page, 'ss').getAttribute('aria-pressed'), 'true');
-    assert.match(await page.locator('.home-building-info').innerText(), /삼성전자[\s\S]*3주[\s\S]*285,000/);
-    await page.locator('.home-building-info button').tap();
+    const pill = page.locator('.ff-street--home .vsel');
+    assert.equal(await pill.innerText(), '삼성전자 100% · 정보기술');
+    assert.equal(await pill.evaluate(el => parseFloat(getComputedStyle(el).height)), 22);
+    await page.locator('.ff-street--home').tap({position:{x:4,y:4}});
+    assert.equal(await pill.count(), 0);
+    await building(page, 'ss').press('Enter');
+    await pill.tap();
     await page.locator('.shop-detail .ff-street--product[data-ready]').waitFor();
     await tap(page, 'go:home');
     await sceneReady(page, 'home');
