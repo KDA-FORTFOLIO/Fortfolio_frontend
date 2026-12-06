@@ -3,6 +3,8 @@ import atlas from '../../../prototypes/gudgun/fortfolio/street/village-buildings
 import house from '../../../prototypes/gudgun/fortfolio/street/house-yard.png?url';
 import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
 import {cl, esc, sg} from '../display.ts';
+import {SEC} from '../data.js';
+import {mountHomeCamera} from './home-camera.js';
 import {ZONES, damageState, levelFor} from './layout.js';
 
 export const approvedAtlas = atlas;
@@ -16,8 +18,8 @@ const damageTint = {normal:0, minor:1, moderate:2, severe:3};
 const MIN_PIXEL_RATIO = 1.7;
 const MAX_CANVAS_EDGE = 2200;
 
-/** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string}} input */
-export function districtStreet({holdings, cash, interactive, seats, layout = 'home'}) {
+/** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string, tutorial?:boolean}} input */
+export function districtStreet({holdings, cash, interactive, seats, layout = 'home', tutorial = false}) {
   const total = holdings.reduce((sum, item) => sum + item.value, 0);
   const stocks = holdings.filter(item => item.value > 0).map(item => {
     const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'etf';
@@ -25,11 +27,13 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     return {...item, sector, weight, zone: zone(sector), atlas: ZONES[sector].atlas, house: item.id === 'gk',
       level: item.level ?? (['home','self'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
   });
-  const markup = `<div class="ff-street ff-street--district ff-street--${layout}" role="group" aria-label="키움 거리, 건물 ${stocks.length}채"><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
+  const home = interactive && layout === 'home';
+  const markup = `<div class="ff-street ff-street--district ff-street--${layout}${home && !tutorial ? ' ff-street--home-gestures' : ''}" role="group" aria-label="키움 거리, 건물 ${stocks.length}채"><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && !home && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
   function mount(root, signal) {
     const frame = root.querySelector('.district-frame');
     const layer = root.querySelector('.district-buildings');
     const canvas = root.querySelector('canvas');
+    let selectedId;
     let current, zoom = 1, generation = 0, paintFrame = 0, damageUpdate = 0;
     async function paintCanvas(force = false) {
       if (!current || signal.aborted) return;
@@ -50,7 +54,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const next = ++generation;
       const isCurrent = () => !signal.aborted && next === generation;
       try {
-        await scene.paint(canvas, current, undefined, isCurrent);
+        await scene.paint(canvas, current, selectedId ? {buildingId: selectedId} : undefined, isCurrent);
         if (isCurrent()) root.dataset.ready = '';
       } catch {
         if (isCurrent()) root.querySelector('.ff-st-error').hidden = false;
@@ -86,8 +90,9 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         const {left,top,width,height,id,name,change,block,slot,level} = sprite;
         const attributes = `class="ff-vt" data-k="${esc(id)}" data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}" aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
         const tag=`<span class="vtag ${cl(change)}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${change==null?'hidden':''}>${change==null?'':sg(change)}</span>`;
-        return (interactive ? `<button type="button" data-a="bld" ${attributes}></button>` : `<i role="img" ${attributes}></i>`) + tag;
+        return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>` : `<i role="img" ${attributes}></i>`) + tag;
       }).join('');
+      if (selectedId) renderHomeLabel();
       return paintCanvas(true);
     }
     const ready = layoutDistrict();
@@ -100,14 +105,23 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       observer.disconnect();
       cancelAnimationFrame(paintFrame);
     }, {once:true});
-    let x = 0, y = 0, moved = false;
+    let x = 0, y = 0, moved = false, camera = [0, 0];
     const transform = () => {
       const clamp = (value, max) => Math.max(-max, Math.min(max, value));
       x=clamp(x, root.clientWidth*(zoom-1)/2);
       y=clamp(y, root.clientHeight*(zoom-1)/2);
       frame.style.transform = `translate(${x}px,${y}px) scale(${zoom})`;
     };
-    if (interactive && stocks.length) {
+    if (home && !tutorial) {
+      mountHomeCamera(root, frame, signal, (scale, offsetX, offsetY) => {
+        zoom = scale;
+        camera = [offsetX, offsetY];
+        frame.style.transform = `translate(${offsetX}px,${offsetY}px) scale(${zoom})`;
+        frame.style.setProperty('--z', zoom);
+        placeHomeLabel();
+      }, scheduleCanvasPaint);
+    }
+    if (!home && interactive && stocks.length) {
       const pointers=new Map();
       frame.addEventListener('pointerdown',event=>{
         if(event.button!==0||pointers.size>=2)return;
@@ -155,6 +169,36 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         return x>=0 && x<1 && y>=0 && y<1 && scene.hasPixel(current.sprites[button.dataset.sprite].sprite,x,y);
       });
     };
+    function renderHomeLabel() {
+      const stock = current.sprites.find(sprite => sprite.id === selectedId);
+      frame.toggleAttribute('data-focus', Boolean(stock));
+      frame.querySelector('.vsel')?.remove();
+      if (!stock) return;
+      const {width, height} = current.fitted;
+      const mid = 100 * (stock.left + stock.width / 2) / width;
+      const top = 100 * Math.max(30, stock.top - 6) / height;
+      const label = `${esc(stock.name)} ${Math.round(stock.weight)}%${stock.merged ? '' : ` · ${SEC[stock.sector]}`}`;
+      frame.insertAdjacentHTML('beforeend', `<button type="button" class="vsel" data-a="${stock.merged ? 'go:acct' : 'bld'}" data-k="${esc(stock.id)}" data-go data-mid="${mid}" style="top:${top}%">${label}</button>`);
+      placeHomeLabel();
+    }
+    // 확대해도 이름표는 같은 크기로 건물 위에 두고, 보이는 화면 안에 가둔다.
+    function placeHomeLabel() {
+      const pill = frame.querySelector('.vsel');
+      if (!pill) return;
+      const width = root.clientWidth, half = pill.offsetWidth / 2 + 4;
+      const lo = width / 2 + (half - width / 2 - camera[0]) / zoom, hi = width / 2 + (width - half - width / 2 - camera[0]) / zoom;
+      const mid = width * Number(pill.dataset.mid) / 100;
+      pill.style.left = `${Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), mid))}px`;
+    }
+    function selectHome(id) {
+      if (!home || tutorial || !current || selectedId === id) return;
+      selectedId = id;
+      layer.querySelectorAll('button').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.k === id));
+      });
+      renderHomeLabel();
+      paintCanvas(true);
+    }
     function snapshot() {
       const {fitted, framing, sprites} = current;
       const scale = framing.zoom * fitted.scale;
@@ -200,7 +244,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         tag.className = `vtag ${cl(stock.change)}`;
       });
       ++generation;
-      scene.paintReady(canvas, current);
+      scene.paintReady(canvas, current, selectedId ? {buildingId: selectedId} : undefined);
     }
 
     async function prepareDamage(buildings) {
@@ -221,7 +265,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       commitDamage(new Map());
     }
 
-    return {ready, pick, scene: snapshot, prepareDamage, resetDamage};
+    return {ready, pick, selectHome, scene: snapshot, prepareDamage, resetDamage};
   }
   return {markup,mount};
 }

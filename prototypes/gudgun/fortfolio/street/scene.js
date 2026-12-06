@@ -2226,7 +2226,9 @@ function paintReady(target, scene, focus) {
   else target.width = target.width;
   ({sprites: mine, framing: camera, fitted: viewport, share: cashShare, coinTier, crossings, town} = scene);
   districts = town?.districts;
-  selected = mine.find(stock => stock.name === focus);
+  selected = typeof focus === 'string'
+    ? mine.find(stock => stock.name === focus)
+    : focus && mine.find(stock => stock.id === focus.buildingId);
   lots = layoutLots(mine);
   draw();
 }

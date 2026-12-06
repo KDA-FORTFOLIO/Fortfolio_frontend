@@ -247,7 +247,7 @@ function myVillage({layout='home',interactive=false,hit}){
    if(vacancy<0)seats.push(sector);else seats[vacancy]=sector;
   }
   S.seats=seats;save();
-  return streetMarkup({holdings,cash:S.cash,interactive,seats,layout});
+  return streetMarkup({holdings,cash:S.cash,interactive,seats,layout,tutorial:layout==='home'&&S.tut!=null});
 }
 const homeScreen = () => {
  const open = R.s === 'acct';
@@ -743,7 +743,11 @@ go:s=>{
 leaveTutorial:()=>logout(),
 begin:()=>{if(connectedAccount)return connect();const m=S.market;S=fresh();S.market=m;S.began=true;S.tut=0;nav({s:'home'})},
 soon:()=>toast('공격은 준비 중이에요'),alertd:i=>{if(S.atks?.[i])S.atks[i].seen=true;nav({s:'alertd',i:+i})},retest:f=>nav({s:'self',f}),
-bld:(x,e)=>{const c=e.dataset.k||Object.keys(STOCKS).find(k=>STOCKS[k][0]===e.dataset.v);if(S.hold[c])nav({s:'stock',c,from:'go:home'})},
+bld:(x,e)=>{
+ const c=e.dataset.k||Object.keys(STOCKS).find(k=>STOCKS[k][0]===e.dataset.v);
+ if(R.s==='home'&&S.tut==null&&e.getAttribute('aria-pressed')==='false')return mountedStreet.selectHome(c);
+ if(S.hold[c])nav({s:'stock',c,from:'go:home'});
+},
 stock:(c,side)=>{
  const from=R.from||(R.s==='acct'?'go:acct':'go:trade');
  const o=S.tut==null?(typeof side==='string'?side:'buy'):undefined;
@@ -832,8 +836,12 @@ document.addEventListener('click',e=>{const j=e.target.closest('[data-j]');if(j)
   if(['use','tutorialUse'].includes(el.dataset.a)||guidedServer()&&el.dataset.a==='fill'){act(el);return}
   S.tut++;act(el);save();draw();return;
  }
- const pick=mountedStreet?.pick;
- const el=pick&&e.detail&&e.target.closest('.ff-street')&&!e.target.closest('.vtag')?pick(e):e.target.closest('[data-a]');if(el?.dataset.a&&!el.disabled)act(el)});
+ const inStreet=mountedStreet?.root.contains(e.target);
+ const mapTap=inStreet&&e.detail&&!e.target.closest('.vtag,.vsel');
+ const el=mapTap?mountedStreet.pick(e):e.target.closest('[data-a]');
+ if(el?.dataset.a&&!el.disabled)act(el);
+ else if(mapTap&&R.s==='home'&&S.tut==null)mountedStreet.selectHome();
+});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-a]')){e.preventDefault();e.target.click()}if(e.key==='Escape'&&S.tut==null)A.close()});
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='selfw'){R.w=+t.value;const f=document.createElement('div');f.innerHTML=V[R.s]();$('#sw').textContent=t.value+'%';$('#sm').textContent=f.querySelector('#sm').textContent}});
