@@ -23,6 +23,7 @@ export interface HomeView {
   tier: string
   scope: string
   holdings: HoldingRow[]
+  tutorialHolding?: HoldingRow
 }
 
 function Icon({ paths, size = 20 }: { paths: string; size?: number }) {
@@ -35,7 +36,7 @@ function Icon({ paths, size = 20 }: { paths: string; size?: number }) {
 }
 
 function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
-  const { open, holdings, buildingValue, cash, profit, profitRate, tier, scope } = view
+  const { open, holdings, buildingValue, cash, profit, profitRate, tier, scope, tutorialHolding } = view
   const total = buildingValue + cash
   const buildingShare = total ? buildingValue / total * 100 : 0
 
@@ -54,6 +55,12 @@ function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
             <span>건물 <b>{won(buildingValue)}</b></span>
             <span>현금 <b>{won(cash)}</b></span>
           </div>
+          {tutorialHolding && (
+            <div className="tutorial-holding">
+              <b>{tutorialHolding.name}</b>
+              <b className={cl(tutorialHolding.rate)}>{sg(tutorialHolding.rate)}</b>
+            </div>
+          )}
         </div>
       </div>
       <div className="ff-sheet-full">

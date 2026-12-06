@@ -86,13 +86,18 @@ const practiceVillage=()=>guidedServer()?tutorialVillage:PRACTICE;
 const stageHoldings=stage=>stage===tutorialVillage?stage.holdings:learningHoldings(stage);
 const safeOrders = {busy:false, rows:null, error:false};
 let received, receivedError=false, attackDetail;
-async function loadAccount(){
+async function loadAccount(practice){
  const [portfolio,cash,rank]=await Promise.all([
   getMyPortfolio().catch(error=>{if(error instanceof ApiError&&error.status===404)return null;throw error}),
   getGameCash(),getGameTier(),
  ]);
  const holdings={};
  for(const row of portfolio?.holdings??[]){
+  if(row.symbol===practice?.stock_symbol){
+   holdings.gk={q:Number(row.quantity),a:Number(row.price)};
+   S.px.gk=Number(practice.stock_price);
+   continue;
+  }
   const key=keyOf(row.symbol)??row.symbol;
   STOCKS[key]=[row.name,SECODE[row.sector_code]||'industrial',NaN,0,row.symbol];
   S.px[key]=Number(row.current_price??row.price);
@@ -119,8 +124,7 @@ async function connect(){
 }
 async function loadTutorialState(next){
  tutorial=next;
- if(next.step!=='done')STOCKS.gk[4]=next.stock_symbol;
- await loadAccount();
+ await loadAccount(next.step==='done'?undefined:next);
  if(next.step!=='done'){
   S.px.gk=Number(next.stock_price);
   live.add('gk');
@@ -202,6 +206,7 @@ function redrawList(key){
 }
 // ── 계산
 const held=()=>Object.entries(S.hold).map(([k,h])=>({k,n:STOCKS[k][0],s:STOCKS[k][1],q:h.q,a:h.a,p:h.v!=null?h.v/h.q:S.px[k],v:h.v??h.q*S.px[k]})).sort((a,b)=>b.v-a.v);
+const exampleRate=()=>{const base=S.hold.gk?.a??(connectedAccount?S.px.gk:STOCKS.gk[2]);return base>0?(S.px.gk/base-1)*100:0};
 const bld=()=>account?.buildingValue??held().reduce((a,h)=>a+h.v,0),cost=()=>held().reduce((a,h)=>a+h.q*h.a,0),tot=()=>bld()+S.cash;
 const TIERS=['브론즈','실버','골드','플래티넘','다이아몬드','영웅'],TCUT=[0,10500000,13000000,17000000,25000000,50000000]; // 임시 구간
 const tier=()=>account?({bronze:'브론즈',silver:'실버',gold:'골드',platinum:'플래티넘',diamond:'다이아몬드',master:'마스터'})[account.tier]??account.tier:TIERS[TCUT.filter(c=>tot()>=c).length-1];
@@ -250,6 +255,10 @@ const homeScreen = () => {
  const weights = r100(holdings.map(h => h.v));
  const buildingValue = bld();
  const purchaseValue = cost();
+ const rows = holdings.map((holding, i) => ({
+  code: holding.k, name: holding.n, sector: SEC[holding.s], color: secColor(holding.s),
+  value: holding.v, rate: (holding.p / holding.a - 1) * 100, weight: weights[i],
+ }));
  return {
   open,
   village: myVillage({interactive:!open}),
@@ -260,11 +269,8 @@ const homeScreen = () => {
   profitRate: purchaseValue ? (buildingValue - purchaseValue) / purchaseValue * 100 : 0,
   tier: tier(),
   scope: S.scope,
-  holdings: holdings.map((holding, i) => ({
-   code: holding.k, name: holding.n, sector: SEC[holding.s], color: secColor(holding.s),
-   value: holding.v, rate: (holding.p / holding.a - 1) * 100,
-   weight: weights[i],
-  })),
+  holdings: rows,
+  tutorialHolding: S.tut===15 ? rows.find(holding=>holding.code==='gk') : undefined,
  };
 };
 // 받은 공격. 시제품은 튜토리얼 뒤 첫 매수 때 예시 기록을 만들고, 피해는 그때 구성으로 고정해 계산한다
@@ -312,7 +318,7 @@ const cashTag=()=>`<span class="r cash" aria-label="현금 ${won(S.cash)}"><i ar
 const shopTile=(sector,action,name)=>`<button type="button" class="bd" data-a="${action}">${shopArt(sector,74,100)}<span class="cap">${shopIcon(sector)}<b>${esc(name)}</b></span></button>`;
 function shopFirm(c){
  const [name]=STOCKS[c],h=S.hold[c],p=S.px[c],ready=p>0&&(!connectedAccount||live.has(c));
- const change=ready?STOCKS[c][3]:0;
+ const change=ready?(c==='gk'?exampleRate():STOCKS[c][3]):0;
  return `<button type="button" class="firm" data-a="stock:${c}" aria-pressed="${R.s==='stock'&&R.c===c}"><span><b>${esc(name)}</b><small>${h?`${h.q}주 보유`:'아직 없어요'}</small></span><span class="pr"><b>${ready?'1주 '+won(p):'시세 확인 중'}</b>${ready?`<small class="${cl(change)}">${sg(change)}</small>`:''}</span></button>`;
 }
 function productVillage(k){
@@ -553,7 +559,7 @@ const TUT=[
 ['trade','[data-a="stock:gk"]'],
 ['stock','[data-a="order:buy"]'],
 ['stock','[data-a="fill"]'],
-['home','.ff-vt','첫 건물이 생겼어요!<br>건물 하나가 종목 하나예요.','build',1],
+['home','.ff-vt[data-k="gk"]','첫 건물이 생겼어요!<br>건물 하나가 종목 하나예요.','build',1],
 ['home','[data-a="go:map"]','현금은 학습에서 벌어요.','point'],
 ['map','[data-a="play:p"]'],
 ['ses','.scoutc','정보기술이 80%예요.<br>무엇에 약할까요?','think',1],
@@ -563,10 +569,10 @@ const TUT=[
 ['ses','[data-a="again"]','다른 카드도 마음껏<br>써 볼 수 있어요.','explain',1],
 ['ses','[data-a="finish"]'],
 ['ses','[data-a="prac"]'],
-['home','.ff-vt','굳건주식이 10% 올랐어요!<br>팔아 볼까요?','surprise'],
+['home','.ff-vt[data-k="gk"]','굳건주식이 10% 올랐어요!<br>팔아 볼까요?','surprise'],
 ['stock','[data-a="order:sell"]'],
 ['stock','[data-a="fill"]'],
-['home','.hs','1,000원 벌었어요!<br>총자산이 늘면<br>티어가 올라요.','proud',1],
+['home','.ff-sheet-grab','1,000원 벌었어요!<br>총자산이 늘면<br>티어가 올라요.','proud',1],
 ['recap','[data-a="recapok"]'],
 ];
 const liveGuides={
@@ -574,12 +580,14 @@ const liveGuides={
  8:['ses','.scoutc','연습 마을이에요. 서버에서 제공하는 카드 중 한 장을 골라 봐요.','think',1],
  11:['ses','.dmgb','서버가 계산한 연습 공격 결과예요.','cheer',1],
  12:['ses','.res','종목마다 영향이 달라요. 결과를 확인하고 끝내기를 눌러요.','explain',1],
- 15:['home','.ff-vt','연습 공격을 마쳤어요. 굳건주식을 팔아 볼까요?','surprise'],
- 18:['home','.hs','연습 공격 보상과 매도 금액이 현금에 반영됐어요.','proud',1],
+ 18:['home','.ff-sheet-grab','연습 공격 보상과 매도 금액이 현금에 반영됐어요.','proud',1],
 };
 function currentGuide(){
  if(guidedServer()){
-  if(S.tut===9||S.tut===10)return null;
+  if(S.tut===9)return null; // 서버 연습에서는 어느 카드든 선택할 수 있어요.
+  if(S.tut===10)return ['ses','[data-a="tutorialUse"]'];
+  if(S.tut===15&&Math.abs(exampleRate()-10)>.05)
+   return ['home','.ff-vt[data-k="gk"]','연습 공격을 마쳤어요. 굳건주식을 팔아 볼까요?','surprise'];
   if(R.done)return ['stock','.shop-filled [data-a="go:home"]'];
   return liveGuides[S.tut]??TUT[S.tut];
  }
@@ -592,20 +600,65 @@ function resume(){const t=S.tut;if(!TUT[t]){S.tut=null;S.began=true;R={s:'home'}
  const at=q=>TUT.findIndex(x=>x[1]===`[data-a="${q}"]`),use=at('use'),buying=t<at('play:p');
  if(TUT[t][0]==='ses'){startSes('p',true);if(t===use)ses.sel='chip';if(t>use){ses.card='chip';ses.result=learningResult(`p:${ses.id}:${++ses.attempt}`,PRACTICE,'chip',ses.holdings);ses.used.chip=-ses.result.villageReturnPercent;ses.phase=t>at('finish')?'end':'show'}return}
  R={s:TUT[t][0]};if(R.s==='stock'){R.c='gk';R.from=buying?'go:trade':'go:home';if(TUT[t][1].includes('fill')){R.o=buying?'buy':'sell';R.n=1}}}
-function coach(){const t=currentGuide(),ph=$('.ff-phone');if(!ph)return;
- ph.querySelectorAll('.veil,.spot,.coach').forEach(el=>el.remove());
+let guideFrame=0;
+function visibleGuideRect(el, ph, bounds){
+ const r=el.getBoundingClientRect();
+ let left=Math.max(r.left,bounds.left),top=Math.max(r.top,bounds.top);
+ let right=Math.min(r.right,bounds.right),bottom=Math.min(r.bottom,bounds.bottom);
+ for(let parent=el.parentElement;parent&&parent!==ph;parent=parent.parentElement){
+  const {overflowX,overflowY}=getComputedStyle(parent);
+  if(overflowX==='visible'&&overflowY==='visible')continue;
+  const clip=parent.getBoundingClientRect();
+  if(overflowX!=='visible'){left=Math.max(left,clip.left);right=Math.min(right,clip.right)}
+  if(overflowY!=='visible'){top=Math.max(top,clip.top);bottom=Math.min(bottom,clip.bottom)}
+ }
+ return {left,top,width:Math.max(0,right-left),height:Math.max(0,bottom-top)};
+}
+function coach(){
+ cancelAnimationFrame(guideFrame);
+ const t=currentGuide(),ph=$('.ff-phone');
+ if(!ph)return;
+ ph.querySelectorAll('.spot,.coach,.tutorial-footer,.tutorial-error').forEach(el=>el.remove());
  if(guidedServer()){
-  ph.querySelectorAll('.tutorial-exit,.tutorial-error').forEach(el=>el.remove());
-  if(!orderPending)ph.insertAdjacentHTML('beforeend',`<button type="button" class="tutorial-exit" data-a="leaveTutorial">나중에 이어하기</button>`);
+  if(!orderPending)ph.insertAdjacentHTML('beforeend','<div class="tutorial-footer"><button type="button" class="tutorial-exit" data-a="leaveTutorial">나중에 이어하기</button></div>');
   if(tutorialError)ph.insertAdjacentHTML('beforeend',`<div class="tutorial-error" role="alert">${esc(tutorialError)}${btn('단계 다시 확인','begin')}</div>`);
   if(orderPending||tutorialError)return;
  }
  if(!t||t[0]!==R.s||(R.s==='ses'&&ses?.phase==='processing'))return;
- const z=ph.getBoundingClientRect(),k=z.width/ph.offsetWidth,el=t[1]&&ph.querySelector(t[1]);let y=0,hh=0,o='';
- if(el){const r=el.getBoundingClientRect(),p=el.matches('.ff-vt')?-6:5;let x=(r.left-z.left)/k-ph.clientLeft-p,w=r.width/k+2*p;y=(r.top-z.top)/k-ph.clientTop-p;hh=r.height/k+2*p;if(el.matches('.hs'))hh=Math.min(hh,108);if(el.matches('.ff-vt')){y+=hh*.3;hh*=.7}const fx=Math.max(2,x);w=Math.min(w-(fx-x),ph.clientWidth-4-fx);o=`<div class="spot${t[4]?'':' do'}${t[0]==='recap'?' lite':''}" style="left:${fx}px;top:${y}px;width:${w}px;height:${hh}px"></div>`}else o='<div class="spot none" style="left:50%;top:40%;width:0;height:0"></div>';
- ph.insertAdjacentHTML('beforeend',`<div class="veil"></div>${o}`);if(!t[2])return;
- ph.insertAdjacentHTML('beforeend',`<div class="coach" aria-live="polite">${km(t[3])}<div>${t[2]}${t[4]?'<em>화면을 누르면 다음</em>':''}</div></div>`);
- const c=ph.querySelector('.coach'),ch=c.offsetHeight,ps=el?.closest('.ff-popsheet'),above=(ps?(ps.getBoundingClientRect().top-z.top)/k-ph.clientTop:y)-ch-16;c.style.top=(!el?(ph.clientHeight-ch)/2:above>44?above:Math.min(y+hh+16,ph.clientHeight-8-ch))+'px'}
+ ph.insertAdjacentHTML('beforeend',`<div aria-hidden="true" class="spot${t[4]?'':' do'}${t[0]==='recap'?' lite':''} none"></div>`);
+ if(t[2])ph.insertAdjacentHTML('beforeend',`<div class="coach" aria-live="polite">${km(t[3])}<div>${t[2]}${t[4]?'<em>화면을 누르면 다음</em>':''}</div></div>`);
+ const spot=ph.querySelector('.spot'),bubble=ph.querySelector('.coach'),footer=ph.querySelector('.tutorial-footer');
+ let previousTarget,previousBox;
+ // The stage can replace its building buttons on resize, and the hand/sheets move during transitions.
+ function align(){
+  if(!spot.isConnected)return;
+  const el=t[1]&&ph.querySelector(t[1]);
+  if(el&&el!==previousTarget&&!t[4]){
+   el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+  }
+  previousTarget=el;
+  const z=ph.getBoundingClientRect(),k=z.width/ph.offsetWidth;
+  const left=z.left+ph.clientLeft*k,top=z.top+ph.clientTop*k;
+  const bounds={left,top,right:left+ph.clientWidth*k,bottom:footer?.getBoundingClientRect().top??top+ph.clientHeight*k};
+  const r=el&&visibleGuideRect(el,ph,bounds);
+  const visible=!!(r?.width&&r.height);
+  const x=visible?(r.left-left)/k:ph.clientWidth/2;
+  const y=visible?(r.top-top)/k:(bounds.bottom-top)/k/2;
+  const w=visible?r.width/k:0,h=visible?r.height/k:0;
+  const limit=(bounds.bottom-top)/k;
+  const ch=bubble?.offsetHeight??0;
+  const coachTop=Math.max(8,visible?(y-ch-16>44?y-ch-16:Math.min(y+h+16,limit-ch-12)):y-ch/2);
+  const box=[x,y,w,h,coachTop].join();
+  if(box!==previousBox){
+   Object.assign(spot.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+   spot.classList.toggle('none',!visible);
+   if(bubble)bubble.style.top=coachTop+'px';
+   previousBox=box;
+  }
+  guideFrame=requestAnimationFrame(align);
+ }
+ align();
+}
 // ── 그리기
 let mountedStreet;
 function mountStreet(){
@@ -765,8 +818,20 @@ document.addEventListener('click',e=>{const j=e.target.closest('[data-j]');if(j)
   if(tutorialError)return;
  }
  const step=currentGuide(),t=R.s===step?.[0]?step:null;
- if(t){if(R.s==='ses'&&ses?.phase==='processing')return;if(t[4]){tutNext();return}const el=$('#app').querySelector(t[1]);if(!el)return;const r=el.getBoundingClientRect(),hit=e.detail===0?el.contains(e.target):(e.clientX>=r.left-6&&e.clientX<=r.right+6&&e.clientY>=r.top-6&&e.clientY<=r.bottom+6);if(!hit)return;if(guidedServer()&&el.dataset.a==='fill'){act(el);return}
- const use=t[1].includes('"use"');if(!use)S.tut++;act(el);if(!use){save();draw()}return}
+ if(R.s==='ses'&&S.tut!=null&&ses?.phase==='processing')return;
+ if(t){
+  if(t[4]){tutNext();return}
+  const el=$('#app').querySelector(t[1]);
+  const otherCard=el?.dataset.a==='tutorialUse'&&e.target.closest('.battle-hand-row [data-a^="pick:"]');
+  if(otherCard){act(otherCard);return}
+  // Street drag capture can retarget a mouse click to the frame.
+  const captured=e.detail&&el?.matches('.ff-vt')&&e.target===el.closest('.district-frame');
+  const spot=captured&&$('.spot:not(.none)')?.getBoundingClientRect();
+  const inside=spot&&e.clientX>=spot.left&&e.clientX<=spot.right&&e.clientY>=spot.top&&e.clientY<=spot.bottom;
+  if(!el||el.disabled||(!inside&&!el.contains(e.target)))return;
+  if(['use','tutorialUse'].includes(el.dataset.a)||guidedServer()&&el.dataset.a==='fill'){act(el);return}
+  S.tut++;act(el);save();draw();return;
+ }
  const pick=mountedStreet?.pick;
  const el=pick&&e.detail&&e.target.closest('.ff-street')&&!e.target.closest('.vtag')?pick(e):e.target.closest('[data-a]');if(el?.dataset.a&&!el.disabled)act(el)});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-a]')){e.preventDefault();e.target.click()}if(e.key==='Escape'&&S.tut==null)A.close()});
@@ -858,9 +923,8 @@ function fit(){
  zoom();
 }
 fit();
-addEventListener('resize',()=>{fit();if(webview||document.activeElement?.matches('input')||R.s==='battle'||R.s==='practice')coach();else draw()});
+addEventListener('resize',()=>{fit();if(!webview&&!document.activeElement?.matches('input')&&R.s!=='battle'&&R.s!=='practice')draw()});
 if(!connectedAccount&&S.began&&S.tut==null)R={s:'home'};
 else if(!connectedAccount&&S.tut!=null)resume();
 draw();
-document.fonts?.ready.then(coach);
 }

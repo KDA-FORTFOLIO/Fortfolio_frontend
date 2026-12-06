@@ -337,12 +337,16 @@ const C = {
 
 const atlas = new Image();
 const cars = new Image();
+const houseArt = new Image();
+// 굳건주식(튜토리얼 집)은 원본 마을의 house-yard.png를 그대로 쓴다.
+const HOUSE = {w: 388, h: 295, ax: 194, ay: 198, scale: .78};
 let ready, resolveDamage;
-function loadArt(atlasUrl = 'street/village-buildings.png', carsUrl = 'street/cars.png', damageUrl) {
+function loadArt(atlasUrl = 'street/village-buildings.png', carsUrl = 'street/cars.png', damageUrl, houseUrl = 'street/house-yard.png') {
   resolveDamage = damageUrl;
   atlas.src = atlasUrl;
   cars.src = carsUrl;
-  ready = Promise.all([atlas.decode(), cars.decode()]);
+  houseArt.src = houseUrl;
+  ready = Promise.all([atlas.decode(), cars.decode(), houseArt.decode()]);
   ready.catch(() => {});
 }
 let canvas, ctx, viewport, selected, cashShare, coinTier, mine, crossings, town, districts;
@@ -1949,6 +1953,11 @@ function buildingAnchor({u, v, block, district}) {
 }
 
 function spriteRect(stock, level = levelFor(stock), anchor = buildingAnchor(stock)) {
+  if (stock.house) {
+    const k = FOOT / ATLAS.foot * (stock.size ?? 1) * HOUSE.scale;
+    const [x, y] = P(...anchor, 2);
+    return {sx: 0, sy: 0, sw: HOUSE.w, sh: HOUSE.h, x: x - HOUSE.ax * k, y: y - HOUSE.ay * k, w: HOUSE.w * k, h: HOUSE.h * k, house: true};
+  }
   const [l, t, r, b] = BOUNDS[stock.atlas][level - 1];
   const k = FOOT / ATLAS.foot * (stock.size ?? 1);
   const [x, y] = P(...anchor, 2);
@@ -1963,7 +1972,7 @@ function building(stock) {
   const s = spriteRect(stock);
   const [x, y] = P(...buildingAnchor(stock), 2);
   softShade(x + 5, y + 3, FOOT * .52 * (stock.size ?? 1), .2);
-  const frame = damageFrame(stock)?.image;
+  const frame = stock.house ? null : damageFrame(stock)?.image;
   if (frame?.naturalWidth) {
     const k = FOOT / ATLAS.foot * (stock.size ?? 1);
     ctx.drawImage(frame, s.x - (s.sx % ATLAS.cellW) * k, s.y - (s.sy % ATLAS.cellH) * k, ATLAS.cellW * k, ATLAS.cellH * k);
@@ -1971,7 +1980,7 @@ function building(stock) {
     ctx.save();
     if (stock.damage) ctx.filter = ['none', 'saturate(.75)', 'grayscale(.85) brightness(.9)', 'grayscale(1) brightness(.8)'][stock.damage];
     const height = stock.damage === 3 ? .55 : 1;
-    ctx.drawImage(atlas, s.sx, s.sy, s.sw, s.sh, s.x, y + (s.y - y) * height, s.w, s.h * height);
+    ctx.drawImage(stock.house ? houseArt : atlas, s.sx, s.sy, s.sw, s.sh, s.x, y + (s.y - y) * height, s.w, s.h * height);
     ctx.restore();
   }
 }
@@ -2226,10 +2235,11 @@ const damageLevel = change => change <= -40 ? 3 : change <= -20 ? 2 : change <= 
 const hitCanvas = Object.assign(document.createElement('canvas'), {width: 1, height: 1});
 const hitContext = hitCanvas.getContext('2d', {willReadFrequently: true});
 const hasPixel = (sprite, x, y) => {
-  if (!atlas.naturalWidth) return true;
+  const art = sprite.house ? houseArt : atlas;
+  if (!art.naturalWidth) return true;
   const g = hitContext;
   g.clearRect(0, 0, 1, 1);
-  g.drawImage(atlas, Math.floor(sprite.sx + x * sprite.sw), Math.floor(sprite.sy + y * sprite.sh), 1, 1, 0, 0, 1, 1);
+  g.drawImage(art, Math.floor(sprite.sx + x * sprite.sw), Math.floor(sprite.sy + y * sprite.sh), 1, 1, 0, 0, 1, 1);
   return g.getImageData(0, 0, 1, 1).data[3] > 96;
 };
 return {layout, paint, paintReady, preload, damageFrame, damageLevel, hasPixel, loadArt, BOUNDS, ATLAS, FOOT};

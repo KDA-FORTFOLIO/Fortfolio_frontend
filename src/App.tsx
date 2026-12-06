@@ -75,7 +75,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
                       if (created) setWelcome(`${nickname}님, 환영해요`)
                       setScreen('app')
                     }} />
-                    <div className="pf"><a className="ff-btn ff-btn--flat" href="?demo=1">모의 게임 체험</a></div>
+                    <div className="pf gate-demo"><a className="ff-btn ff-btn--flat" href="?demo=1">모의 게임 체험</a></div>
                   </>
                 ) : screen === 'checking' ? (
                   <Gate pose="hello" title="불러오는 중이에요" busy />
