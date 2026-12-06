@@ -8,7 +8,7 @@ import carsUrl from './cars.png?url';
 
 // 파손 그림은 인계 폴더의 검수본을 그대로 써요. 정상 단계는 아틀라스로 그려요.
 const damageUrls = import.meta.glob('../../../docs/building-damage/frames/*/{minor,moderate,severe}.png', {eager: true, query: '?url', import: 'default'});
-const damageUrl = ({sector, level, damage}) => damageUrls[`../../../docs/building-damage/frames/${sector}-${level}/${damage}.png`];
+export const damageUrl = ({sector, level, damage}) => damageUrls[`../../../docs/building-damage/frames/${sector}-${level}/${damage}.png`];
 const DAMAGE_NAME = {minor: '경미한 파손', moderate: '중간 파손', severe: '심각한 파손'};
 const buildingLabel = s => [s.name, `${ZONES[s.sector].sector} 구역`, DAMAGE_NAME[s.damage]].filter(Boolean).join(', ');
 

@@ -1,0 +1,226 @@
+import '../../../prototypes/gudgun/fortfolio/street/scene.js';
+import atlas from '../../../prototypes/gudgun/fortfolio/street/village-buildings.png?url';
+import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
+import {cl, esc, sg} from '../display.ts';
+import {ZONES, damageState, levelFor} from './layout.js';
+
+export const approvedAtlas = atlas;
+const scene = globalThis.KiwoomStreet;
+const damageUrls = import.meta.glob('../../../docs/building-damage/frames/*/{minor,moderate,severe}.png', {eager:true,query:'?url',import:'default'});
+const damageUrl = ({sector,level,damage}) => damageUrls[`../../../docs/building-damage/frames/${sector}-${level}/${damage}.png`];
+scene.loadArt(atlas, cars, damageUrl);
+export const approvedBounds = scene.BOUNDS;
+const zone = sector => ({it:'tech', industrial:'industry'})[sector] ?? sector;
+const damageTint = {normal:0, minor:1, moderate:2, severe:3};
+const MIN_PIXEL_RATIO = 1.7;
+const MAX_CANVAS_EDGE = 2200;
+
+/** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string}} input */
+export function districtStreet({holdings, cash, interactive, seats, layout = 'home'}) {
+  const total = holdings.reduce((sum, item) => sum + item.value, 0);
+  const stocks = holdings.filter(item => item.value > 0).map(item => {
+    const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'etf';
+    const weight = 100 * item.value / total;
+    return {...item, sector, weight, zone: zone(sector), atlas: ZONES[sector].atlas,
+      level: item.level ?? (['home','self'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
+  });
+  const markup = `<div class="ff-street ff-street--district ff-street--${layout}" role="group" aria-label="키움 거리, 건물 ${stocks.length}채"><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
+  function mount(root, signal) {
+    const frame = root.querySelector('.district-frame');
+    const layer = root.querySelector('.district-buildings');
+    const canvas = root.querySelector('canvas');
+    let current, zoom = 1, generation = 0, paintFrame = 0, damageUpdate = 0;
+    async function paintCanvas(force = false) {
+      if (!current || signal.aborted) return;
+      const {width, height} = current.fitted;
+      // The phone preview can scale the whole app before the player's zoom is applied.
+      const displayScale = root.getBoundingClientRect().width / width;
+      const ratio = Math.min(
+        Math.max(MIN_PIXEL_RATIO, (window.devicePixelRatio || 1) * displayScale) * zoom,
+        MAX_CANVAS_EDGE / Math.max(width, height),
+      );
+      const pixelsWide = Math.max(1, Math.round(width * ratio));
+      const pixelsHigh = Math.max(1, Math.round(height * ratio));
+      if (!force && canvas.width === pixelsWide && canvas.height === pixelsHigh) return;
+      if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+        canvas.width = pixelsWide;
+        canvas.height = pixelsHigh;
+      }
+      const next = ++generation;
+      const isCurrent = () => !signal.aborted && next === generation;
+      try {
+        await scene.paint(canvas, current, undefined, isCurrent);
+        if (isCurrent()) root.dataset.ready = '';
+      } catch {
+        if (isCurrent()) root.querySelector('.ff-st-error').hidden = false;
+      }
+    }
+    function scheduleCanvasPaint() {
+      if (paintFrame) return;
+      paintFrame = requestAnimationFrame(() => {
+        paintFrame = 0;
+        paintCanvas();
+      });
+    }
+    function layoutDistrict() {
+      const width = root.clientWidth, height = root.clientHeight;
+      if (!width || !height || signal.aborted) return;
+      const stage = root.closest('.ff-stage');
+      const controls = layout === 'home' && stage?.querySelector('.acts');
+      // Keep the battle's safe area fixed across selection, processing and results.
+      const margins = {
+        home: [interactive ? 48 : 10, controls ? height - controls.offsetTop + 8 : Math.min(height * .55, 225)],
+        self: [10, Math.min(height * .55, 225)],
+        sample: [10, Math.min(height * .39, 240)],
+        learn: [10, Math.min(height * .46, 232)],
+        battle: [54, Math.min(height * .46, 252)],
+        scout: [8, 10],
+        product: [12, Math.min(height * .49, 300)],
+      };
+      const [top, bottom] = margins[layout];
+      const plan = scene.layout(stocks, width, height, top, bottom,
+        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, layout === 'home');
+      current = plan;
+      layer.innerHTML = plan.sprites.map((sprite, i) => {
+        const {left,top,width,height,id,name,change,block,slot,level} = sprite;
+        const attributes = `class="ff-vt" data-k="${esc(id)}" data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}" aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
+        const tag=`<span class="vtag ${cl(change)}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${change==null?'hidden':''}>${change==null?'':sg(change)}</span>`;
+        return (interactive ? `<button type="button" data-a="bld" ${attributes}></button>` : `<i role="img" ${attributes}></i>`) + tag;
+      }).join('');
+      return paintCanvas(true);
+    }
+    const ready = layoutDistrict();
+    const observer = new ResizeObserver(() => {
+      if (root.clientWidth !== current?.fitted.width || root.clientHeight !== current?.fitted.height) layoutDistrict();
+    });
+    observer.observe(root);
+    window.addEventListener('resize', scheduleCanvasPaint, {signal});
+    signal.addEventListener('abort', () => {
+      observer.disconnect();
+      cancelAnimationFrame(paintFrame);
+    }, {once:true});
+    let x = 0, y = 0, moved = false;
+    const transform = () => {
+      const clamp = (value, max) => Math.max(-max, Math.min(max, value));
+      x=clamp(x, root.clientWidth*(zoom-1)/2);
+      y=clamp(y, root.clientHeight*(zoom-1)/2);
+      frame.style.transform = `translate(${x}px,${y}px) scale(${zoom})`;
+    };
+    if (interactive && stocks.length) {
+      const pointers=new Map();
+      frame.addEventListener('pointerdown',event=>{
+        if(event.button!==0||pointers.size>=2)return;
+        if(!pointers.size)moved=false;
+        pointers.set(event.pointerId,[event.clientX,event.clientY]);
+        frame.setPointerCapture(event.pointerId);
+      },{signal});
+      frame.addEventListener('pointermove',event=>{
+        const old=pointers.get(event.pointerId);
+        if(!old)return;
+        const next=[event.clientX,event.clientY], dx=next[0]-old[0],dy=next[1]-old[1];
+        if(!moved&&pointers.size===1&&Math.hypot(dx,dy)<6)return;
+        moved=true;
+        if(pointers.size===2){
+          const other=[...pointers.entries()].find(([id])=>id!==event.pointerId)[1];
+          const distance=point=>Math.hypot(point[0]-other[0],point[1]-other[1]);
+          zoom=Math.max(1,Math.min(2.5,zoom*distance(next)/Math.max(1,distance(old))));
+        }else{
+          const scale=root.getBoundingClientRect().width/root.clientWidth;
+          x+=dx/scale;y+=dy/scale;
+        }
+        pointers.set(event.pointerId,next);transform();
+      },{signal});
+      for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+        frame.addEventListener(type,event=>{
+          const wasPinching = pointers.size === 2;
+          // Keep pinch movement immediate and rasterize at the settled zoom.
+          if (pointers.delete(event.pointerId) && wasPinching) scheduleCanvasPaint();
+        },{signal});
+      }
+      frame.addEventListener('click',event=>{if(moved&&event.detail)event.stopPropagation();},{signal});
+    }
+    root.querySelector('.ff-st-zoom')?.addEventListener('click', event => {
+      const key = event.target.closest('[data-zoom]')?.dataset.zoom;
+      if (!key) return;
+      event.stopPropagation();
+      zoom = key === 'fit' ? 1 : Math.max(1, Math.min(2.5, zoom * (key === 'in' ? 1.25 : .8)));
+      transform();
+      scheduleCanvasPaint();
+    }, {signal});
+    const pick = event => {
+      if (!interactive || !current) return null;
+      return [...layer.querySelectorAll('button')].reverse().find(button => {
+        const r = button.getBoundingClientRect(), x = (event.clientX-r.left)/r.width, y = (event.clientY-r.top)/r.height;
+        return x>=0 && x<1 && y>=0 && y<1 && scene.hasPixel(current.sprites[button.dataset.sprite].sprite,x,y);
+      });
+    };
+    function snapshot() {
+      const {fitted, framing, sprites} = current;
+      const scale = framing.zoom * fitted.scale;
+      const css = frame.getBoundingClientRect().width / fitted.width;
+      const {cellW, cellH, anchorX, anchorY, foot} = scene.ATLAS;
+      return {
+        camera: {...framing},
+        buildings: sprites.map(stock => {
+          const stage = damageState(-stock.change);
+          const frame = scene.damageFrame(stock);
+          const damaged = Boolean(frame?.image.naturalWidth);
+          const [groundX, groundY] = stock.ground;
+          return {
+            id: stock.id, sector: stock.sector, level: stock.level, site: `${stock.block}:${stock.slot}`,
+            depth: stock.u + stock.v, stage,
+            kind: damaged ? 'damage-png' : stage === 'normal' ? 'atlas' : 'atlas-tint',
+            url: damaged ? frame.path : atlas,
+            sourceRect: [damaged ? 0 : stock.atlas * cellW, damaged ? 0 : (stock.level - 1) * cellH, cellW, cellH],
+            groundAnchor: [anchorX, anchorY],
+            anchorCss: [
+              (fitted.x + framing.x * fitted.scale + groundX * scale) * css,
+              (fitted.y + framing.y * fitted.scale + groundY * scale) * css,
+            ],
+            scale: scale * css * scene.FOOT / foot * (stock.size ?? 1),
+          };
+        }),
+      };
+    }
+
+    function commitDamage(changes) {
+      const update = stock => {
+        stock.change = changes.get(stock.id);
+        stock.damage = damageTint[damageState(-stock.change)];
+      };
+      stocks.forEach(update);
+      if (!current) return;
+      current.sprites.forEach((stock, index) => {
+        update(stock);
+        layer.querySelector(`[data-sprite="${index}"]`).dataset.damage = damageState(-stock.change);
+        const tag = layer.querySelector(`[data-tag="${index}"]`);
+        tag.hidden = stock.change == null;
+        tag.textContent = tag.hidden ? '' : sg(stock.change);
+        tag.className = `vtag ${cl(stock.change)}`;
+      });
+      ++generation;
+      scene.paintReady(canvas, current);
+    }
+
+    async function prepareDamage(buildings) {
+      const update = ++damageUpdate;
+      const changes = new Map(buildings.map(b => [b.id, b.returnPercent]));
+      await ready;
+      await scene.preload(stocks.map(stock => ({...stock, change: changes.get(stock.id)})));
+      return () => {
+        if (signal.aborted || update !== damageUpdate) return false;
+        ++damageUpdate;
+        commitDamage(changes);
+        return true;
+      };
+    }
+
+    function resetDamage() {
+      ++damageUpdate;
+      commitDamage(new Map());
+    }
+
+    return {ready, pick, scene: snapshot, prepareDamage, resetDamage};
+  }
+  return {markup,mount};
+}

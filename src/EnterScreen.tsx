@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } fro
 import { ApiError, enter, type Entered } from './api'
 import hello from './fortfolio/img/pose-hello.png'
 import worry from './fortfolio/img/pose-worry.png'
-import { streetVillage } from './fortfolio/street/index.js'
+import { districtStreet } from './fortfolio/street/district.js'
 import { exampleHoldings } from './fortfolio/street/sample.js'
 
 const NICKNAME = /^[가-힣A-Za-z0-9_]{2,16}$/
@@ -14,7 +14,7 @@ const ERRORS: Record<number, string> = {
 }
 
 const POSES = { hello, worry }
-const street = streetVillage({ holdings: exampleHoldings, cash: 0, layout: 'sample' })
+const street = districtStreet({ holdings: exampleHoldings, cash: 0, layout: 'sample' })
 const TOWN = { __html: street.markup }
 
 // 입장 전 화면은 시작 화면과 같은 예시 마을 위에 키우마와 아래 패널을 올려요.

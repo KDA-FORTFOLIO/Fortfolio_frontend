@@ -142,7 +142,80 @@ export interface Stock {
 }
 
 // 시가총액 큰 순서예요. q는 이름 일부나 코드 앞자리, 다음 페이지는 offset만큼 건너뛰어요.
-export const getStocks = (params: { q?: string; sector_code?: string; limit: number; offset: number }) =>
+export const getStocks = (params: { q?: string; sector_code?: string; group_code?: string; limit: number; offset: number }) =>
   api<Stock[]>('/stocks?' + new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)])))
 
 export const getMyPortfolio =(signal?: AbortSignal) => api<Portfolio>('/portfolio/me', { signal })
+
+export interface GameCash { balance: Decimal }
+export interface GameOrder {
+  id: string
+  symbol: string
+  name: string
+  side: 'buy' | 'sell'
+  quantity: Decimal
+  price: Decimal
+  amount: Decimal
+  fee: Decimal
+  tax: Decimal
+  realized_pnl: Decimal | null
+  created_at: string
+}
+export interface GameCard {
+  code: string
+  name: string
+  summary: string
+  event_type: 'acute' | 'chronic'
+}
+export interface AttackDetails {
+  card_code: string
+  card_name: string
+  impact_details: { symbol: string; name: string; impact_pct: number; reason: string }[]
+}
+export interface AttackResult {
+  id: string
+  defender_id: string
+  weighted_return_pct: Decimal
+  equal_weight_return_pct: Decimal
+  won: boolean
+  reward: Decimal
+  card_results: AttackDetails[]
+}
+export interface ReceivedAttack {
+  id: string
+  attacker_id: string
+  card_name: string
+  weighted_return_pct: Decimal
+}
+export interface TutorialState {
+  step: 'start' | 'buy' | 'attack' | 'sell' | 'done'
+  stock_symbol: string
+  stock_name: string
+  stock_price: Decimal
+  cash_balance: Decimal
+}
+export interface TutorialAttack extends TutorialState {
+  defender_id: string
+  won: boolean
+  reward: Decimal
+  result: AttackDetails & { weighted_return_pct: Decimal }
+}
+export const getGameCash = () => api<GameCash>('/cash/me')
+export const getOrders = () => api<GameOrder[]>('/orders/me')
+export const submitGameOrder = (symbol: string, side: GameOrder['side'], quantity: number) =>
+  api<{ order: GameOrder; cash_balance: Decimal }>('/orders', {
+    method: 'POST', body: JSON.stringify({ symbol, side, quantity }),
+  })
+export const getGameTier = () => api<{ tier: string; village_value: Decimal; total_assets: Decimal }>('/tier/me')
+export const getGameCards = () => api<GameCard[]>('/cards')
+export const getVillages = () => api<{ owner_id: string; buildings: number }[]>('/villages')
+export const getVillage = (id: string) => api<Portfolio>('/villages/' + encodeURIComponent(id))
+export const getReceivedAttacks = () => api<ReceivedAttack[]>('/attacks/received')
+export const getAttack = (id: string) => api<AttackResult>('/attacks/' + encodeURIComponent(id))
+export const submitAttack = (defender_id: string, card_code: string) =>
+  api<AttackResult>('/attacks', { method: 'POST', body: JSON.stringify({ defender_id, card_code }) })
+export const getTutorial = () => api<TutorialState>('/tutorial')
+export const advanceTutorial = (step: 'start' | 'buy' | 'sell') =>
+  api<TutorialState>('/tutorial/' + step, { method: 'POST' })
+export const playTutorial = (card_code: string) =>
+  api<TutorialAttack>('/tutorial/attack', { method: 'POST', body: JSON.stringify({ card_code }) })

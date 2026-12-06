@@ -34,7 +34,7 @@ function Icon({ paths, size = 20 }: { paths: string; size?: number }) {
   )
 }
 
-function AssetSheet({ view }: { view: HomeView }) {
+function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
   const { open, holdings, buildingValue, cash, profit, profitRate, tier, scope } = view
   const total = buildingValue + cash
   const buildingShare = total ? buildingValue / total * 100 : 0
@@ -100,18 +100,18 @@ function AssetSheet({ view }: { view: HomeView }) {
           <Icon paths={I.list} size={18} />거래 내역<Icon paths={I.fwd} size={14} />
         </button>
         <button type="button" className="row1" data-a="go:conf">
-          <Icon paths={I.build} size={18} />마을 이름·공개<small>{scope}</small><Icon paths={I.fwd} size={14} />
+          <Icon paths={I.build} size={18} />마을 설정{demo && <small>{scope}</small>}<Icon paths={I.fwd} size={14} />
         </button>
-        {!debugUser && <button type="button" className="row1" onClick={logout}>로그아웃</button>}
+        {!demo && !debugUser && <button type="button" className="row1" onClick={logout}>로그아웃</button>}
       </div>
     </div>
   )
 }
 
-export default function Home({ view }: { view: HomeView }) {
+export default function Home({ view, demo }: { view: HomeView; demo: boolean }) {
   return (
     <>
-      <div className="ff-host">FortFolio</div>
+      <div className="ff-host">FortFolio{demo && <span className="r">게임 모드</span>}</div>
       <div className="ff-stage">
         <div className="ff-village" dangerouslySetInnerHTML={{ __html: view.village }} />
         {!view.open && (
@@ -122,14 +122,12 @@ export default function Home({ view }: { view: HomeView }) {
             </button>
             <div className="acts">
               <button type="button" data-a="go:map"><Icon paths={I.learn} />학습</button>
-              <button type="button" data-a="go:trade"><Icon paths={I.trade} />매매</button>
-              <button type="button" className="off" data-a="soon">
-                <Icon paths={I.attack} />공격<small>준비 중</small>
-              </button>
+              <button type="button" data-a="go:trade"><Icon paths={I.store} />상점</button>
+              <button type="button" data-a="go:battle"><Icon paths={I.attack} />전투</button>
             </div>
           </>
         )}
-        <AssetSheet view={view} />
+        <AssetSheet view={view} demo={demo} />
       </div>
     </>
   )
