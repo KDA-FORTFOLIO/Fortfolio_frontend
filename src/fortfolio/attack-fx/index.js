@@ -14,18 +14,59 @@ const ART = {
   explosion: { src: explosionUrl, frame: 160, frames: 9, fps: 24 },
   gas: { src: gasUrl, frame: 128, frames: 9 },               // 초록 가스 9종
 };
-// 카드 → 연출. 카드(경제 위기)와 연출(전쟁·재해)은 아직 임시로 짝지었어요. 목록에 없는 카드는 미사일이에요.
-export const CARD_FX = {
-  chip: 'missile',      // 반도체 경기 둔화 → 미사일
-  virus: 'gas',         // 감염병 충격 → 초록 가스
+// ── 카드 → 연출
+// 연출은 카드 "유형"(데이터분석 8라운드 방식의 9개 유형)에 붙여요. 카드가 37장·93장으로 늘어도 유형만 알면 연출이 붙어요.
+// 고르는 순서: ① 시제품 카드 키(CARD_FX) → ② 서버가 준 유형 → ③ 카드 이름·코드의 단어로 추정한 유형 → ④ 미사일
+export const TYPE_FX = {
   crisis: 'quake',      // 금융위기 → 지진 (시장 전체가 흔들림)
   rate: 'flood',        // 금리 급등 → 홍수 (금리가 차오름)
+  cycle: 'missile',     // 산업 사이클(AI·IT·D램) → 미사일 (한 업종을 정확히 때림)
+  trade: 'typhoon',     // 관세·무역 → 태풍 (바다 건너에서 몰려옴)
+  war: 'missile',       // 전쟁·지정학 → 미사일
+  pandemic: 'gas',      // 팬데믹 → 초록 가스
   oil: 'fire',          // 유가 급등 → 산불·폭염 (기름과 불)
-  china: 'typhoon',     // 중국 경기 둔화 → 태풍 (바다 건너에서 몰려옴)
-  ad: 'fire',           // 소비·광고 위축 → 산불·폭염 (반도체 골짜기 패에서 6개가 겹치지 않게)
-  drug: 'flood',        // 약값 인하 → 홍수 (반도체 골짜기 패에서 6개가 겹치지 않게)
+  fx: 'typhoon',        // 환율·외환 → 태풍 (임시. 전용 연출이 생기면 바꿔요)
+  regulation: 'quake',  // 규제 → 지진 (임시. 전용 연출이 생기면 바꿔요)
 };
-const fxOf = card => CARD_FX[card] || 'missile';
+// 문서·서버가 쓰는 유형 이름 → 위 유형 키
+const TYPE_NAME = {
+  금융위기: 'crisis', '금리 급등': 'rate', '산업 사이클': 'cycle', '관세·무역': 'trade', '전쟁·지정학': 'war',
+  팬데믹: 'pandemic', '유가 급등': 'oil', '환율·외환': 'fx', 규제: 'regulation',
+};
+// 유형 필드가 없을 때: 카드 이름·코드에 든 단어로 추정해요. 위에서부터 먼저 맞는 것을 써요
+const TYPE_WORDS = [
+  ['war', /전쟁|북핵|핵실험|핵 보유|미사일|테러|지정학|war|geopolit/i],          // 전쟁이 먼저: "이란 전쟁·호르무즈", "북한 핵·사스"
+  ['pandemic', /코로나|팬데믹|사스|메르스|변이|감염|pandemic|virus|covid/i],
+  ['oil', /유가|오일|원유|호르무즈|oil/i],
+  ['rate', /금리|긴축|테이퍼|국채|매파|버냉키|연준|검은 10월|tighten|taper|rate|yield/i],
+  ['trade', /관세|무역|수출규제|차이나 쇼크|tariff|trade/i],
+  ['fx', /위안화|환율|외환|원화|달러|플라자|두바이 합의|won|currency|yuan|fx/i],
+  ['regulation', /규제|카카오|플랫폼|regulat|platform/i],
+  ['cycle', /AI|IT|나스닥|D램|반도체|거품|회계부정|chip|nasdaq|tech|dram/i],
+  ['crisis', /리먼|금융|서브프라임|신용|재정|디폴트|두바이 쇼크|라이브도어|위기|crisis|default|credit|lehman/],
+];
+// 시제품 카드(data.js의 CARD)는 화면에서 6장이 겹치지 않게 직접 짝지었어요
+export const CARD_FX = {
+  chip: 'missile',      // 반도체 경기 둔화
+  virus: 'gas',         // 감염병 충격
+  crisis: 'quake',      // 금융위기
+  rate: 'flood',        // 금리 급등
+  oil: 'fire',          // 유가 급등
+  china: 'typhoon',     // 중국 경기 둔화
+  ad: 'fire',           // 소비·광고 위축 (반도체 골짜기 패에서 6개가 겹치지 않게)
+  drug: 'flood',        // 약값 인하 (반도체 골짜기 패에서 6개가 겹치지 않게)
+  fx: TYPE_FX.fx, order: TYPE_FX.cycle,
+};
+/** 카드 → 유형 키. type은 서버 유형(한글 이름 또는 키), 없으면 이름·코드로 추정해요 */
+export function cardType({ card = '', type, name = '' } = {}) {
+  if (type) return TYPE_FX[type] ? type : TYPE_NAME[String(type).trim()] || null;
+  const text = `${name} ${card}`;
+  return TYPE_WORDS.find(([, re]) => re.test(text))?.[0] || null;
+}
+/** 카드 → 연출 이름(missile, gas, quake, typhoon, flood, fire) */
+export function effectFor({ card = '', type, name } = {}) {
+  return CARD_FX[card] || TYPE_FX[cardType({ card, type, name })] || 'missile';
+}
 
 const TIMING = { alert: 650, flight: 900, stagger: 180, spread: 2200, settle: 300, quake: 2400, crack: 1700, pass: 2600, rise: 1500, burn: 2400 };
 export const HIT_LOSS = 5;                                   // 파손 그림이 시작되는 손실률(%)과 같아요
@@ -80,15 +121,17 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * 공격 연출을 시작해요.
  * @param {object} input
  * @param {() => HTMLElement | null} input.stage 마을 영역(.ff-stage)을 찾는 함수. 화면을 다시 그려도 새 요소를 찾아요
- * @param {string} input.card 카드 키(data.js의 CARD)
+ * @param {string} input.card 카드 키(data.js의 CARD) 또는 서버 카드 코드
+ * @param {string} [input.type] 서버가 준 카드 유형(예: '금리 급등' 또는 'rate'). 없으면 이름·코드로 추정해요
+ * @param {string} [input.name] 카드 이름. 유형을 추정할 때 써요
  * @param {{id: string, loss: number, selector?: string}[]} input.targets 종목별 손실률(%, 내리면 양수).
  *   건물은 selector로 찾고, 없으면 키움 거리의 .ff-vt[data-k=id]로 찾아요
  * @returns {{done: Promise<void>, aftermath: () => void, stop: () => void}}
  *   done: 착탄·확산이 끝나면(또는 건너뛰면) 풀려요. 이때 부르는 쪽이 파손 그림으로 다시 그려요.
  *   aftermath: 다시 그린 뒤 불러요. 파손된 건물에 연기·가스·물·잔해를 남겨요.
  */
-export function playAttack({ stage, card, targets }) {
-  const kind = fxOf(card);
+export function playAttack({ stage, card, type, name, targets }) {
+  const kind = effectFor({ card, type, name });
   const hits = targets.filter(t => t.loss >= HIT_LOSS).sort((a, b) => b.loss - a.loss);
   const layer = document.createElement('div');
   layer.className = 'ff-afx';

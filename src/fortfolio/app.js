@@ -10,6 +10,7 @@ import { serverCardKey } from './battle/art';
 import { tutorialCheckpoint, tutorialVillage } from './tutorial.js';
 import waitPose from '../../prototypes/gudgun/fortfolio/img/pose-wait.png?url';
 import { playAttack } from './attack-fx/index.js';
+import { cardCause, cardConditions, lowConfidence, serverSplit, splitBar, splitKey } from './card-info.js';
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
 const secColor=s=>s==='etf'||!Object.hasOwn(ZONES,s)?'var(--ash)':`var(--sector-${s})`;
@@ -223,7 +224,8 @@ const note='<span class="mut ctr">교육용 모의 결과예요</span>';
 const poseUrl = p => new URL(`./img/pose-${p}.png`, import.meta.url).href;
 const km = (p = 'hello') => `<img src="${p==='wait'?waitPose:poseUrl(p)}" data-pose="${p}" alt="키우마">`;
 ['hello', 'point', 'cheer', 'worry', 'think'].forEach(p => new Image().src = poseUrl(p));
-const hitList=(f,h)=>{const W=r100(h.map(x=>x[2]));return `<div>${h.map((x,i)=>[...x,W[i],impact(f,x[0],x[1])]).sort((a,b)=>a[2]*a[4]-b[2]*b[4]).map(x=>ln(x[0],reason(f,x[1],x[4]),`<b class="${cl(x[4])}">${sg(x[4])}</b>`,`<small>비중 ${x[3]}%</small>`)).join('')}</div>`};
+// 종목별 영향 + 세 몫(시장·업종·종목). 시제품 영향률은 업종 값뿐이라 시장 몫=코스피 평균, 업종 몫=나머지, 종목 몫=0이에요
+const hitList=(f,h)=>{const W=r100(h.map(x=>x[2])),mk=kospi(f);return splitKey+`<div>${h.map((x,i)=>[...x,W[i],impact(f,x[0],x[1])]).sort((a,b)=>a[2]*a[4]-b[2]*b[4]).map(x=>ln(x[0],reason(f,x[1],x[4]),`<b class="${cl(x[4])}">${sg(x[4])}</b>`,`<small>비중 ${x[3]}%</small>`)+splitBar({market:mk,sector:x[4]-mk,stock:0},'시제품 예시')).join('')}</div>`};
 // ── 게임 화면
 const V={};
 let street;
@@ -274,7 +276,7 @@ const when=t=>{const d=new Date(t),n=new Date(),k=Math.round((new Date(n.getFull
 V.alerts=()=>pg('받은 공격','go:home',S.atks?.length?card('',`<div>${S.atks.map((a,i)=>{const x=dmg(total(a.f,a.h));return `<div class="ln al"><span><b>${a.who}${a.seen?'':'<i role="img" aria-label="안 읽음"></i>'}</b></span><span>${x[0]} <b class="${x[2]}">${x[1]}</b></span>${btn('상세보기','alertd:'+i,'flat ff-btn--sm',`aria-label="${a.who} 상세보기"`)}</div>`}).join('')}</div>`):card('','<span class="mut ctr">받은 공격이 없어요</span>'));
 const demoAlerts=V.alerts;
 V.alerts=()=>connectedAccount?pg('받은 공격','go:home',card('',receivedError?'기록을 불러오지 못했어요':received?received.map(row=>ln(esc(row.attacker_id),esc(row.card_name),sg(Number(row.weighted_return_pct)*100),'','serverAttack:'+row.id)).join('')||'받은 공격이 없어요':'기록을 불러오는 중이에요')):demoAlerts();
-V.serverAttack=()=>pg('받은 공격','go:alerts',card('',attackDetail===undefined?'결과를 불러오는 중이에요':!attackDetail?'결과를 불러오지 못했어요':`<b>${sg(Number(attackDetail.weighted_return_pct)*100)}</b>`+attackDetail.card_results.flatMap(row=>row.impact_details).map(row=>ln(esc(row.name),esc(row.reason),sg(row.impact_pct*100))).join('')));
+V.serverAttack=()=>pg('받은 공격','go:alerts',card('',attackDetail===undefined?'결과를 불러오는 중이에요':!attackDetail?'결과를 불러오지 못했어요':`<b>${sg(Number(attackDetail.weighted_return_pct)*100)}</b>`+attackDetail.card_results.flatMap(row=>row.impact_details).map(row=>ln(esc(row.name),esc(row.reason),sg(row.impact_pct*100))+splitBar(serverSplit(row),lowConfidence(row)?'참고용':'')).join('')));
 // 섹터별 내 비중과 손익(%p). ETF는 담은 업종으로 나눈다
 const bySec=(f,h)=>{const o={};h.forEach(x=>Object.entries(mixOf(x[0],x[1])).forEach(([s,p])=>{o[s]??={w:0,v:0};o[s].w+=x[2]*p/100;o[s].v+=x[2]*p/100*IMP[f][K.indexOf(s)]/100}));return o};
 // 이 공격이 알려주는 것: 쏠림, 시장과의 차이, 버틴 곳, 회복, 약한 위기
@@ -439,7 +441,7 @@ function hand(cards,sel,act,used={},serverCards){
   const color=secColor(battleCardSector[key]??'finance');
   if(serverCard){
    const type=serverCard.event_type==='acute'?'급성 위기':'장기 위기';
-   return {title:serverCard.name,conditions:[type],icon:ICON[key],type,color};
+   return {title:serverCard.name,conditions:cardConditions(serverCard),icon:ICON[key],type,color};
   }
   return {title:CARD[c][0],conditions:CARD[c][1].split(', '),icon:ICON[key],color};
  }});
@@ -529,8 +531,9 @@ function livePractice(){
  if(z.phase==='processing')overlay='<p class="battle-progress" role="status">연습 공격 결과를 불러오는 중이에요</p>';
  if(z.phase==='show'){
   const {result,reward,won:success}=z.result;
-  const impactRows=result.impact_details.map(row=>ln(esc(row.name),esc(row.reason),`<b>${sg(row.impact_pct*100)}</b>`)).join('');
-  overlay=`<section class="ff-popsheet res" aria-label="연습 공격 결과"><div class="dmgb"><span><small>${esc(result.card_name)}</small><b class="big">${sg(Number(result.weighted_return_pct)*100)}</b></span></div>
+  const impactRows=result.impact_details.map(row=>ln(esc(row.name),esc(row.reason),`<b>${sg(row.impact_pct*100)}</b>`)+splitBar(serverSplit(row),lowConfidence(row)?'참고용':'')).join('');
+  const cause=cardCause(result.card_code);
+  overlay=`<section class="ff-popsheet res" aria-label="연습 공격 결과"><div class="dmgb"><span><small>${esc(result.card_name)}${cause?` · ${esc(cause)}`:''}</small><b class="big">${sg(Number(result.weighted_return_pct)*100)}</b></span></div>
    ${bubble(success?'cheer':'explain',success?'연습 공격에 성공했어요.':'연습 공격이 끝났어요.')}
    ${kv([['받은 보상',won(Number(reward))]])}
    <details><summary>종목별 영향</summary>${impactRows}</details>
@@ -548,7 +551,8 @@ function playLivePractice(){
   const damage=result.result.impact_details.map(row=>({id:row.symbol,returnPercent:row.impact_pct*100}));
   // 서버 결과로도 같은 공격 연출을 돌리고, 연출과 파손 그림 준비가 둘 다 끝나면 바꿔요
   stopFx();
-  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:serverCardKey(code),targets:damage.map(d=>({id:d.id,loss:-d.returnPercent}))});
+  const info=tutorialCards?.find(c=>c.code===code);
+  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:serverCardKey(code)||code,type:info?.category,name:info?.name||result.result.card_name,targets:damage.map(d=>({id:d.id,loss:-d.returnPercent}))});
   const [reveal]=await Promise.all([mountedStreet?.prepareDamage(damage),mine.done]);
   reveal?.();
   if(fx===mine)mine.aftermath();
