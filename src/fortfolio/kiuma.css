@@ -1,0 +1,133 @@
+/* 키우마(설명해 주는 캐릭터) 움직임
+   그림은 자세별 PNG 한 장이라, 몸 전체를 숨쉬기·통통 튀기·기울이기로 움직여요.
+   - 모든 키우마: 발끝을 축으로 천천히 숨쉬어요(위아래로 살짝 늘었다 줄었다)
+   - 자세마다 버릇이 있어요: 응원은 통통 뛰고, 걱정은 움찔, 생각은 갸웃, 설명은 고개를 끄덕여요
+   - 새로 나타나는 자리(코치 말풍선·결과·입장 화면·공격받은 마을)에서는 톡 튀어나와요
+   transform 대신 translate·rotate·scale 속성만 써서, 기존 transform(좌우 뒤집기 등)과 겹쳐도 깨지지 않아요. */
+
+/* 자세마다 버릇(--km-loop)과 한 번 도는 시간(--km-time)만 정하고, 실제 animation은 아래 두 규칙이 써요 */
+img[data-pose], .gate-t img {
+  --km-loop: km-breathe; --km-time: 3.2s; --km-ease: ease-in-out;
+  transform-origin: 50% 92%;
+  animation: var(--km-loop) var(--km-time) var(--km-ease) infinite;
+  will-change: scale, translate, rotate;
+}
+img[data-pose="hello"], .gate-t img { --km-loop: km-wave; --km-time: 3.6s; }
+img:is([data-pose="cheer"], [data-pose="proud"]) { --km-loop: km-hop; --km-time: 1.5s; --km-ease: cubic-bezier(.3, 0, .3, 1); }
+img[data-pose="worry"] { --km-loop: km-flinch; --km-time: 4.2s; }
+img[data-pose="sad"] { --km-loop: km-droop; --km-time: 4.4s; }
+img[data-pose="think"] { --km-loop: km-ponder; --km-time: 4.8s; }
+img:is([data-pose="point"], [data-pose="explain"]) { --km-loop: km-nod; --km-time: 2.6s; }
+img[data-pose="surprise"] { --km-loop: km-start; --km-time: 2.8s; --km-ease: ease-out; }
+img[data-pose="run"] { --km-loop: km-run; --km-time: .46s; }
+img[data-pose="battle"] { --km-loop: km-ready; --km-time: 1.3s; }
+img:is([data-pose="build"], [data-pose="buy"]) { --km-loop: km-work; --km-time: 1.9s; }
+/* 공격받은 마을 위 걱정 키우마는 계속 덜덜 떨어요 */
+.stormkm img[data-pose] { --km-loop: km-shiver; --km-time: 2.4s; }
+
+/* 새로 나타날 때 톡 튀어나온 뒤 버릇으로 이어져요. 다시 그려도 자주 바뀌지 않는 자리만 골랐어요 */
+:where(.coach, .stormkm, .ff-popsheet.res, .ff-popsheet[role="dialog"], .hit, .noitem, .ff-rank) img[data-pose],
+.gate-t img {
+  animation: km-in .55s cubic-bezier(.34, 1.56, .64, 1) both, var(--km-loop) var(--km-time) var(--km-ease) .55s infinite;
+}
+
+/* 숨쉬기: 들이쉬면 위로 늘고 옆으로 살짝 줄어요 */
+@keyframes km-breathe {
+  0%, 100% { scale: 1 1; translate: 0 0; }
+  45% { scale: .985 1.03; translate: 0 -1.5px; }
+}
+/* 인사: 몸을 좌우로 흔들고 쉬어요 */
+@keyframes km-wave {
+  0%, 52%, 100% { rotate: 0deg; scale: 1 1; }
+  8% { rotate: -6deg; scale: .99 1.02; }
+  18% { rotate: 5deg; }
+  28% { rotate: -4deg; }
+  38% { rotate: 2deg; }
+  76% { scale: .985 1.025; }
+}
+/* 응원: 쭈그렸다가 통 뛰고 착지하며 찌그러져요 */
+@keyframes km-hop {
+  0%, 100% { translate: 0 0; scale: 1 1; }
+  14% { translate: 0 0; scale: 1.06 .92; }
+  36% { translate: 0 -14px; scale: .95 1.07; }
+  56% { translate: 0 0; scale: 1.07 .93; }
+  70% { translate: 0 0; scale: .98 1.02; }
+  82% { scale: 1 1; }
+}
+/* 걱정: 가만히 있다가 움찔 */
+@keyframes km-flinch {
+  0%, 60%, 100% { translate: 0 0; rotate: 0deg; scale: 1 1; }
+  63% { translate: -2px 1px; rotate: -2.5deg; scale: 1.02 .97; }
+  66% { translate: 2px 0; rotate: 2deg; }
+  69% { translate: -1.5px 0; rotate: -1.5deg; }
+  72% { translate: 1px 0; rotate: 1deg; }
+  76% { translate: 0 0; rotate: 0deg; scale: 1 1; }
+  30% { scale: .99 1.02; }
+}
+/* 실망: 천천히 축 처졌다가 한숨 */
+@keyframes km-droop {
+  0%, 100% { scale: 1 1; translate: 0 0; rotate: 0deg; }
+  40% { scale: 1.03 .95; translate: 0 2px; rotate: -2deg; }
+  60% { scale: 1.03 .95; translate: 0 2px; rotate: -2deg; }
+  75% { scale: .99 1.02; translate: 0 -1px; rotate: 0deg; }
+}
+/* 생각: 고개를 이쪽저쪽 갸웃 */
+@keyframes km-ponder {
+  0%, 100% { rotate: 0deg; translate: 0 0; }
+  20%, 38% { rotate: -5deg; translate: -1px 0; }
+  58%, 78% { rotate: 4deg; translate: 1px -1px; }
+}
+/* 설명: 말하듯 끄덕끄덕하고 쉬어요 */
+@keyframes km-nod {
+  0%, 46%, 100% { rotate: 0deg; translate: 0 0; scale: 1 1; }
+  8% { rotate: 3deg; translate: 1px 1px; scale: 1.01 .98; }
+  16% { rotate: -1deg; translate: 0 -1px; scale: .99 1.02; }
+  24% { rotate: 2.5deg; translate: 1px 1px; scale: 1.01 .98; }
+  34% { rotate: 0deg; translate: 0 0; scale: 1 1; }
+  72% { scale: .99 1.02; translate: 0 -1px; }
+}
+/* 놀람: 펄쩍 뛰었다가 숨을 고르는 */
+@keyframes km-start {
+  0%, 100% { translate: 0 0; scale: 1 1; }
+  8% { translate: 0 -10px; scale: .94 1.08; }
+  18% { translate: 0 0; scale: 1.06 .94; }
+  26% { scale: 1 1; }
+  60% { scale: .985 1.03; translate: 0 -1px; }
+}
+/* 달리기: 빠르게 통통, 몸이 앞으로 기울어요(학습 지도에서는 오른쪽을 보도록 뒤집혀 있어 시계 방향이 앞이에요) */
+@keyframes km-run {
+  0%, 100% { translate: 0 0; rotate: 3deg; scale: 1.03 .97; }
+  50% { translate: 0 -5px; rotate: 6deg; scale: .98 1.03; }
+}
+/* 전투: 앞뒤로 들썩이며 준비 */
+@keyframes km-ready {
+  0%, 100% { translate: 0 0; rotate: 0deg; scale: 1 1; }
+  30% { translate: 2px -2px; rotate: 3deg; scale: .98 1.03; }
+  60% { translate: 0 1px; rotate: -1deg; scale: 1.03 .97; }
+}
+/* 짓기·사기: 망치질하듯 짧게 콩콩 */
+@keyframes km-work {
+  0%, 40%, 100% { translate: 0 0; scale: 1 1; rotate: 0deg; }
+  10% { translate: 0 -4px; scale: .98 1.03; rotate: -2deg; }
+  20% { translate: 0 0; scale: 1.04 .96; rotate: 1deg; }
+  30% { scale: 1 1; rotate: 0deg; }
+}
+/* 공격받은 마을: 계속 덜덜 */
+@keyframes km-shiver {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  10% { translate: -1.5px 0; rotate: -1.5deg; }
+  20% { translate: 1.5px 0; rotate: 1.5deg; }
+  30% { translate: -1px 0; rotate: -1deg; }
+  40% { translate: 1px 0; rotate: 1deg; }
+  50% { translate: 0 0; rotate: 0deg; scale: .99 1.02; }
+}
+/* 등장: 아래에서 톡 튀어나와요 */
+@keyframes km-in {
+  0% { opacity: 0; scale: .55 .45; translate: 0 14px; }
+  60% { opacity: 1; scale: 1.07 .95; translate: 0 -3px; }
+  100% { opacity: 1; scale: 1 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  img[data-pose], .gate-t img { animation: none !important; }
+}
