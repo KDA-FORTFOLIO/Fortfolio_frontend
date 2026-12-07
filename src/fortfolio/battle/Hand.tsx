@@ -1,16 +1,17 @@
 import { useLayoutEffect, useRef } from 'react'
+import type { GameCard } from '../../api'
+import { cardLabel } from './art'
 import { CardFace } from './CardFace'
-import { cardLabel } from './cardDetails'
-import { CARDS, RULES } from './rules'
+import { RULES } from './rules'
 
 export default function Hand({ hand, active, setActive, selection, toggle, clear, inspect }: {
-  hand: number[]
+  hand: GameCard[]
   active: number
   setActive: (index: number) => void
-  selection: number[]
-  toggle: (id: number) => void
+  selection: GameCard[]
+  toggle: (card: GameCard) => void
   clear: () => void
-  inspect: (id: number, opener: HTMLButtonElement) => void
+  inspect: (card: GameCard, opener: HTMLButtonElement) => void
 }) {
   const rail = useRef<HTMLDivElement>(null)
   const initialActive = useRef(active)
@@ -58,9 +59,9 @@ export default function Hand({ hand, active, setActive, selection, toggle, clear
           })
           if (nearest !== -1) setActive(nearest)
         }}>
-        {hand.map((id, index) => <div key={id} className="battle-slide" data-current={active === index}
-          data-selected={selection.includes(id)} aria-hidden={index !== active}>
-          <CardFace id={id} />
+        {hand.map((item, index) => <div key={item.code} className="battle-slide" data-current={active === index}
+          data-selected={selection.includes(item)} aria-hidden={index !== active}>
+          <CardFace card={item} />
         </div>)}
       </div>
       <div className="battle-card-actions">
@@ -80,18 +81,18 @@ export default function Hand({ hand, active, setActive, selection, toggle, clear
       </div>
       <ol className="battle-pair" aria-label="적용 순서">
         {Array.from({ length: RULES.proposal.pickCount }, (_, index) => {
-          const id = selection[index]
+          const picked = selection[index]
           return <li className="battle-slot" key={index}>
             <div className="battle-slot-head">
               <span>{index === 0 ? '첫째 장' : '둘째 장'}</span>
-              {CARDS[id] && <button type="button" aria-label={`${cardLabel(id)} 선택 해제`}
+              {picked && <button type="button" aria-label={`${cardLabel(picked)} 선택 해제`}
                 onClick={event => {
                   const tray = event.currentTarget.closest('.battle-tray')
-                  toggle(id)
+                  toggle(picked)
                   tray?.querySelector<HTMLButtonElement>('.battle-tray-top button')?.focus()
                 }}>×</button>}
             </div>
-            {CARDS[id] ? <CardFace id={id} compact /> : <span className="battle-empty">카드 선택 전</span>}
+            {picked ? <CardFace card={picked} compact /> : <span className="battle-empty">카드 선택 전</span>}
           </li>
         })}
       </ol>
