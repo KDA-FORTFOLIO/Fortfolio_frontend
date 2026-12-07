@@ -4,6 +4,7 @@ import hello from './fortfolio/img/pose-hello.png'
 import worry from './fortfolio/img/pose-worry.png'
 import { districtStreet } from './fortfolio/street/district.js'
 import { exampleHoldings } from './fortfolio/street/sample.js'
+import { loadingMarkup } from './fortfolio/loading.js'
 
 const NICKNAME = /^[가-힣A-Za-z0-9_]{2,16}$/
 const PIN = /^[0-9]{4}$/
@@ -65,24 +66,27 @@ export default function EnterScreen({ onEnter }: { onEnter: (entered: Entered) =
   }
 
   return (
-    <Gate pose={error ? 'worry' : 'hello'} title="내 마을에 들어가요">
-      <form className="enter" onSubmit={submit} noValidate>
-        <label className="srch">
-          <input aria-label="닉네임" aria-describedby="enter-note" placeholder="닉네임" value={nickname} maxLength={16}
-            autoComplete="username" autoCapitalize="none" spellCheck={false}
-            onChange={e => { setNickname(e.target.value); setError('') }} />
-        </label>
-        <label className="srch pin">
-          <input aria-label="PIN 숫자 4자리" placeholder="PIN 숫자 4자리" value={pin} maxLength={4}
-            type="password" inputMode="numeric" autoComplete="current-password"
-            onChange={e => { setPin(e.target.value.replace(/[^0-9]/g, '')); setError('') }} />
-          <span className="dots" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} className={i < pin.length ? 'f' : undefined} />)}</span>
-        </label>
-        {error
-          ? <span className="enter-err" id="enter-note" role="alert">{error}</span>
-          : <span className="mut" id="enter-note">닉네임은 한글·영문·숫자·_ 2–16자</span>}
-        <button type="submit" className="ff-btn ff-btn--pri" disabled={!valid || sending}>입장</button>
-      </form>
-    </Gate>
+    <>
+      <Gate pose={error ? 'worry' : 'hello'} title="내 마을에 들어가요">
+        <form className="enter" onSubmit={submit} noValidate>
+          <label className="srch">
+            <input aria-label="닉네임" aria-describedby="enter-note" placeholder="닉네임" value={nickname} maxLength={16}
+              autoComplete="username" autoCapitalize="none" spellCheck={false}
+              onChange={e => { setNickname(e.target.value); setError('') }} />
+          </label>
+          <label className="srch pin">
+            <input aria-label="PIN 숫자 4자리" placeholder="PIN 숫자 4자리" value={pin} maxLength={4}
+              type="password" inputMode="numeric" autoComplete="current-password"
+              onChange={e => { setPin(e.target.value.replace(/[^0-9]/g, '')); setError('') }} />
+            <span className="dots" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} className={i < pin.length ? 'f' : undefined} />)}</span>
+          </label>
+          {error
+            ? <span className="enter-err" id="enter-note" role="alert">{error}</span>
+            : <span className="mut" id="enter-note">닉네임은 한글·영문·숫자·_ 2–16자</span>}
+          <button type="submit" className="ff-btn ff-btn--pri" disabled={!valid || sending}>입장</button>
+        </form>
+      </Gate>
+      {sending && <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: loadingMarkup('입장하는 중이에요') }} />}
+    </>
   )
 }

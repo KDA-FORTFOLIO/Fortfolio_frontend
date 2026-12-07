@@ -10,6 +10,7 @@ import { artSector, serverCardKey } from './battle/art';
 import { tutorialCheckpoint, tutorialVillage } from './tutorial.js';
 import waitPose from '../../prototypes/gudgun/fortfolio/img/pose-wait.png?url';
 import { playAttack } from './attack-fx/index.js';
+import { loadingMarkup } from './loading.js';
 import { checkProgress } from './progress-fx/index.js';
 import { sfx } from './sound/index.js';
 import { cardCause, cardConditions, lowConfidence, serverSplit, splitBar, splitKey } from './card-info.js';
@@ -596,7 +597,7 @@ function serverDeal(s){const seed=s.id==='p'?3:s.id,all=serverCards.map(c=>c.cod
  for(let i=0;cards.length<6;i++){const c=all[(seed*7+i*11)%all.length];if(!cards.includes(c))cards.push(c)}
  const at=seed%6;[cards[0],cards[at]]=[cards[at],cards[0]];return cards}
 function startSes(id,resuming=false){const s=id==='p'?PRACTICE:STAGES.find(x=>x.id==id);
- if(connectedAccount&&!serverCards){loadCards().then(()=>startSes(id,resuming),()=>toast('카드를 불러오지 못했어요'));return}
+ if(connectedAccount&&!serverCards){if($('.ff-loading'))return;$('.ff-phone')?.insertAdjacentHTML('beforeend',loadingMarkup('카드를 불러오는 중이에요'));loadCards().then(()=>startSes(id,resuming),()=>{$('.ff-loading')?.remove();toast('카드를 불러오지 못했어요')});return}
  const rest=CK.filter(c=>c!==s.best),seed=s.id==='p'?3:s.id;let cards=[s.best];if(connectedAccount)cards=serverDeal(s);else if(s.id==='p')cards=['chip','oil','rate','virus','china','ad'];else{for(let i=0;cards.length<6;i++){const c=rest[(seed*3+i)%rest.length];cards.push(c)}const at=seed%6;[cards[0],cards[at]]=[cards[at],cards[0]]}
  let line=s.tip;if(s.id!=='p'&&!S.ch.includes(s.c)){S.ch.push(s.c);line=CH[s.c][1]}
  ses={s,cards,line,sel:null,card:null,phase:'pick',used:{},results:{},holdings:learningHoldings(s),id:++battleSession,attempt:0};
@@ -865,7 +866,7 @@ function draw() {
 
  street=undefined;
  const shell={revision:++revision,webview,toast:toastMsg};
- if(connectedAccount&&R.s==='start'&&(accountBusy||accountError))render({...shell,kind:'markup',markup:pg(brand,'',card('',accountError?'계좌를 불러오지 못했어요':'계좌를 불러오는 중이에요'),accountError?btn('다시 시도','begin'):'')});
+ if(connectedAccount&&R.s==='start'&&(accountBusy||accountError))render({...shell,kind:'markup',markup:accountError?loadingMarkup('계좌를 불러오지 못했어요',btn('다시 시도','begin')):loadingMarkup('계좌를 불러오는 중이에요')});
  else if(home)render({...shell,kind:'home',home:{...homeScreen(),dialog:popup?{
   ...popup,title:logPopup?'거래 내역':popup.back?'받은 공격 상세':'받은 공격',
   dismiss:()=>{

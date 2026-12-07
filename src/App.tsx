@@ -3,6 +3,7 @@ import { ApiError, debugUser, getMe, getToken, logout } from './api'
 import EnterScreen, { Gate } from './EnterScreen'
 import Home, { type HomeView } from './fortfolio/Home'
 import './fortfolio/battle/battle.css'
+import { loadingMarkup } from './fortfolio/loading.js'
 
 const demo = new URLSearchParams(location.search).get('demo') === '1'
 
@@ -80,7 +81,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
                     <div className="pf gate-demo"><a className="ff-btn ff-btn--flat" href="?demo=1">모의 게임 체험</a></div>
                   </>
                 ) : screen === 'checking' ? (
-                  <Gate pose="hello" title="불러오는 중이에요" busy />
+                  <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: loadingMarkup('내 마을을 불러오는 중이에요') }} />
                 ) : (
                   <Gate pose="worry" title={<>서버에 연결하지<br />못했어요</>}>
                     <div className="row2" role="alert">
