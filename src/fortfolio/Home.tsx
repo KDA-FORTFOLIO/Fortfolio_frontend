@@ -84,6 +84,7 @@ function HomeDialog({ title, body, back, foot, dismiss }: HomeDialogView) {
 function HomeHeader({ villageName, alerts, renameVillage }: Pick<HomeView, 'villageName' | 'alerts' | 'renameVillage'>) {
   const renameDialog = useRef<HTMLDialogElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
+  const exitDialog = useRef<HTMLDialogElement>(null)
   const name = <><span className="ff-home-emblem"><Icon paths={I.build} size={18} /></span><span>{villageName}</span></>
   return (
     <header className="ff-home-head">
@@ -101,26 +102,26 @@ function HomeHeader({ villageName, alerts, renameVillage }: Pick<HomeView, 'vill
       </h1>
       <div className="ff-home-tools">
         {renameVillage && (
-          <details className="ff-home-menu" onBlur={event => {
-            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-          }} onKeyDown={event => {
-            if (event.key !== 'Escape' || !event.currentTarget.open) return
-            event.stopPropagation()
-            event.currentTarget.open = false
-            event.currentTarget.querySelector('summary')?.focus()
-          }}>
-            <summary className="ff-home-tool" aria-label="설정 메뉴"><Icon paths={I.more} /></summary>
-            <div className="ff-home-menu-items">
-              <button type="button" data-a="go:conf"><Icon paths={I.settings} size={18} />마을 설정</button>
-              <button type="button" onClick={exitGame}><Icon paths={I.exit} size={18} />게임 종료</button>
-            </div>
-          </details>
+          <button type="button" className="ff-home-tool" aria-label="게임 종료" aria-haspopup="dialog"
+            onClick={() => exitDialog.current?.showModal()}><Icon paths={I.exit} /></button>
         )}
         <button type="button" className="bell ff-home-tool" data-a="go:alerts"
           aria-label={alerts ? `알림, 새 공격 ${alerts}건` : '알림'}>
           <Icon paths={I.bell} />{alerts > 0 && <i>{alerts}</i>}
         </button>
       </div>
+      {renameVillage && (
+        <dialog className="ff-name-dialog ff-exit-dialog" ref={exitDialog} aria-labelledby="ff-exit-title"
+          onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
+          <form method="dialog">
+            <h2 id="ff-exit-title">게임을 종료할까요?</h2>
+            <div className="row2">
+              <button type="submit" className="ff-btn ff-btn--flat">취소</button>
+              <button type="button" className="ff-btn ff-btn--pri" onClick={exitGame}>종료</button>
+            </div>
+          </form>
+        </dialog>
+      )}
       {renameVillage && (
         <dialog className="ff-name-dialog" ref={renameDialog} aria-labelledby="ff-name-title"
           onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
@@ -167,11 +168,6 @@ function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
             <span className="l"><small>총자산</small><b>{won(total)}</b></span>
             <span className="tier">{tier}</span>
           </div>
-          <div className="mix" style={{ '--b': `${buildingShare}%` } as CSSProperties}><i /><i /></div>
-          <div className="mixl">
-            <span>건물 <b>{won(buildingValue)}</b></span>
-            <span>현금 <b>{won(cash)}</b></span>
-          </div>
           <div className="hs-profit">
             <div>
               <small>평가손익</small>
@@ -181,6 +177,11 @@ function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
               <small>수익률</small>
               <strong className={cl(profitRate)}>{sg(profitRate)}</strong>
             </div>
+          </div>
+          <div className="mix" style={{ '--b': `${buildingShare}%` } as CSSProperties}><i /><i /></div>
+          <div className="mixl">
+            <span>건물 <b>{won(buildingValue)}</b></span>
+            <span>현금 <b>{won(cash)}</b></span>
           </div>
           {tutorialHolding && (
             <div className="tutorial-holding">
@@ -243,9 +244,9 @@ export default function Home({ view, demo, webview }: { view: HomeView; demo: bo
           <>
             <HomeHeader {...view} />
             <nav className="acts" aria-label="마을 메뉴">
-              <button type="button" data-a="go:map" aria-label="학습"><Icon paths={I.learn} /></button>
-              <button type="button" data-a="go:trade" aria-label="상점"><Icon paths={I.store} /></button>
-              <button type="button" data-a="go:battle" aria-label="전투"><Icon paths={I.attack} /></button>
+              <button type="button" data-a="go:map"><Icon paths={I.learn} /><span>학습</span></button>
+              <button type="button" data-a="go:trade"><Icon paths={I.store} /><span>상점</span></button>
+              <button type="button" data-a="go:battle"><Icon paths={I.attack} /><span>전투</span></button>
             </nav>
           </>
         )}

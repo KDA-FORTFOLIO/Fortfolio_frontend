@@ -1,12 +1,41 @@
-export function mountHomeCamera(root, frame, signal, update, onPinchEnd) {
+// 홈 지도는 화면보다 크게 그려 둬요(frame). 그 여분 안에서 끌고, 두 손가락·휠로 확대·축소해요.
+export const MIN_ZOOM = .65;
+const MAX_ZOOM = 2.5;
+
+export function mountHomeCamera(root, frame, signal, update, onZoomEnd) {
   const pointers = new Map();
-  let zoom = 1, x = 0, y = 0, moved = false;
+  let zoom = 1, x = 0, y = 0, moved = false, wheelEnd;
   const options = {signal};
   const clamp = (value, max) => Math.max(-max, Math.min(max, value));
+  function apply() {
+    x = clamp(x, Math.max(0, (frame.clientWidth * zoom - root.clientWidth) / 2));
+    y = clamp(y, Math.max(0, (frame.clientHeight * zoom - root.clientHeight) / 2));
+    update(zoom, x, y);
+  }
+  // (midX, midY)는 화면 가운데를 0으로 본 좌표예요. 그 지점을 붙잡은 채 배율을 바꿔요.
+  function zoomTo(next, midX = 0, midY = 0) {
+    next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
+    const ratio = next / zoom;
+    x = midX - (midX - x) * ratio;
+    y = midY - (midY - y) * ratio;
+    zoom = next;
+    apply();
+  }
+  const local = (clientX, clientY) => {
+    const rect = root.getBoundingClientRect();
+    const scale = rect.width / root.clientWidth;
+    return {scale, x: (clientX - rect.left - rect.width / 2) / scale, y: (clientY - rect.top - rect.height / 2) / scale};
+  };
+  const glide = () => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    frame.style.transition = 'transform .32s cubic-bezier(.2,.8,.2,1)';
+    setTimeout(() => { frame.style.transition = ''; }, 340);
+  };
 
   frame.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     if (!pointers.size) moved = false;
+    frame.style.transition = '';
     pointers.set(event.pointerId, [event.clientX, event.clientY]);
     if (pointers.size > 1) moved = true;
     if (!event.target.closest('.vsel')) frame.setPointerCapture(event.pointerId);
@@ -22,26 +51,19 @@ export function mountHomeCamera(root, frame, signal, update, onPinchEnd) {
     if (!frame.hasPointerCapture(event.pointerId)) frame.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, next);
 
-    const rect = root.getBoundingClientRect();
-    const scale = rect.width / root.clientWidth;
+    const {scale} = local(0, 0);
     if (pointers.size === 2) {
       const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
       const distance = point => Math.hypot(point[0] - other[0], point[1] - other[1]);
-      const nextZoom = Math.max(1, Math.min(2.5, zoom * distance(next) / Math.max(1, distance(previous))));
-      const ratio = nextZoom / zoom;
-      const midX = ((previous[0] + other[0]) / 2 - rect.left - rect.width / 2) / scale;
-      const midY = ((previous[1] + other[1]) / 2 - rect.top - rect.height / 2) / scale;
-      x = midX + dx / (2 * scale) - (midX - x) * ratio;
-      y = midY + dy / (2 * scale) - (midY - y) * ratio;
-      zoom = nextZoom;
+      const mid = local((previous[0] + other[0]) / 2, (previous[1] + other[1]) / 2);
+      x += dx / (2 * scale);
+      y += dy / (2 * scale);
+      zoomTo(zoom * distance(next) / Math.max(1, distance(previous)), mid.x + dx / (2 * scale), mid.y + dy / (2 * scale));
     } else if (pointers.size === 1) {
       x += dx / scale;
       y += dy / scale;
-    } else return;
-
-    x = clamp(x, root.clientWidth * (zoom - 1) / 2);
-    y = clamp(y, root.clientHeight * (zoom - 1) / 2);
-    update(zoom, x, y);
+      apply();
+    }
   }, options);
 
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
@@ -50,10 +72,32 @@ export function mountHomeCamera(root, frame, signal, update, onPinchEnd) {
       const pinching = pointers.size === 2;
       if (!pointers.delete(event.pointerId)) return;
       if (type !== 'pointerup') moved = true;
-      if (pinching) onPinchEnd();
+      if (pinching) onZoomEnd();
     }, options);
   }
   frame.addEventListener('click', event => {
     if (moved && event.detail) event.stopPropagation();
   }, options);
+  root.addEventListener('wheel', event => {
+    if (event.target.closest('.vmembers')) return;
+    event.preventDefault();
+    const mid = local(event.clientX, event.clientY);
+    zoomTo(zoom * Math.exp(-event.deltaY * (event.ctrlKey ? .01 : .0015)), mid.x, mid.y);
+    clearTimeout(wheelEnd);
+    wheelEnd = setTimeout(onZoomEnd, 160);
+  }, {signal, passive: false});
+
+  return {
+    get state() { return {zoom, x, y}; },
+    // 선택한 건물을 보이게 옮겨요. 너무 작게 본 상태면 옮길 여유가 생기도록 조금 당겨요.
+    reveal(offset) {
+      glide();
+      if (zoom < .9) zoomTo(.9);
+      const [dx, dy] = offset();
+      x += dx;
+      y += dy;
+      apply();
+      onZoomEnd();
+    },
+  };
 }

@@ -124,10 +124,11 @@ try {
   const inApp = await browser.newContext(phone(320, 568));
   const inAppPage = await inApp.newPage();
   inAppPage.setDefaultTimeout(4500);
-  const gameExit = inAppPage.getByRole('button', {name: '종료', exact: true});
+  const gameExit = inAppPage.getByRole('button', {name: '게임 종료', exact: true});
   const ended = inAppPage.getByRole('heading', {name: '게임을 종료했어요'});
-  async function endGame(button = gameExit) {
-    await button.tap();
+  async function endGame() {
+    await gameExit.tap();
+    await inAppPage.getByRole('dialog').getByRole('button', {name: '종료', exact: true}).tap();
     await ended.waitFor();
     assert.equal(await gameExit.count(), 0);
     assert.equal(await inAppPage.locator('.ff-street, .enter, .coach').count(), 0);
@@ -137,9 +138,7 @@ try {
   await inAppPage.goto(base + '/?webview=1');
   await inAppPage.getByRole('textbox', {name: '닉네임'}).waitFor();
   assert.equal(await inAppPage.locator('.ff-host').count(), 0);
-  await endGame();
-  await reopen();
-  await inAppPage.getByRole('textbox', {name: '닉네임'}).waitFor();
+  assert.equal(await gameExit.count(), 0);
 
   await inAppPage.goto(base + '/?demo=1&webview=1');
   await sceneReady(inAppPage, 'sample');
@@ -153,23 +152,14 @@ try {
   await inAppPage.locator('[data-j="home"]').evaluate(button => button.click());
   await sceneReady(inAppPage, 'home');
   assert.equal(await inAppPage.locator('.ff-host').count(), 0);
-  const gameExitBox = await gameExit.boundingBox();
-  const alertsBox = await inAppPage.getByRole('button', {name: /^알림/}).boundingBox();
-  assert.ok(gameExitBox.y + gameExitBox.height <= alertsBox.y);
   const homeLedger = await ledger(inAppPage);
   await endGame();
   assert.deepEqual(await ledger(inAppPage), homeLedger);
   await reopen();
   await sceneReady(inAppPage, 'home');
 
-  await inAppPage.locator('[data-j="battle"]').evaluate(button => button.click());
-  await inAppPage.getByRole('button', {name: '카드 도감', exact: true}).tap();
-  await inAppPage.locator('.battle-gallery li button').first().tap();
-  await endGame(inAppPage.getByRole('dialog').getByRole('button', {name: '종료', exact: true}));
-  await inAppPage.goto(base + '/?webview=0');
-  await endGame();
   await inApp.close();
-  console.log('Chromium 320px: 시작 화면 문구 정리, 로그인·튜토리얼·내 마을·카드 상세의 종료 및 다시 열기 확인');
+  console.log('Chromium 320px: 시작 화면 문구 정리, 로그인·튜토리얼에는 종료 없음, 내 마을의 종료 확인 팝업과 다시 열기 확인');
 
   for (const [width, height] of [[320, 720], [390, 844]]) {
     const context = await browser.newContext(phone(width, height));

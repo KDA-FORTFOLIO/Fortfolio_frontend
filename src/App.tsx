@@ -1,17 +1,13 @@
 import { useEffect, useState } from 'react'
 import { ApiError, debugUser, getMe, getToken, logout } from './api'
 import EnterScreen, { Gate } from './EnterScreen'
-import GameExit from './GameExit'
 import Home, { type HomeView } from './fortfolio/Home'
-import ConnectedBattle from './fortfolio/battle/ConnectedBattle'
-import Battle from './fortfolio/battle/Battle'
-import type { BattleResult } from './fortfolio/battle/fixtures'
+import './fortfolio/battle/battle.css'
 
 const demo = new URLSearchParams(location.search).get('demo') === '1'
 
 export type Frame = { revision: number; webview: boolean; toast: string } & (
   | { kind: 'home'; home: HomeView }
-  | { kind: 'duel'; practice: boolean; onSettled: () => Promise<void> }
   | { kind: 'markup'; markup: string }
   | { kind: 'battle'; battle: {header: string; street: string; overlay: string; dialog: string; phase: string} }
 )
@@ -22,7 +18,6 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
   const [screen, setScreen] = useState<Screen>(() => demo || debugUser ? 'app' : getToken() ? 'checking' : 'enter')
   const [nickname, setNickname] = useState(debugUser)
   const [welcome, setWelcome] = useState('')
-  const [history, setHistory] = useState<BattleResult[]>([])
 
   useEffect(() => {
     if (screen !== 'checking') return
@@ -70,7 +65,6 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
       </nav>}
       <div id="wrap">
         <div id="app">
-          {frame?.kind !== 'home' && <GameExit dock />}
           {screen !== 'app' && (
             <div className="ff">
               <div className="ff-phone">
@@ -116,11 +110,9 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
                   {frame.toast && <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.toast }} />}
                 </div>
               ) : (
-                <div key={frame.kind === 'home' ? frame.revision : frame.kind} className="ff-phone">
+                <div key={frame.revision} className="ff-phone">
                   {!frame.webview && statusBar}
-                  {frame.kind === 'home' ? <Home view={frame.home} demo={demo} webview={frame.webview} />
-                    : demo || frame.practice ? <Battle practice={frame.practice} history={history} record={result => setHistory(previous => [result, ...previous])} />
-                    : <ConnectedBattle onSettled={frame.onSettled} />}
+                  <Home view={frame.home} demo={demo} webview={frame.webview} />
                   {frame.toast && <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: frame.toast }} />}
                 </div>
               )}

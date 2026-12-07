@@ -2,7 +2,7 @@ import '../../../prototypes/gudgun/fortfolio/street/scene.js';
 import atlas from '../../../prototypes/gudgun/fortfolio/street/village-buildings.png?url';
 import tutorialHouse from '../../../prototypes/gudgun/fortfolio/street/house-yard-kiwoom.png?url';
 import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
-import {cl, esc, r1, sg} from '../display.ts';
+import {cl, esc, sg} from '../display.ts';
 import {SEC} from '../data.js';
 import {mountHomeCamera} from './home-camera.js';
 import {ZONES, damageState, levelFor} from './layout.js';
@@ -36,16 +36,16 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     let sheetTop;
     const layer = root.querySelector('.district-buildings');
     const canvas = root.querySelector('canvas');
-    let selectedId;
+    let selectedId, camera;
     let current, zoom = 1, generation = 0, paintFrame = 0, damageUpdate = 0;
     async function paintCanvas(force = false) {
       if (!current || signal.aborted) return;
       const {width, height} = current.fitted;
       // The phone preview can scale the whole app before the player's zoom is applied.
-      const displayScale = root.getBoundingClientRect().width / width;
+      const displayScale = root.getBoundingClientRect().width / root.clientWidth;
       const ratio = Math.min(
         Math.max(MIN_PIXEL_RATIO, (window.devicePixelRatio || 1) * displayScale) * zoom,
-        MAX_CANVAS_EDGE / Math.max(width, height),
+        (home && !tutorial ? 3000 : MAX_CANVAS_EDGE) / Math.max(width, height),
       );
       const pixelsWide = Math.max(1, Math.round(width * ratio));
       const pixelsHigh = Math.max(1, Math.round(height * ratio));
@@ -71,7 +71,9 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       });
     }
     function layoutDistrict() {
-      const width = root.clientWidth, height = root.clientHeight;
+      const width = frame.clientWidth, height = frame.clientHeight;
+      // 홈은 화면보다 넓게 그려요. 구도 계산은 보이는 영역 기준에 여분만 더해요.
+      const side = (width - root.clientWidth) / 2, spare = (height - root.clientHeight) / 2;
       if (!width || !height || signal.aborted) return;
       const stage = root.closest('.ff-stage');
       const controls = layout === 'home' && stage?.querySelector('.acts');
@@ -82,14 +84,14 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         const phone = root.closest('.ff-phone').getBoundingClientRect();
         const handle = stage.querySelector('.ff-sheet-grab .hd').getBoundingClientRect();
         const midpoint = (phone.top + handle.top + handle.height / 2) / 2;
-        fountainCenter = (midpoint - map.top) * height / map.height;
+        fountainCenter = (midpoint - map.top) * root.clientHeight / map.height + spare;
       }
       sheetTop = productSheet?.offsetTop;
       // Keep the battle's safe area fixed across selection, processing and results.
       const launchHead = layout === 'launch' && stage.querySelector('.ff-launch-head');
       const launchCopy = layout === 'launch' && stage.querySelector('.ff-launch-copy');
       const margins = {
-        home: controls ? [header.offsetTop + header.querySelector('h1').offsetHeight + 8, height - controls.offsetTop + 8] : [10, Math.min(height * .55, 225)],
+        home: controls ? [header.offsetTop + header.querySelector('h1').offsetHeight + 8, root.clientHeight - controls.offsetTop + 8] : [10, Math.min(height * .55, 225)],
         self: [10, Math.min(height * .55, 225)],
         sample: [10, Math.min(height * .39, 240)],
         launch: [launchHead ? launchHead.offsetHeight - 14 : 20, height - (launchCopy ? launchCopy.offsetTop : height) + 6],
@@ -99,9 +101,9 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         product: [12, Math.min(height * .49, 300)],
         'product-preview': [0, height - sheetTop],
       };
-      const [top, bottom] = margins[layout];
+      const [top, bottom] = margins[layout].map(margin => margin + spare);
       const plan = scene.layout(stocks, width, height, top, bottom,
-        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, fountainCenter, previewId, layout === 'launch');
+        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, fountainCenter, previewId, layout === 'launch', side);
       current = plan;
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;
@@ -115,7 +117,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     }
     const ready = layoutDistrict();
     const observer = new ResizeObserver(() => {
-      if (root.clientWidth !== current?.fitted.width || root.clientHeight !== current?.fitted.height
+      if (frame.clientWidth !== current?.fitted.width || frame.clientHeight !== current?.fitted.height
         || productSheet?.offsetTop !== sheetTop) layoutDistrict();
     });
     observer.observe(root);
@@ -133,9 +135,10 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       frame.style.transform = `translate(${x}px,${y}px) scale(${zoom})`;
     };
     if (home && !tutorial) {
-      mountHomeCamera(root, frame, signal, (scale, offsetX, offsetY) => {
+      camera = mountHomeCamera(root, frame, signal, (scale, offsetX, offsetY) => {
         zoom = scale;
         frame.style.transform = `translate(${offsetX}px,${offsetY}px) scale(${zoom})`;
+        placeCard();
       }, scheduleCanvasPaint);
     }
     if (!home && interactive && stocks.length) {
@@ -186,6 +189,53 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         return x>=0 && x<1 && y>=0 && y<1 && scene.hasPixel(current.sprites[button.dataset.sprite].sprite,x,y);
       });
     };
+    // 선택한 업종의 건물과 색 필지가 지금 화면에서 차지하는 자리
+    function selectedBox() {
+      const picked = current.sprites.find(sprite => (sprite.town ?? sprite.id) === selectedId);
+      if (!picked) return null;
+      const group = current.sprites.filter(sprite => picked.town ? sprite.town === picked.town : sprite.zone === picked.zone);
+      const {zoom: scale, x, y} = camera.state;
+      const toX = value => root.clientWidth / 2 + (value - frame.clientWidth / 2) * scale + x;
+      const toY = value => root.clientHeight / 2 + (value - frame.clientHeight / 2) * scale + y;
+      return {
+        left: toX(Math.min(...group.map(s => Math.min(s.left, s.plot?.left ?? s.left)))),
+        right: toX(Math.max(...group.map(s => Math.max(s.left + s.width, s.plot?.right ?? 0)))),
+        top: toY(Math.min(...group.map(s => s.top))),
+        bottom: toY(Math.max(...group.map(s => Math.max(s.top + s.height, s.plot?.bottom ?? 0)))),
+      };
+    }
+    function safeArea() {
+      const stage = root.closest('.ff-stage');
+      const head = stage.querySelector('.ff-home-head'), acts = stage.querySelector('.acts');
+      return {top: head ? head.offsetTop + head.querySelector('h1').offsetHeight + 8 : 8, bottom: acts ? acts.offsetTop - 18 : root.clientHeight - 12};
+    }
+    // 정보창은 색 필지 바로 아래에 붙어서 지도를 따라다녀요. 아래 자리가 없으면 건물 위로 올려 필지를 가리지 않아요.
+    function placeCard() {
+      const card = root.querySelector('.vmembers');
+      const box = card && selectedBox();
+      if (!box) return;
+      const safe = safeArea();
+      const wide = card.offsetWidth;
+      card.style.left = `${Math.max(10, Math.min(root.clientWidth - wide - 10, (box.left + box.right - wide) / 2))}px`;
+      const below = box.bottom + 10, above = box.top - card.offsetHeight - 30;
+      const top = below + card.offsetHeight <= safe.bottom + 1 || above < safe.top ? below : above;
+      card.style.top = `${Math.max(safe.top, Math.min(safe.bottom - card.offsetHeight, top))}px`;
+    }
+    // 아래·위쪽 건물을 고르면 건물과 정보창이 함께 보이게 시점을 옮겨요.
+    function revealSelected() {
+      const card = root.querySelector('.vmembers');
+      if (!card || !camera) return;
+      camera.reveal(() => {
+        const box = selectedBox(), safe = safeArea();
+        const lowest = safe.bottom - card.offsetHeight - 10 - box.bottom;
+        const highest = safe.top + 24 - box.top;
+        const middle = (box.left + box.right) / 2;
+        return [
+          Math.max(0, 80 - middle) + Math.min(0, root.clientWidth - 80 - middle),
+          Math.min(lowest, Math.max(0, highest)),
+        ];
+      });
+    }
     function renderHomeLabel() {
       const stock = current.sprites.filter(sprite => (sprite.town ?? sprite.id) === selectedId).sort((a, b) => a.top - b.top)[0];
       frame.toggleAttribute('data-focus', Boolean(stock));
@@ -201,15 +251,14 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         .map(({id, name, weight, change}) => ({id, name, weight, change}))).slice().sort((x, y) => y.weight - x.weight);
       const sum = peers.reduce((total, member) => total + member.weight, 0);
       const title = town ? stock.name : SEC[stock.sector];
-      frame.insertAdjacentHTML('beforeend', `<button type="button" class="vsel" data-k="${esc(stock.town ?? stock.id)}" style="left:clamp(72px,${mid}%,calc(100% - 72px));top:${top}%">${esc(title)} ${Math.round(sum)}%</button>`);
+      frame.insertAdjacentHTML('beforeend', `<button type="button" class="vsel" data-k="${esc(stock.town ?? stock.id)}" style="left:clamp(72px,${mid}%,calc(100% - 72px));top:${top}%">${esc(stock.name)}</button>`);
       const share = m => sum > 0 ? 100 * m.weight / sum : 0;
-      const rows = peers.map(m => `<div class="own"><button type="button" class="own-i" data-a="held:${esc(m.id)}" aria-label="${esc(m.name)} 보유 종목에서 보기"><b>${esc(m.name)}</b>${m.change == null ? '' : `<small class="${cl(r1(m.change))}">${sg(m.change)}</small>`}<span class="own-w"><i style="--w:${Math.max(4, share(m)).toFixed(0)}%"></i>${Math.round(share(m))}%</span></button><div class="own-b"><button type="button" class="ff-btn ff-btn--buy" data-a="quick:buy:${esc(m.id)}" aria-label="${esc(m.name)} 더 짓기">더 짓기</button><button type="button" class="ff-btn ff-btn--flat" data-a="quick:sell:${esc(m.id)}" aria-label="${esc(m.name)} 팔기">팔기</button></div></div>`).join('');
-      const acts = root.closest('.ff-stage')?.querySelector('.acts');
-      const bottom = acts ? root.clientHeight - acts.offsetTop + 8 : 12;
-      root.insertAdjacentHTML('beforeend', `<section class="vmembers" style="--c:var(--sector-${stock.sector});bottom:${bottom}px" aria-label="${esc(title)} 종목"><header><i aria-hidden="true"></i><h3>${esc(title)}</h3><span>${Math.round(sum)}%</span></header><div class="vm-list">${rows}</div></section>`);
+      const rows = peers.map(m => `<div class="own"><button type="button" class="own-i" data-a="held:${esc(m.id)}" aria-label="${esc(m.name)} 보유 종목에서 보기"><b>${esc(m.name)}</b><span class="own-w"><i style="--w:${Math.max(4, share(m)).toFixed(0)}%"></i>${Math.round(share(m))}%</span></button><div class="own-b"><button type="button" class="ff-btn ff-btn--buy" data-a="quick:buy:${esc(m.id)}" aria-label="${esc(m.name)} 더 짓기">더 짓기</button><button type="button" class="ff-btn ff-btn--flat" data-a="quick:sell:${esc(m.id)}" aria-label="${esc(m.name)} 팔기">팔기</button></div></div>`).join('');
+      root.insertAdjacentHTML('beforeend', `<section class="vmembers" style="--c:var(--sector-${stock.sector})" aria-label="${esc(title)} 종목"><header><i aria-hidden="true"></i><h3>${esc(title)}</h3><span>${Math.round(sum)}%</span></header><div class="vm-list">${rows}</div></section>`);
       // 아래에 더 있으면 하단에 화살표 표시
       const card = root.querySelector('.vmembers');
       const list = card.querySelector('.vm-list');
+      placeCard();
       const more = () => card.toggleAttribute('data-more', list.scrollHeight - list.scrollTop - list.clientHeight > 4);
       list.addEventListener('scroll', more, {passive: true});
       requestAnimationFrame(more);
@@ -222,6 +271,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       });
       renderHomeLabel();
       paintCanvas(true);
+      if (id) revealSelected();
     }
     function snapshot() {
       const {fitted, framing, sprites} = current;

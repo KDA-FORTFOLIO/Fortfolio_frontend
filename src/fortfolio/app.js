@@ -34,8 +34,8 @@ function zoom(){
   style.setProperty('--learning-hand-scale',Math.max(1,Math.min(1.2,width/325)));
   return;
  }
- style.setProperty('--z',width<=560?Math.min(1.4,(width-16)/270):Math.max(.9,Math.min(1.7,(innerHeight-24)/560,(width-200)/270)));
- style.setProperty('--learning-preview-scale',width<=560?Math.min(1.4,(width-16)/332):Math.max(.7,Math.min(1.5,(innerHeight-24)/704,(width-200)/332)));
+ style.setProperty('--z',width<=560?Math.min(1.4,(width-16)/270):Math.max(.9,Math.min(1.7,(innerHeight-24)/600,(width-200)/270)));
+ style.setProperty('--learning-preview-scale',width<=560?Math.min(1.4,(width-16)/332):Math.max(.7,Math.min(1.5,(innerHeight-24)/744,(width-200)/332)));
 }
 
 /**
@@ -43,7 +43,7 @@ function zoom(){
  * @param {string} nickname
  */
 export function startFortfolio(render, nickname) {
-let revision = 0, battleSession = 0;
+let revision = 0, battleSession = 0, raid = null, traveling = false;
 const BASE=Object.keys(STOCKS); // 시제품에 넣어 둔 종목. DB에서 불러온 종목은 코드를 키로 STOCKS에 더해요
 const fresh=()=>({name:NAMES[0],scope:'전체 공개',cash:10000,hold:{},px:Object.fromEntries(BASE.map(k=>[k,STOCKS[k][2]])),done:{},log:[],atks:null,atk:null,ch:[],v:4,tut:null,began:false,real:0,market:true,presets:[],ser:null});
 // 이전 튜토리얼 단계 번호를 새 단계에 맞춰 이어가요.
@@ -641,6 +641,58 @@ function playLivePractice(){
   S.tut=10;
  });
 }
+// ── 전투: 구름이 지나가면 예시 마을에 도착해요. 공격하거나 다른 마을로 넘어가요(서버 상대는 아직 안 써요).
+const RAID_NAMES=['구름 마을 21','단풍 마을 63','호수 마을 05','새벽 마을 48','달빛 마을 77','초록 마을 19','파도 마을 92','솔숲 마을 30'];
+const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
+function newRaid(){
+ const t=shuffle(RAID_NAMES.filter(n=>n!==raid?.s.t))[0],picks=shuffle(BASE.filter(c=>c!=='gk'&&STOCKS[c][1]!=='etf')).slice(0,3+Math.floor(Math.random()*4));
+ const weights=r100(picks.map(()=>1+Math.random()*3)),s={id:'raid'+(++battleSession),t,hold:picks.map((c,i)=>[STOCKS[c][0],STOCKS[c][1],weights[i]])};
+ return {s,holdings:learningHoldings(s),cards:shuffle(CK).slice(0,6),phase:'scout',sel:null};
+}
+async function travel(){
+ if(traveling)return;
+ traveling=true;
+ const phone=$('.ff-phone'),box=phone.getBoundingClientRect(),wipe=document.createElement('div');
+ wipe.className='raid-wipe';wipe.setAttribute('aria-hidden','true');wipe.innerHTML='<i></i>';
+ Object.assign(wipe.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',borderRadius:parseFloat(getComputedStyle(phone).borderRadius)*box.width/phone.offsetWidth+'px'});
+ document.body.append(wipe);
+ const still=matchMedia('(prefers-reduced-motion: reduce)').matches,cloud=wipe.firstChild;
+ const move=(from,to,duration,easing)=>cloud.animate(still?[{opacity:from?0:1},{opacity:to?0:1}]:[{transform:`translateX(${from}%)`},{transform:`translateX(${to}%)`}],{duration,easing,fill:'forwards'}).finished;
+ try{
+  await move(130,0,300,'cubic-bezier(.5,0,.8,.6)');
+  raid=newRaid();toastMsg='';R={s:'battle'};save();draw();
+  await mountedStreet?.ready;
+  await move(0,-130,380,'cubic-bezier(.2,.6,.3,1)');
+ }finally{
+  wipe.remove();traveling=false;
+  $('[data-a="raidStart"]')?.focus({preventScroll:true});
+ }
+}
+V.battle=()=>{const z=raid,s=z.s,by={};s.hold.forEach(h=>by[h[1]]=(by[h[1]]||0)+h[2]);
+ street=z.street??=districtStreet({holdings:z.holdings,cash:0,layout:'battle'});
+ const head=z.phase==='pick'?host(s.t,'raidBack','<span class="r">카드 선택</span>','정찰로'):host(s.t,'go:home','<span class="r">예시 마을</span>','내 마을로');
+ const chips=`<section class="scoutc" aria-label="상대 마을 업종 비중">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,w])=>`<span><i style="background:${secColor(k)}"></i>${SEC[k]} <b>${w}%</b></span>`).join('')}</section>`;
+ let over='';
+ if(z.phase==='scout')over=chips+`<div class="raid-actions">${btn('다른 마을','raidNext','flat')}${btn('전투','raidStart')}</div>`;
+ if(z.phase==='pick')over=chips+hand(z.cards,z.sel,'raidUse');
+ if(z.phase==='processing')over='<p class="battle-progress" role="status">카드 영향을 반영하고 있어요</p>';
+ if(z.phase==='end'){const d=-z.result.villageReturnPercent,k=stars(s,d);
+  over=`<section class="ff-popsheet raid-result" aria-label="전투 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="ctr"><small class="mut">${CARD[z.card][0]} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></div>${bubble(k?'cheer':'explain',talk(s,z.card)[0])}<div class="row2">${btn('내 마을로','go:home','flat')}${btn('다음','raidNext')}</div>${note}</section>`;
+  z.seen=true}
+ return {header:head,street:street.markup,overlay:over,dialog:'',phase:z.phase};
+};
+async function playRaid(){
+ const z=raid;
+ if(!z?.sel||z.phase!=='pick')return;
+ z.card=z.sel;z.sel=null;z.phase='processing';
+ z.result=learningResult(z.s.id,z.s,z.card,z.holdings);
+ draw();
+ const mount=mountedStreet;
+ const reveal=await mount?.prepareDamage(z.result.buildings);
+ if(raid!==z||mount!==mountedStreet||!reveal?.())return;
+ z.phase='end';draw();
+ $('[data-a="raidNext"]')?.focus({preventScroll:true});
+}
 // ── 튜토리얼: 화면, 눌러야 할 곳, 말(없으면 말풍선 없음), 키우마 자세, 아무 데나 눌러 넘기기(1)
 const TUT=[
 ['home',null,'반가워요, 키우마예요!<br>주식으로 마을을 키워 봐요.','hello',1,'left low'],
@@ -771,7 +823,6 @@ function draw() {
  const logPopup = R.s === 'log';
  const popup = logPopup || ['alerts','alertd','serverAttack'].includes(R.s) ? V[R.s]() : null;
  const home = R.s === 'home' || R.s === 'acct' || popup;
- const battle = R.s === 'battle'||R.s === 'practice';
 
  street=undefined;
  const shell={revision:++revision,webview,toast:toastMsg};
@@ -783,8 +834,7 @@ function draw() {
    $(logPopup?'[data-a="go:log"]':'.bell')?.focus({preventScroll:true});
   },
  }:undefined}});
- else if(battle)render({...shell,kind:'duel',practice:R.s==='practice',onSettled:async()=>{try{await loadAccount()}catch{account=null}}});
- else if(R.s==='ses')render({...shell,kind:'battle',battle:V.ses()});
+ else if(R.s==='ses'||R.s==='battle')render({...shell,kind:'battle',battle:V[R.s]()});
  else render({...shell,kind:'markup',markup:V[R.s]()});
 
  if (sameScreen && $('.pg')) $('.pg').scrollTop = previousPageScroll || 0;
@@ -796,6 +846,7 @@ function draw() {
  const nextHand=$('.battle-hand-row');
  if(nextHand&&previousHand){nextHand.scrollLeft=handScroll;if(activeCard)nextHand.querySelector(`[data-card="${CSS.escape(activeCard)}"]`)?.focus({preventScroll:true})}
  if(nextHand&&R.s==='ses'&&(S.tut!=null||!previousHand||ses.sel))center(ses.sel||ses.cards.find(c=>!Object.hasOwn(ses.used,c)),!!previousHand);
+ if(nextHand&&R.s==='battle')center(raid.sel||raid.cards[0],!!previousHand);
  if(nextHand&&R.s==='self'&&R.f)center(R.f,!!previousHand);
  coach();
 
@@ -809,7 +860,9 @@ function center(card,smooth){if(!card)return;const row=$('.battle-hand-row'),el=
  row.scrollTo({left:row.scrollLeft+(b.left+b.width/2-a.left-a.width/2)/k,behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'auto'})}
 function nav(r){
  if(orderPending)return;
- if(connectedAccount&&!account&&tutorial?.step==='done'&&['trade','stock','acct','map','battle','practice'].includes(r.s))return connect();
+ if(connectedAccount&&!account&&tutorial?.step==='done'&&['trade','stock','acct','map','battle'].includes(r.s))return connect();
+ if(r.s==='battle')return travel();
+ raid=null;
  if(connectedAccount&&r.s==='home'&&!account&&tutorial?.step==='done'){R={s:'start'};return connect()}
  if(connectedAccount&&r.s==='log'&&!safeOrders.busy&&!safeOrders.rows){
   safeOrders.busy=true;safeOrders.error=false;
@@ -877,9 +930,10 @@ fill:()=>{if(guidedServer())return tutorialOrder();if(connectedAccount)return pl
  // 튜토리얼은 마을로 돌아가고, 그 밖에는 주문한 화면에 체결 창을 띄운다
  nav(S.tut!=null?{s:'home'}:{s:R.s,c,from:R.from,k:R.k,g:R.g,tv:R.tv,done:{sell,n,q,p,a,pl,left:S.hold[c]?.q||0,avg:S.hold[c]?.a,at:new Date().toTimeString().slice(0,8)}})},
 rename:()=>{S.name=NAMES[(NAMES.indexOf(S.name)+1)%NAMES.length];draw()},scope:x=>{const n=$('#nm').value.trim();if(n)S.name=n;S.scope=x;draw()},confok:()=>{const n=$('#nm').value.trim();if(n)S.name=n;const welcome=R.first&&S.log.length<3;nav({s:R.first?'home':settingsReturn()});toast(welcome?`${esc(S.name)}에 온 걸 환영해요`:'저장했어요')},
-pick:c=>{if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=9;}else return;draw()},selfuse:()=>{R.hit=1;draw();const run=R;clearTimeout(timer);timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f:run.f})},2000)},
+pick:c=>{if(R.s==='battle'){if(raid?.phase!=='pick'||!raid.cards.includes(c))return;raid.sel=c}else if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=9;}else return;draw()},selfuse:()=>{R.hit=1;draw();const run=R;clearTimeout(timer);timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f:run.f})},2000)},
 node:id=>{if(R.s==='map'&&S.tut==null)slide(id)},step:d=>{const s=STAGES[STAGES.indexOf(sel())+ +d];if(s)slide(s.id)},play:id=>{if(R.s==='map'&&String(sel().id)===id&&(id==='p'||open(+id))){if(guidedServer())startLivePractice();else startSes(id)}},quit:()=>{if(S.tut!=null)return;if(ses.phase!=='processing'&&!Object.keys(ses.used).length)return A.go('map');R.quit=1;draw();$('[data-a="close"].ff-btn')?.focus()},
 use:playCard,tutorialUse:playLivePractice,
+raidStart:()=>{if(raid?.phase!=='scout')return;raid.phase='pick';draw();$('[data-a^="pick:"]')?.focus({preventScroll:true})},raidBack:()=>{if(raid?.phase!=='pick')return;raid.phase='scout';raid.sel=null;draw()},raidNext:()=>travel(),raidUse:playRaid,
 detail:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;ses.detail=!ses.detail;draw();$('.ses [data-a="detail"]')?.focus()},restartStage:()=>{if(ses?.phase==='end')startSes(ses.s.id)},
 again:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;if(Object.keys(ses.used).length>=ses.cards.length)return;mountedStreet?.resetDamage();Object.assign(ses,{phase:'pick',detail:false,seen:false,card:null,result:null,line:ses.s.tip});draw();$('[data-a^="pick:"]')?.focus()},
 finish:()=>{if(ses?.server&&ses.phase==='show'){ses.phase='end';draw();return}if(!ses||!['pick','show'].includes(ses.phase)||!Object.keys(ses.used).length||R.quit)return;ses.phase='end';draw();$('.ses [data-a="claim"],.ses [data-a="prac"],.ses .ff-popsheet [data-a="again"]')?.focus()},
@@ -1043,7 +1097,7 @@ function fit(){
  zoom();
 }
 fit();
-addEventListener('resize',()=>{fit();if(!webview&&!document.activeElement?.matches('input')&&R.s!=='battle'&&R.s!=='practice')draw()});
+addEventListener('resize',()=>{fit();if(!webview&&!document.activeElement?.matches('input'))draw()});
 if(!connectedAccount&&S.began&&S.tut==null)R={s:'home'};
 else if(!connectedAccount&&S.tut!=null)resume();
 draw();

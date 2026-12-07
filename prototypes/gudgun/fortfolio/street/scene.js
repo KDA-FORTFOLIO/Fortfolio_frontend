@@ -464,6 +464,15 @@ function loadArt(atlasUrl = 'street/village-buildings.png', carsUrl = 'street/ca
 }
 let canvas, ctx, viewport, selected, cashShare, coinTier, mine, crossings, town, districts;
 const owned = () => mine;
+// 건물 바로 뒤에 서서 가려지는 가로등은 건물 옆으로 비쳐 보여서 그리지 않아요.
+function lampHidden(lamp) {
+  if (lamp.kind !== 'lamp') return false;
+  const [x, y] = P(lamp.u, lamp.v);
+  return owned().some(stock => {
+    const [bx, by] = P(...buildingAnchor(stock));
+    return lamp.u + lamp.v < stock.u + stock.v && Math.abs(x - bx) < 20 && y < by - 20 && y > by - 140;
+  });
+}
 const levelFor = stock => stock.level;
 function distances(sources) {
   const cost = new Map(sources.map(id => [id, 0]));
@@ -1924,7 +1933,7 @@ function lightVillageAtNight(objects) {
 
   if (objects) paintNightGlow(objects);
   for (const lamp of town.scenery) {
-    if (lamp.kind !== 'lamp') continue;
+    if (lamp.kind !== 'lamp' || lampHidden(lamp)) continue;
     const [x, y] = P(lamp.u, lamp.v);
     lampGlow(x, y - 20.5, 10, 9.2, .47);
     oval(x, y - 20.5, 2.8, 2.8, '#ffedbb');
@@ -2180,7 +2189,7 @@ function building(stock) {
 function sceneObjects() {
   // 내 마을은 배경 건물 대신 들판의 나무와 소품을 둬요.
   const background = districts
-    ? town.scenery.filter(item => SCENERY[item.kind]).map(item => ({depth: item.u + item.v, scenery: item, draw: () => SCENERY[item.kind](item)}))
+    ? town.scenery.filter(item => SCENERY[item.kind] && !lampHidden(item)).map(item => ({depth: item.u + item.v, scenery: item, draw: () => SCENERY[item.kind](item)}))
     : city.filter(item => !lots.some(lot => overlaps(lot.rect, item.rect)));
   const objects = [...background, ...traffic(), ...plazaObjects()];
   if (!districts) objects.push({depth: signal.u + signal.v, draw: drawSignal});
@@ -2309,7 +2318,7 @@ function draw() {
   const night = districts && document.documentElement.dataset.ffTime === 'night';
   paintGround();
   if (night) for (const lamp of town.scenery) {
-    if (lamp.kind !== 'lamp') continue;
+    if (lamp.kind !== 'lamp' || lampHidden(lamp)) continue;
     const [x, y] = P(lamp.u, lamp.v);
     lampGlow(x, y + 1, 14.5, 6.5, .48);
   }
@@ -2337,7 +2346,7 @@ function damageFrame(stock) {
   return damageFrames.get(path);
 }
 
-function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, previewId, focusBuildings = false) {
+function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, previewId, focusBuildings = false, side = 0) {
   const placed = [];
   const folded = expand ? foldTowns(stocks) : stocks;
   const town = expand ? planDistricts(folded, seats) : null;
@@ -2360,7 +2369,8 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     placed.push({...stock, ...site, u, v});
   }
   let framing;
-  const scale = Math.min(width / W, Math.max(1, height - top - bottom) / H);
+  // side: 화면 밖까지 넓게 그릴 때의 좌우 여분. 구도는 보이는 폭에 맞춰요.
+  const scale = Math.min((width - 2 * side) / W, Math.max(1, height - top - bottom) / H);
   const fitted = {width, height, scale, x: (width - W * scale) / 2, y: top + (height - top - bottom - H * scale) / 2};
   // 업종이 합쳐지면 선택 종목은 마을 조각 하나로 나타나요. 배치는 그대로 두고 그 조각을 가운데에 둬요.
   const previewGroup = previewId == null ? [] : placed.filter(stock => stock.id === previewId || stock.members?.some(member => member.id === previewId));
@@ -2418,7 +2428,7 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
       ? Math.min(Math.max(1, centerY - top - 2) / (focusY - north),
         Math.max(1, floor - centerY - 2) / (south - focusY))
       : (floor - top) / (south - north);
-    const k = Math.min(1.7 * scale, (width / 2 - 3) / half, verticalScale);
+    const k = Math.min(1.7 * scale, (width / 2 - side - 3) / half, verticalScale);
     if (!centerFountain) centerY += (hubY - (north + south) / 2) * k;
     const zoom = k / scale;
     framing = {zoom, x: W / 2 - hubX * zoom, y: (centerY - fitted.y) / scale - focusY * zoom};
@@ -2431,7 +2441,11 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
   }).map(stock => {
     const sprite = spriteRect(stock);
     const k = framing.zoom * scale;
-    return {...stock, sprite, ground: P(...buildingAnchor(stock), 2), left: fitted.x + framing.x * scale + sprite.x * k,
+    // 업종 필지(색 바닥)가 화면에서 차지하는 범위. 정보창이 이 영역을 피해요.
+    const pad = stock.district && roundedRect(stock.district).map(([u, v]) => P(u, v));
+    const plot = pad && {left: fitted.x + framing.x * scale + Math.min(...pad.map(([x]) => x)) * k, right: fitted.x + framing.x * scale + Math.max(...pad.map(([x]) => x)) * k,
+      top: fitted.y + framing.y * scale + Math.min(...pad.map(([, y]) => y)) * k, bottom: fitted.y + framing.y * scale + Math.max(...pad.map(([, y]) => y)) * k};
+    return {...stock, sprite, plot, ground: P(...buildingAnchor(stock), 2), left: fitted.x + framing.x * scale + sprite.x * k,
       top: fitted.y + framing.y * scale + sprite.y * k, width: sprite.w * k, height: sprite.h * k};
   });
   return {sprites, previewSprite: previewTarget?.id, framing, fitted, share, coinTier: cashAmount > 0 ? cashLevel(cashAmount) : null, crossings: town ? HUB_CROSSINGS : [], town};
