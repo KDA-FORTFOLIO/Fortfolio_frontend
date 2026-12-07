@@ -165,7 +165,9 @@ export interface GameCard {
   code: string
   name: string
   summary: string
+  commentary: string
   event_type: 'acute' | 'chronic'
+  context: Record<string, number> // kospi_change_pct: 그 사건 때 코스피 변화(%)
   // 8라운드 방식(팀공유_8라운드방식_설명.md)에서 오기로 한 필드. 아직 서버가 보내지 않으면 화면에서 빠져요
   category?: string                 // 유형: 금융위기, 금리 급등, 산업 사이클, 관세·무역, 전쟁·지정학, 팬데믹, 유가 급등, 환율·외환, 규제
   grade?: 'official' | 'caution' | 'reference' | '정식' | '주의' | '참고'
@@ -224,6 +226,9 @@ export const getVillages = (q = '') =>
   api<{ owner_id: string; buildings: number }[]>('/villages' + (q ? '?q=' + encodeURIComponent(q) : ''))
 // The 6 cards the server dealt for my next attack; the same until an attack uses them.
 export const getHand = () => api<GameCard[]>('/hand/me')
+// Plays one card on any holdings (weights are relative). Saves nothing; asset_group is a KRICS group code for unmodeled symbols.
+export const stressTest = (card_code: string, holdings: { symbol: string; name: string; weight: number; asset_group?: string }[]) =>
+  api<AttackDetails & { weighted_return_pct: Decimal }>('/stress-test', { method: 'POST', body: JSON.stringify({ card_code, holdings }) })
 export const getVillage = (id: string) => api<Portfolio>('/villages/' + encodeURIComponent(id))
 export const getReceivedAttacks = () => api<ReceivedAttack[]>('/attacks/received')
 export const getAttack = (id: string) => api<AttackResult>('/attacks/' + encodeURIComponent(id))
