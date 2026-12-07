@@ -111,7 +111,7 @@ details.battle-panel[open] { padding-bottom: 12px; }
   border-radius: 4px;
   background: color-mix(in srgb, var(--card-accent) 24%, var(--card-paper));
 }
-.battle-card-art { display: block; width: 100%; max-height: 148px; fill: var(--ink); background: color-mix(in srgb, var(--card-accent) 10%, var(--card-paper)); border-radius: 5px; }
+.battle-card-art { display: block; width: 100%; max-height: 148px; object-fit: contain; fill: var(--ink); background: color-mix(in srgb, var(--card-accent) 10%, var(--card-paper)); border-radius: 5px; }
 .battle-card-art .stamp { fill: var(--card-accent); }
 .battle-card-art .cut { fill: var(--card-paper); }
 .battle-card-art :is(.etch, .mark, .battle-print) { fill: none; stroke: var(--card-paper); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }

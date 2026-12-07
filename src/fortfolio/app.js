@@ -1,12 +1,12 @@
 import '../../prototypes/gudgun/fortfolio/learning-hand.js';
-import { CARD, CH, ICON, IMP, K, MIX, MW, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
+import { CARD, CH, GROUPS, ICON, IMP, K, MIX, MW, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
 import { I, ic, won, swon, r1, sg, cl, esc, r100 } from './display.ts';
 import { learningHoldings, learningResult } from './learning.js';
 import { exampleHoldings } from './street/sample.js';
 import { ZONES } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
-import { ApiError, advanceTutorial, getAttack, getChart, getGameCards, getGameCash, getGameTier, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getStocks, getTutorial, logout, playTutorial, submitGameOrder } from '../api';
-import { serverCardKey } from './battle/art';
+import { ApiError, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getStocks, stressTest, getTutorial, logout, playTutorial, submitGameOrder } from '../api';
+import { artSector, serverCardKey } from './battle/art';
 import { tutorialCheckpoint, tutorialVillage } from './tutorial.js';
 import waitPose from '../../prototypes/gudgun/fortfolio/img/pose-wait.png?url';
 
@@ -138,7 +138,7 @@ async function loadTutorialState(next){
   S.px.gk=Number(next.stock_price);
   live.add('gk');
  }
- if(next.step==='attack')tutorialCards=await getGameCards();
+ if(next.step==='attack')tutorialCards=await getHand();
 }
 // POSTs advance the server once. Recovery reads its current checkpoint.
 async function tutorialAction(step, action, apply){
@@ -193,7 +193,6 @@ function applyQuotes(quotes){for(const q of quotes){const c=keyOf(q.symbol);if(!
 // 섹터·업종 목록은 DB(/stocks)에서 시가총액 순으로 10개씩 받아요. 더보기를 누르면 다음 10개를 받아요.
 const SECODE={'10':'energy','20':'materials','30':'industrial','40':'mobility','50':'it','60':'finance','70':'consumer','80':'health','90':'media'},CODE=Object.fromEntries(Object.entries(SECODE).map(([c,k])=>[k,c]));
 // 2단계 업종(KRICS). 섹터를 고르면 아래 한 줄로 보여요.
-const GROUPS={'10':[['1010','에너지'],['1020','기초 화학'],['1030','유틸리티']],'20':[['2010','소재']],'30':[['3010','자본재'],['3020','배터리 및 전기 장비'],['3030','기업 서비스'],['3040','무역 및 물류 서비스'],['3050','복합 기업']],'40':[['4010','자동차 및 부품'],['4020','모빌리티 서비스']],'50':[['5010','IT 소프트웨어'],['5020','IT 하드웨어'],['5030','반도체 및 디스플레이'],['5040','IT 서비스']],'60':[['6010','금융'],['6020','부동산']],'70':[['7010','필수소비재'],['7020','자유소비재']],'80':[['8010','헬스케어 제품 및 서비스'],['8020','제약 및 바이오']],'90':[['9010','통신 서비스'],['9020','미디어'],['9030','콘텐츠']]};
 const lists={};let stockListTimer=0;
 // 섹터·업종을 다시 고르면 처음 10개부터 보여요.
 const resetLists=()=>{for(const k in lists)delete lists[k]};
@@ -219,7 +218,7 @@ const exampleRate=()=>{const base=S.hold.gk?.a??(connectedAccount?S.px.gk:STOCKS
 const bld=()=>account?.buildingValue??held().reduce((a,h)=>a+h.v,0),cost=()=>held().reduce((a,h)=>a+h.q*h.a,0),tot=()=>bld()+S.cash;
 const TIERS=['브론즈','실버','골드','플래티넘','다이아몬드','영웅'],TCUT=[0,10500000,13000000,17000000,25000000,50000000]; // 임시 구간
 const tier=()=>account?({bronze:'브론즈',silver:'실버',gold:'골드',platinum:'플래티넘',diamond:'다이아몬드',master:'마스터'})[account.tier]??account.tier:TIERS[TCUT.filter(c=>tot()>=c).length-1];
-const myHold=()=>{const b=bld();return held().map(h=>[h.n,h.s,h.v/b*100])};
+const myHold=()=>{const b=bld();return held().map(h=>[h.n,h.s,h.v/b*100,h.k])};
 // ── 부품
 const btn=(t,a,p='pri',x='')=>`<button type="button" class="ff-btn ff-btn--${p}" data-a="${a}" ${x}>${t}</button>`;
 const host=(t,back,r='',backLabel='뒤로')=>t||back||r?`<div class="ff-host">${back?`<button type="button" class="bk" data-a="${back}" aria-label="${backLabel}">${ic(I.back,16)}</button>`:''}${t}${r}</div>`:'';
@@ -239,7 +238,7 @@ const note='<span class="mut ctr">교육용 모의 결과예요</span>';
 const poseUrl = p => new URL(`./img/pose-${p}.png`, import.meta.url).href;
 const km = (p = 'hello') => `<img src="${p==='wait'?waitPose:poseUrl(p)}" data-pose="${p}" alt="키우마">`;
 ['hello', 'point', 'cheer', 'worry', 'think'].forEach(p => new Image().src = poseUrl(p));
-const hitList=(f,h)=>{const W=r100(h.map(x=>x[2]));return `<div>${h.map((x,i)=>[...x,W[i],impact(f,x[0],x[1])]).sort((a,b)=>a[2]*a[4]-b[2]*b[4]).map(x=>ln(x[0],reason(f,x[1],x[4]),`<b class="${cl(x[4])}">${sg(x[4])}</b>`,`<small>비중 ${x[3]}%</small>`)).join('')}</div>`};
+const hitList=(f,h,imp=x=>impact(f,x[0],x[1]),why=(x,v)=>reason(f,x[1],v))=>{const W=r100(h.map(x=>x[2]));return `<div>${h.map((x,i)=>({x,w:W[i],v:imp(x)})).sort((a,b)=>a.x[2]*a.v-b.x[2]*b.v).map(({x,w,v})=>ln(x[0],why(x,v),`<b class="${cl(v)}">${sg(v)}</b>`,`<small>비중 ${w}%</small>`)).join('')}</div>`};
 // ── 게임 화면
 const V={};
 let street;
@@ -256,7 +255,7 @@ V.start=()=>`<div class="ff-stage ff-launch">
 function villagePlan(positions,hit){
   const holdings=Object.entries(positions).map(([id,h])=>{
    const [name,sector]=STOCKS[id];
-   return {id,name,sector,value:h.v??h.q*S.px[id],change:hit?impact(hit,name,sector):undefined};
+   return {id,name,sector,value:h.v??h.q*S.px[id],change:typeof hit==='function'?hit(id):hit?impact(hit,name,sector):undefined};
   });
   const active=[...new Set(holdings.map(h=>h.sector))];
   const seats=(S.seats||[]).map(sector=>active.includes(sector)?sector:null);
@@ -518,12 +517,11 @@ const lightPanel=()=>card('마을 낮·밤',`<div class="opts">${Object.entries(
 V.conf=()=>connectedAccount?dialog('마을 설정','go:'+settingsReturn(),lightPanel()):demoConf();
 // 내 마을 스트레스 테스트
 const CK=Object.keys(CARD);
-const battleCardSector={chip:'it',oil:'energy',rate:'finance',fx:'finance',crisis:'finance',virus:'health',china:'materials',ad:'media',drug:'health',order:'industrial'};
 function hand(cards,sel,act,used={},serverCards){
  return globalThis.renderLearningHand(cards,sel,act,used,{esc,btn,ic,describe:c=>{
   const serverCard=serverCards?.find(card=>card.code===c);
   const key=serverCard?serverCardKey(c):c;
-  const color=secColor(battleCardSector[key]??'finance');
+  const color=secColor(artSector[key]??'finance');
   if(serverCard){
    const type=serverCard.event_type==='acute'?'급성 위기':'장기 위기';
    return {title:serverCard.name,conditions:[type],icon:ICON[key],type,color};
@@ -531,9 +529,20 @@ function hand(cards,sel,act,used={},serverCards){
   return {title:CARD[c][0],conditions:CARD[c][1].split(', '),icon:ICON[key],color};
  }});
 }
-V.self=()=>st('교육용 스트레스 테스트','go:acct',myVillage({layout:'self',hit:R.hit?R.f:undefined}),R.hit?`<div class="ff-storm"></div><div class="stormkm">${km('worry')}</div>`:hand(['chip','oil','rate','crisis','virus','china'],R.f,'selfuse'),'tst'+(R.hit?' shake':''));
-const weigh=(f,h)=>{const m=total(f,h),L=h.map(x=>[x[0],x[2]*impact(f,x[0],x[1])/100]).filter(x=>x[1]<0).sort((a,b)=>a[1]-b[1]),top=L[0];if(!top)return {m,html:''};const row=h.find(x=>x[0]===top[0]),tw=row[2],w=R.w??Math.round(tw),ti=impact(f,top[0],row[1]),m2=tw>99.9?m*(w/100):(m-tw*ti/100)*(100-w)/(100-tw)+w*ti/100;return {m,top,share:Math.round(top[1]/L.reduce((a,x)=>a+x[1],0)*100),html:card('비중을 바꾸면',`<label>${top[0]} <b id="sw">${w}%</b><input type="range" id="selfw" min="0" max="${Math.round(tw)}" value="${w}" aria-label="${top[0]} 비중"></label>${kv([['지금',sg(m),cl(m)],['바꾼 뒤',`<span id="sm">${sg(m2)}</span>`,cl(m2)]])}<span class="mut">줄인 만큼 ${tw>99.9?'현금으로':'나머지 종목에'} 나눈 모의 계산이에요. 투자 권유가 아니에요</span>`)}};
-V.selfr=()=>{const h=myHold(),f=R.f,z=weigh(f,h);return pg(CARD[f][0],'go:acct',card('얼마나',`<div class="big ${cl(z.m)}">${sg(z.m)}</div>`+bars([['코스피',kospi(f),1],['내 마을',z.m]]))+card('손실이 몰린 곳',z.top?`<div><b>${z.top[0]}</b> · 전체 손실의 <b>${z.share}%</b></div>`:'<span class="mut">내린 종목이 없어요</span>')+card('종목별 영향',hitList(f,h))+z.html+note,btn('다른 위기','go:self','flat')+btn('마을로','go:home'))};
+// 실제 계정은 서버 카드 48장을 서버에서 내 마을에 적용해요. 데모는 학습용 카드 6장이에요.
+let serverCards=null,selfRun=null;
+const needCards=()=>{if(serverCards)return serverCards;serverCards=getGameCards().then(c=>{serverCards=c;draw()},()=>{serverCards=null;toast('카드를 불러오지 못했어요')});return null};
+async function selfTest(f){
+ const res=await stressTest(f,held().map(h=>({symbol:STOCKS[h.k][4]??h.k,name:h.n,weight:h.v})));
+ const by=new Map(res.impact_details.map(d=>[d.symbol,d])),row=k=>by.get(STOCKS[k][4]??k);
+ selfRun={f,card:serverCards.find(c=>c.code===f),imp:k=>(row(k)?.impact_pct??0)*100,why:k=>row(k)?.reason||'직접 영향이 작아요'};
+}
+const selfHit=()=>connectedAccount?(selfRun?.f===R.f?selfRun.imp:undefined):R.f;
+V.self=()=>{const cards=connectedAccount?needCards():null,list=Array.isArray(cards)?cards:null;
+ return st('교육용 스트레스 테스트','go:acct',myVillage({layout:'self',hit:R.hit?selfHit():undefined}),R.hit?`<div class="ff-storm"></div><div class="stormkm">${km('worry')}</div>`
+  :!connectedAccount?hand(['chip','oil','rate','crisis','virus','china'],R.f,'selfuse'):list?hand(list.map(c=>c.code),R.f,'selfuse',{},list):'<p class="battle-progress" role="status">카드를 불러오는 중이에요</p>','tst'+(R.hit?' shake':''))};
+const weigh=(f,h,imp=x=>impact(f,x[0],x[1]))=>{const m=h.reduce((a,x)=>a+imp(x)*x[2]/100,0),L=h.map(x=>[x[0],x[2]*imp(x)/100]).filter(x=>x[1]<0).sort((a,b)=>a[1]-b[1]),top=L[0];if(!top)return {m,html:''};const row=h.find(x=>x[0]===top[0]),tw=row[2],w=R.w??Math.round(tw),ti=imp(row),m2=tw>99.9?m*(w/100):(m-tw*ti/100)*(100-w)/(100-tw)+w*ti/100;return {m,top,share:Math.round(top[1]/L.reduce((a,x)=>a+x[1],0)*100),html:card('비중을 바꾸면',`<label>${top[0]} <b id="sw">${w}%</b><input type="range" id="selfw" min="0" max="${Math.round(tw)}" value="${w}" aria-label="${top[0]} 비중"></label>${kv([['지금',sg(m),cl(m)],['바꾼 뒤',`<span id="sm">${sg(m2)}</span>`,cl(m2)]])}<span class="mut">줄인 만큼 ${tw>99.9?'현금으로':'나머지 종목에'} 나눈 모의 계산이에요. 투자 권유가 아니에요</span>`)}};
+V.selfr=()=>{const h=myHold(),f=R.f,run=connectedAccount?selfRun?.f===f&&selfRun:null;if(connectedAccount&&!run)return V.self();const imp=run?x=>run.imp(x[3]):undefined,why=run?x=>run.why(x[3]):undefined,ks=run?run.card?.context?.kospi_change_pct:kospi(f),z=weigh(f,h,imp);return pg(run?run.card?.name??'스트레스 테스트':CARD[f][0],'go:acct',card('얼마나',`<div class="big ${cl(z.m)}">${sg(z.m)}</div>`+bars([...(ks==null?[]:[[run?'그때 코스피':'코스피',ks,1]]),['내 마을',z.m]]))+card('손실이 몰린 곳',z.top?`<div><b>${z.top[0]}</b> · 전체 손실의 <b>${z.share}%</b></div>`:'<span class="mut">내린 종목이 없어요</span>')+card('종목별 영향',hitList(f,h,imp,why))+z.html+note,btn('다른 위기','go:self','flat')+btn('마을로','go:home'))};
 const bars=a=>{const m=Math.max(...a.map(x=>Math.abs(x[1])),1);return `<div class="bars">${a.map(x=>`<div class="${x[2]?'o':''}"><span>${x[0]}</span><em><i class="${r1(x[1])>0?'up':''}" style="width:${Math.abs(x[1])/m*100}%"></i></em><b class="${cl(x[1])}">${sg(x[1])}</b></div>`).join('')}</div>`};
 // ── 학습 지도
 const open=id=>id===1||S.done[id-1]!=null, cur=()=>STAGES.find(s=>S.done[s.id]==null);
@@ -877,7 +886,7 @@ fill:()=>{if(guidedServer())return tutorialOrder();if(connectedAccount)return pl
  // 튜토리얼은 마을로 돌아가고, 그 밖에는 주문한 화면에 체결 창을 띄운다
  nav(S.tut!=null?{s:'home'}:{s:R.s,c,from:R.from,k:R.k,g:R.g,tv:R.tv,done:{sell,n,q,p,a,pl,left:S.hold[c]?.q||0,avg:S.hold[c]?.a,at:new Date().toTimeString().slice(0,8)}})},
 rename:()=>{S.name=NAMES[(NAMES.indexOf(S.name)+1)%NAMES.length];draw()},scope:x=>{const n=$('#nm').value.trim();if(n)S.name=n;S.scope=x;draw()},confok:()=>{const n=$('#nm').value.trim();if(n)S.name=n;const welcome=R.first&&S.log.length<3;nav({s:R.first?'home':settingsReturn()});toast(welcome?`${esc(S.name)}에 온 걸 환영해요`:'저장했어요')},
-pick:c=>{if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=9;}else return;draw()},selfuse:()=>{R.hit=1;draw();const run=R;clearTimeout(timer);timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f:run.f})},2000)},
+pick:c=>{if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=9;}else return;draw()},selfuse:()=>{if(!R.f)return;R.hit=1;draw();const run=R,f=R.f;clearTimeout(timer);const wait=new Promise(r=>{timer=setTimeout(r,2000)});const req=connectedAccount?selfTest(f).then(()=>{if(R===run)draw()}):null;Promise.all([wait,req]).then(()=>{if(R===run)nav({s:'selfr',f})},()=>{if(R===run){R.hit=0;toast('결과를 불러오지 못했어요');draw()}})},
 node:id=>{if(R.s==='map'&&S.tut==null)slide(id)},step:d=>{const s=STAGES[STAGES.indexOf(sel())+ +d];if(s)slide(s.id)},play:id=>{if(R.s==='map'&&String(sel().id)===id&&(id==='p'||open(+id))){if(guidedServer())startLivePractice();else startSes(id)}},quit:()=>{if(S.tut!=null)return;if(ses.phase!=='processing'&&!Object.keys(ses.used).length)return A.go('map');R.quit=1;draw();$('[data-a="close"].ff-btn')?.focus()},
 use:playCard,tutorialUse:playLivePractice,
 detail:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;ses.detail=!ses.detail;draw();$('.ses [data-a="detail"]')?.focus()},restartStage:()=>{if(ses?.phase==='end')startSes(ses.s.id)},

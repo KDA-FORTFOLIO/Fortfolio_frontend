@@ -1,38 +1,43 @@
-import { CARDS, RULES } from './rules.ts'
+import { stressTest, type GameCard } from '../../api'
+import { GROUPS } from '../data.js'
+import { RULES } from './rules.ts'
 
 export const SECTORS = ['정보기술', '산업재', '소재', '경기소비재', '필수소비재', '헬스케어', '금융', '에너지', '커뮤니케이션'] as const
-export type Holding = { name: string; sector: number; weight: number }
-const holdings = (rows: [string, number, number][]): Holding[] =>
-  rows.map(([name, sector, weight]) => ({ name, sector, weight }))
+// group is a KRICS group code, used by the server for a symbol it has no model of.
+export type Holding = { name: string; symbol: string; sector: number; weight: number; group?: string }
+const holdings = (rows: [string, string, number, number][]): Holding[] =>
+  rows.map(([name, symbol, sector, weight]) => ({ name, symbol, sector, weight }))
 
 const offensive = holdings([
-  ['한미반도체', 0, 20], ['두산에너빌리티', 1, 17], ['SK하이닉스', 0, 15], ['이수페타시스', 0, 13],
-  ['포스코퓨처엠', 2, 9], ['한화에어로스페이스', 1, 7], ['엘앤에프', 2, 6], ['두산', 1, 5],
-  ['현대차', 3, 4], ['NAVER', 8, 4],
+  ['한미반도체', '042700', 0, 20], ['두산에너빌리티', '034020', 1, 17], ['SK하이닉스', '000660', 0, 15],
+  ['이수페타시스', '007660', 0, 13], ['포스코퓨처엠', '003670', 2, 9], ['한화에어로스페이스', '012450', 1, 7],
+  ['엘앤에프', '066970', 2, 6], ['두산', '000150', 1, 5], ['현대차', '005380', 3, 4], ['NAVER', '035420', 8, 4],
 ])
 const diversified = holdings([
-  ['삼성전자', 0, 12], ['현대로템', 1, 11], ['POSCO홀딩스', 2, 11], ['현대차', 3, 11], ['KT&G', 4, 11],
-  ['삼성바이오로직스', 5, 11], ['KB금융', 6, 11], ['SK이노베이션', 7, 11], ['NAVER', 8, 11],
+  ['삼성전자', '005930', 0, 12], ['현대로템', '064350', 1, 11], ['POSCO홀딩스', '005490', 2, 11], ['현대차', '005380', 3, 11],
+  ['KT&G', '033780', 4, 11], ['삼성바이오로직스', '207940', 5, 11], ['KB금융', '105560', 6, 11],
+  ['SK이노베이션', '096770', 7, 11], ['NAVER', '035420', 8, 11],
 ])
 const defensive = holdings([
-  ['KT&G', 4, 10], ['오리온', 4, 10], ['한국전력', 7, 10], ['KT', 8, 10], ['SK텔레콤', 8, 10],
-  ['삼성화재', 6, 10], ['농심', 4, 10], ['유한양행', 5, 10], ['기업은행', 6, 10], ['GS', 7, 10],
+  ['KT&G', '033780', 4, 10], ['오리온', '271560', 4, 10], ['한국전력', '015760', 7, 10], ['KT', '030200', 8, 10],
+  ['SK텔레콤', '017670', 8, 10], ['삼성화재', '000810', 6, 10], ['농심', '004370', 4, 10], ['유한양행', '000100', 5, 10],
+  ['기업은행', '024110', 6, 10], ['GS', '078930', 7, 10],
 ])
-export const REFERENCE = SECTORS.flatMap((_, sector) =>
-  Array.from({ length: 10 }, (_, index): Holding => ({
-    name: `대표 샘플 ${sector + 1}-${index + 1}`, sector, weight: 100 / 90,
-  })))
+// Baseline: the 24 KRICS groups at equal weight, each priced by the server's sector average.
+const kricsSector: Record<string, number> = { '10': 7, '20': 2, '30': 1, '40': 3, '50': 0, '60': 6, '70': 4, '80': 5, '90': 8 }
+const groups = Object.entries(GROUPS)
+  .flatMap(([top, rows]) => rows.map(([group, name]) => ({ group, name, sector: kricsSector[top] })))
+export const REFERENCE: Holding[] = groups.map(({ group, name, sector }) =>
+  ({ name: `${name} 평균`, symbol: 'G' + group, group, sector, weight: 100 / groups.length }))
 
-export type Target = {
-  name: string; holdings: Holding[]; example?: [number, number]; cash?: number; referenceMissing?: boolean
-}
+export type Target = { name: string; holdings: Holding[]; cash?: number; referenceMissing?: boolean }
 export const TARGETS: Target[] = [
-  { name: '공격형', holdings: offensive, example: [-47.7, -65.8] },
-  { name: '분산형', holdings: diversified, example: [-37.4, -57.7] },
-  { name: '방어형', holdings: defensive, example: [-28.3, -38.5] },
-  { name: '동률 샘플', holdings: REFERENCE, example: [-38.2, -52.2] },
+  { name: '공격형', holdings: offensive },
+  { name: '분산형', holdings: diversified },
+  { name: '방어형', holdings: defensive },
+  { name: '동률 샘플', holdings: REFERENCE },
   { name: '기준선 누락 샘플', holdings: diversified, referenceMissing: true },
-  { name: '현금 부족 샘플', holdings: offensive, example: [-47.7, -65.8], cash: 0 },
+  { name: '현금 부족 샘플', holdings: offensive, cash: 0 },
   { name: '빈 마을', holdings: [] },
 ]
 
@@ -43,21 +48,14 @@ const weighted = (rows: Holding[], values: number[]) =>
   rows.reduce((sum, row, i) => sum + row.weight * values[i] / 100, 0)
 const combine = (a: number, b: number) => a + b + a * b / 100
 
-function score(rows: Holding[], cards: number[], example?: [number, number]) {
-  // Synthetic rates for the prototype. Documented aggregates calibrate only the worked example.
-  const rates = (card: number) => rows.map((row, i) => -5 - ((row.sector * (card + 5) + i * 7 + card * 3) % 25))
-  function workedExample([first, total]: [number, number]) {
-    const offsets = rates(0)
-    const mean = weighted(rows, offsets)
-    const lehman = offsets.map(offset => first + offset - mean)
-    const offsetsAI = rates(22)
-    // Match the published cumulative sample while retaining variation by sector and stock.
-    const afterLehman = rows.map((row, i) => ({ ...row, weight: row.weight * (1 + lehman[i] / 100) }))
-    const shift = (total - first - weighted(afterLehman, offsetsAI)) / (1 + first / 100)
-    const ai = offsetsAI.map(offset => offset + shift)
-    return cards[0] === 0 ? [lehman, ai] : [ai, lehman]
-  }
-  const [first, second] = example ? workedExample(example) : cards.map(rates)
+// Each card is played on the server on the same holdings; the second stage is the change after the first.
+async function score(rows: Holding[], cards: GameCard[]) {
+  const runs = await Promise.all(cards.map(card => stressTest(card.code,
+    rows.map(row => ({ symbol: row.symbol, name: row.name, weight: row.weight, asset_group: row.group })))))
+  const [first, second] = runs.map(run => {
+    const impact = new Map(run.impact_details.map(row => [row.symbol, row.impact_pct * 100]))
+    return rows.map(row => impact.get(row.symbol) ?? 0)
+  })
   const cumulative = first.map((value, i) => combine(value, second[i]))
   const firstTotal = weighted(rows, first)
   const total = weighted(rows, cumulative)
@@ -65,17 +63,18 @@ function score(rows: Holding[], cards: number[], example?: [number, number]) {
   return { stages, detail: rows.map((row, i) => ({ ...row, values: [first[i], second[i], cumulative[i]] })) }
 }
 
-export function compare(target: Target, hand: number[], cards: number[]) {
+export async function compare(target: Target, hand: GameCard[], cards: GameCard[]) {
   if (cards.length !== RULES.proposal.pickCount || new Set(cards).size !== cards.length ||
-      cards.some(card => !CARDS[card] || !hand.includes(card))) return null
-  const examplePair = cards.includes(0) && cards.includes(22)
-  const targetScore = target.holdings.length ? score(target.holdings, cards, examplePair ? target.example : undefined) : null
-  const reference = target.referenceMissing ? null : score(REFERENCE, cards, examplePair ? [-38.2, -52.2] : undefined)
+      cards.some(card => !hand.includes(card))) return null
+  const [targetScore, reference] = await Promise.all([
+    target.holdings.length ? score(target.holdings, cards) : null,
+    target.referenceMissing ? null : score(REFERENCE, cards),
+  ])
   const gap = targetScore && reference ? Math.round((reference.stages[2] - targetScore.stages[2]) * 10) / 10 : null
-  return { target, cards, targetScore, reference, gap, examplePair }
+  return { target, cards, targetScore, reference, gap }
 }
 
-export type BattleResult = NonNullable<ReturnType<typeof compare>>
+export type BattleResult = NonNullable<Awaited<ReturnType<typeof compare>>>
 
 export function penalty(gap: number) {
   const { rate, perBattleCap, monthlyCap } = RULES.pending
