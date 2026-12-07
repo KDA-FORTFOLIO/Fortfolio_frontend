@@ -17,6 +17,8 @@ const ART = {
 // ── 카드 → 연출
 // 연출은 카드 "유형"(데이터분석 8라운드 방식의 9개 유형)에 붙여요. 카드가 37장·93장으로 늘어도 유형만 알면 연출이 붙어요.
 // 고르는 순서: ① 시제품 카드 키(CARD_FX) → ② 서버가 준 유형 → ③ 카드 이름·코드의 단어로 추정한 유형 → ④ 미사일
+import { bed, onSoundChange, setSoundOn, sfx, soundOn } from '../sound/index.js';
+
 export const TYPE_FX = {
   crisis: 'quake',      // 금융위기 → 지진 (시장 전체가 흔들림)
   rate: 'flood',        // 금리 급등 → 홍수 (금리가 차오름)
@@ -151,7 +153,7 @@ export function playAttack({ stage, card, type, name, targets }) {
   const hits = targets.filter(t => t.loss >= HIT_LOSS).sort((a, b) => b.loss - a.loss);
   const layer = document.createElement('div');
   layer.className = 'ff-afx';
-  layer.innerHTML = '<canvas aria-hidden="true"></canvas><button type="button" class="ff-afx-skip">건너뛰기 ›</button>';
+  layer.innerHTML = '<canvas aria-hidden="true"></canvas><div class="ff-afx-ctl"><button type="button" class="ff-afx-sound"></button><button type="button" class="ff-afx-skip">건너뛰기 ›</button></div>';
   document.body.appendChild(layer);
   const canvas = layer.querySelector('canvas'), ctx = canvas.getContext('2d');
   const ground = document.createElement('canvas'), gctx = ground.getContext('2d');   // 땅에 그리는 것(금·물·그을음). 건물 몸체 자리는 지워요
@@ -237,6 +239,7 @@ export function playAttack({ stage, card, type, name, targets }) {
   }
   function shake(ms = 280, amp = 5, steps = 6) {
     const el = stage()?.querySelector('.ff-street, .ff-village');
+    if (!muted && !stopped) IMPACT[kind]?.(amp);
     if (!el || reduced()) return;
     el.animate(Array.from({ length: steps }, (_, i) => {
       const e = amp * (1 - i / steps);
@@ -271,19 +274,44 @@ export function playAttack({ stage, card, type, name, targets }) {
     fire: { heat: 0.45, burn: 1, dark: 0.12 }, lightning: { dark: 0.15 },
   };
 
+  // 효과음: 연출마다 배경음 하나(ambience)와 충격음. 소리 모듈이 꺼져 있으면 아무 소리도 안 나요
+  let ambience = { stop() {} }, attacking = false;
+  // 맞는 순간(화면이 흔들릴 때) 연출에 맞는 충격음
+  const IMPACT = {
+    missile: amp => sfx('boom', amp >= 5 ? 1 : 0.55),
+    quake: amp => { if (amp >= 5) sfx('quakeHit'); },
+    typhoon: () => sfx('thud'),
+    flood: amp => sfx('splash', amp >= 6 ? 1 : 0.7),
+    fire: () => sfx('ignite'),
+    cash: () => sfx('coins', 6),
+    chain: () => sfx('stamp'),
+  };
+
   // 건너뛰기: 날아가는 것은 지우고 바로 다음 단계로
   let finish;
   const done = new Promise(resolve => { finish = resolve; });
   const skip = () => {
     muted = true; live = live.filter(e => e.keep); spawned = spawned.filter(e => e.keep);
+    ambience.stop(250);
     base(); Object.assign(W, FINAL[kind] || {});
     layer.classList.add('ff-afx--after'); finish();
   };
-  layer.querySelector('button').addEventListener('click', skip);
+  layer.querySelector('.ff-afx-skip').addEventListener('click', skip);
+  // 소리 켜기/끄기(스피커 버튼). 끄면 지금 나는 배경음도 바로 줄어요
+  const soundButton = layer.querySelector('.ff-afx-sound');
+  const showSound = on => { soundButton.textContent = on ? '🔊' : '🔇'; soundButton.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundButton.setAttribute('aria-pressed', String(!on)); };
+  showSound(soundOn());
+  const offSound = onSoundChange(showSound);
+  soundButton.addEventListener('click', () => {
+    const on = !soundOn();
+    setSoundOn(on);
+    if (on && attacking && !muted && !stopped) ambience = bed(kind); else ambience.stop(150);
+  });
 
   function stop() {
     stopped = true;
     cancelAnimationFrame(raf);
+    ambience.stop(150); offSound();
     layer.remove();
     finish();
   }
@@ -296,7 +324,9 @@ export function playAttack({ stage, card, type, name, targets }) {
     sync();
     raf = requestAnimationFrame(loop);
     base();
+    ambience = bed(kind); attacking = true;
     await ATTACK[kind]();
+    attacking = false; ambience.stop(1400);                                  // 연출이 끝나면 배경음은 천천히 잦아들어요
     if (!stopped && !muted) { layer.classList.add('ff-afx--after'); finish(); }
   }
 
@@ -305,12 +335,14 @@ export function playAttack({ stage, card, type, name, targets }) {
     const aims = hits.length ? hits : targets.slice().sort((a, b) => b.loss - a.loss).slice(0, 1);   // 표적이 없으면 가장 많이 내린 건물에 작게
     for (const t of aims) { const s = spot(t); if (s) add(reticle(s.x, s.hit, TIMING.alert + 250)); }
     add(vignette('229,72,77', TIMING.alert));
+    sfx('alarm');
     await wait(TIMING.alert);
     await Promise.all(aims.map((t, i) => new Promise(resolve => {
       setTimeout(() => {
         const s = spot(t);
         if (stopped || muted || !s) return resolve();
         const from = i % 2 ? { x: box.w + 50, y: box.h * 0.08 } : { x: -50, y: box.h * 0.14 };   // 커진 미사일이 화면 밖에서 들어오게
+        sfx('whoosh');
         add(missile(from, { x: s.x, y: s.hit }, TIMING.flight, () => {
           const size = hits.length ? 80 + Math.min(50, t.loss * 2) : 50;
           add(explosion(s.x, s.hit, size));
@@ -878,6 +910,7 @@ export function playAttack({ stage, card, type, name, targets }) {
       const tx = s.x + rnd(-s.w * 0.08, s.w * 0.08), ty = s.ground - s.body - 2;
       sky.glow(tx / box.w, 1);
       add(strike(tx + rnd(-60, 60), sky.base(), tx, ty, hits.length ? 1 : 0.6));
+      sfx('thunder', hits.length ? 1 : 0.6);
       setTimeout(() => {
         if (muted) return;
         shake(hits.length ? 300 : 180, hits.length ? 5 : 2);
@@ -886,7 +919,7 @@ export function playAttack({ stage, card, type, name, targets }) {
       }, 40);
       await wait(380);
     }
-    for (let i = 0; i < 2 && !muted; i++) { await wait(rnd(150, 260)); sky.glow(rnd(0.1, 0.9), 0.5); }  // 멀리서 치는 번개
+    for (let i = 0; i < 2 && !muted; i++) { await wait(rnd(150, 260)); sky.glow(rnd(0.1, 0.9), 0.5); sfx('distant'); }  // 멀리서 치는 번개
     await wait(TIMING.settle + 200);
   }
   // 번개 모양: 중간점을 옆으로 밀어내며 잘게 쪼개요(중간점 변위). 아래로 갈수록 덜 흔들려요
@@ -1086,6 +1119,7 @@ export function playAttack({ stage, card, type, name, targets }) {
   function bind(h, animate) {                // 사슬·자물쇠·도장을 건물에 남겨요(keep)
     if (bound.has(h.id)) return;
     bound.add(h.id);
+    if (animate) sfx('clank');
     let time = animate ? 0 : 99999, stamped = !animate;
     add({ z: 5, keep: true, update(dt) {
       time += dt;
