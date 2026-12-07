@@ -95,6 +95,11 @@ async function checkHomeGestures(context, page) {
   await page.touchscreen.tap(zoomed.x + zoomed.width / 2, zoomed.y + zoomed.height / 2);
   assert.deepEqual(await home.locator('[aria-pressed="true"]').evaluateAll(nodes => nodes.map(n => n.dataset.k)), ['ss']);
   assert.equal(await resolution(), zoomedWidth);
+  const pill = home.locator('.vsel');
+  const [labelBox, frameBox] = await Promise.all([pill.boundingBox(), frame.boundingBox()]);
+  const scale = frameBox.width / await frame.evaluate(node => node.clientWidth);
+  assert.ok(Math.abs(zoomed.y - labelBox.y - labelBox.height - 6 * scale) < 1);
+  assert.ok(Math.abs(zoomed.x + zoomed.width / 2 - labelBox.x - labelBox.width / 2) < 1);
 
   await touch('touchStart', ...pair(40));
   await touch('touchMove', ...pair(20));
@@ -102,6 +107,11 @@ async function checkHomeGestures(context, page) {
   await page.waitForFunction(initial => document.querySelector('.ff-street--home canvas').width === initial, originalWidth);
   assert.equal(await building(page, 'ss').getAttribute('aria-pressed'), 'true');
   await cdp.detach();
+  const fitted = await building(page, 'ss').boundingBox();
+  await page.touchscreen.tap(fitted.x + fitted.width / 2, fitted.y + fitted.height / 2);
+  await sceneReady(page, 'product');
+  await tap(page, 'go:home');
+  await sceneReady(page, 'home');
 }
 
 try {

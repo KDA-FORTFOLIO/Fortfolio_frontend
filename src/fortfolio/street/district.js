@@ -111,7 +111,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       observer.disconnect();
       cancelAnimationFrame(paintFrame);
     }, {once:true});
-    let x = 0, y = 0, moved = false, camera = [0, 0];
+    let x = 0, y = 0, moved = false;
     const transform = () => {
       const clamp = (value, max) => Math.max(-max, Math.min(max, value));
       x=clamp(x, root.clientWidth*(zoom-1)/2);
@@ -121,10 +121,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     if (home && !tutorial) {
       mountHomeCamera(root, frame, signal, (scale, offsetX, offsetY) => {
         zoom = scale;
-        camera = [offsetX, offsetY];
         frame.style.transform = `translate(${offsetX}px,${offsetY}px) scale(${zoom})`;
-        frame.style.setProperty('--z', zoom);
-        placeHomeLabel();
       }, scheduleCanvasPaint);
     }
     if (!home && interactive && stocks.length) {
@@ -184,17 +181,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const mid = 100 * (stock.left + stock.width / 2) / width;
       const top = 100 * Math.max(30, stock.top - 6) / height;
       const label = `${esc(stock.name)} ${Math.round(stock.weight)}%${stock.merged ? '' : ` · ${SEC[stock.sector]}`}`;
-      frame.insertAdjacentHTML('beforeend', `<button type="button" class="vsel" data-a="${stock.merged ? 'go:acct' : 'bld'}" data-k="${esc(stock.id)}" data-go data-mid="${mid}" style="top:${top}%">${label}</button>`);
-      placeHomeLabel();
-    }
-    // 확대해도 이름표는 같은 크기로 건물 위에 두고, 보이는 화면 안에 가둔다.
-    function placeHomeLabel() {
-      const pill = frame.querySelector('.vsel');
-      if (!pill) return;
-      const width = root.clientWidth, half = pill.offsetWidth / 2 + 4;
-      const lo = width / 2 + (half - width / 2 - camera[0]) / zoom, hi = width / 2 + (width - half - width / 2 - camera[0]) / zoom;
-      const mid = width * Number(pill.dataset.mid) / 100;
-      pill.style.left = `${Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), mid))}px`;
+      frame.insertAdjacentHTML('beforeend', `<button type="button" class="vsel" data-a="${stock.merged ? 'go:acct' : 'bld'}" data-k="${esc(stock.id)}" data-go style="left:clamp(72px,${mid}%,calc(100% - 72px));top:${top}%">${label}</button>`);
     }
     function selectHome(id) {
       if (!home || tutorial || !current || selectedId === id) return;
