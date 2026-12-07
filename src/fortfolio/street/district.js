@@ -75,10 +75,19 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       if (!width || !height || signal.aborted) return;
       const stage = root.closest('.ff-stage');
       const controls = layout === 'home' && stage?.querySelector('.acts');
+      const header = controls && stage.querySelector('.ff-home-head');
+      let fountainCenter = layout === 'home';
+      if (controls) {
+        const map = root.getBoundingClientRect();
+        const phone = root.closest('.ff-phone').getBoundingClientRect();
+        const handle = stage.querySelector('.ff-sheet-grab .hd').getBoundingClientRect();
+        const midpoint = (phone.top + handle.top + handle.height / 2) / 2;
+        fountainCenter = (midpoint - map.top) * height / map.height;
+      }
       sheetTop = productSheet?.offsetTop;
       // Keep the battle's safe area fixed across selection, processing and results.
       const margins = {
-        home: [interactive ? 48 : 10, controls ? height - controls.offsetTop + 8 : Math.min(height * .55, 225)],
+        home: controls ? [header.offsetTop + header.querySelector('h1').offsetHeight + 8, height - controls.offsetTop + 8] : [10, Math.min(height * .55, 225)],
         self: [10, Math.min(height * .55, 225)],
         sample: [10, Math.min(height * .39, 240)],
         learn: [10, Math.min(height * .46, 232)],
@@ -89,7 +98,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       };
       const [top, bottom] = margins[layout];
       const plan = scene.layout(stocks, width, height, top, bottom,
-        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, layout === 'home', previewId);
+        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, fountainCenter, previewId);
       current = plan;
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;

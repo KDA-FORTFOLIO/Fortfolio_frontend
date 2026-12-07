@@ -18,8 +18,9 @@ export type Frame = { revision: number; webview: boolean; toast: string } & (
 
 type Screen = 'checking' | 'offline' | 'enter' | 'app'
 
-export default function App({ frame, onReady }: { frame?: Frame; onReady: () => void }) {
+export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickname: string) => void }) {
   const [screen, setScreen] = useState<Screen>(() => demo || debugUser ? 'app' : getToken() ? 'checking' : 'enter')
+  const [nickname, setNickname] = useState(debugUser)
   const [welcome, setWelcome] = useState('')
   const [history, setHistory] = useState<BattleResult[]>([])
 
@@ -27,7 +28,10 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
     if (screen !== 'checking') return
     const controller = new AbortController()
     getMe(controller.signal).then(
-      () => setScreen('app'),
+      me => {
+        setNickname(me.nickname)
+        setScreen('app')
+      },
       error => {
         // 401은 api()가 토큰을 지우고 입장 화면으로 보내요. 그 밖의 실패는 토큰을 남겨요.
         if (controller.signal.aborted || (error instanceof ApiError && error.status === 401)) return
@@ -39,8 +43,8 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
 
   // 시제품은 flushSync로 그려서 effect가 끝난 뒤에 시작해야 해요.
   useEffect(() => {
-    if (screen === 'app') queueMicrotask(onReady)
-  }, [screen, onReady])
+    if (screen === 'app') queueMicrotask(() => onReady(nickname))
+  }, [screen, onReady, nickname])
 
   useEffect(() => {
     if (!welcome) return
@@ -66,7 +70,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
       </nav>}
       <div id="wrap">
         <div id="app">
-          <GameExit dock />
+          {frame?.kind !== 'home' && <GameExit dock />}
           {screen !== 'app' && (
             <div className="ff">
               <div className="ff-phone">
@@ -75,6 +79,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
                 {screen === 'enter' ? (
                   <>
                     <EnterScreen onEnter={({ nickname, created }) => {
+                      setNickname(nickname)
                       if (created) setWelcome(`${nickname}님, 환영해요`)
                       setScreen('app')
                     }} />

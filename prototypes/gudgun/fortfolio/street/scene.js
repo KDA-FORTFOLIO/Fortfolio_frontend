@@ -2388,14 +2388,24 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     const north = Math.min(...points.map(([, y]) => y));
     const south = Math.max(...points.map(([, y]) => y));
     const floor = Math.max(top + 1, height - bottom - (centerFountain ? 0 : 2));
+    const midpoint = (top + floor) / 2;
+    let focusY = hubY;
+    let centerY = midpoint;
+    if (typeof centerFountain === 'number') {
+      const {pool, bowl, crown, apron} = FOUNTAINS[cashLevel(cashAmount)];
+      const peak = crown ?? bowl;
+      // Center the visible fountain from its finial to the basin's front edge.
+      focusY += ((apron ?? pool.rim) / Math.SQRT2 - peak.height - peak.rim * .265 * 2.94) / 2;
+      centerY = centerFountain;
+    }
     const verticalScale = centerFountain
-      ? Math.max(1, (floor - top) / 2 - 2) / Math.max(hubY - north, south - hubY)
+      ? Math.min(Math.max(1, centerY - top - 2) / (focusY - north),
+        Math.max(1, floor - centerY - 2) / (south - focusY))
       : (floor - top) / (south - north);
     const k = Math.min(1.7 * scale, (width / 2 - 3) / half, verticalScale);
-    const midpoint = (top + floor) / 2;
-    const centerY = centerFountain ? midpoint : midpoint + (hubY - (north + south) / 2) * k;
+    if (!centerFountain) centerY += (hubY - (north + south) / 2) * k;
     const zoom = k / scale;
-    framing = {zoom, x: W / 2 - hubX * zoom, y: (centerY - fitted.y) / scale - hubY * zoom};
+    framing = {zoom, x: W / 2 - hubX * zoom, y: (centerY - fitted.y) / scale - focusY * zoom};
   } else {
     framing = frame(placed);
   }

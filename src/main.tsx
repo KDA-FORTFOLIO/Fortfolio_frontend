@@ -12,10 +12,10 @@ const root = createRoot(document.getElementById('root')!)
 let started = false
 
 // 시제품은 전역 이벤트를 등록하므로 입장한 뒤에 한 번만 시작해요.
-function start() {
+function start(nickname: string) {
   if (started) return
   started = true
-  startFortfolio(render)
+  startFortfolio(render, nickname)
 }
 
 function render(frame?: Frame) {
