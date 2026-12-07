@@ -75,8 +75,29 @@ function tone({ at = 0, type = 'sine', freq = 440, to, gain = 0.3, attack = 0.00
   o.start(t); o.stop(end + 0.05);
 }
 // 금속 소리: 정수배가 아닌 배음을 겹치면 동전·쇠사슬처럼 들려요
-function metal({ at = 0, base = 2000, ratios = [1, 2.76, 5.4, 8.93], gain = 0.12, release = 0.35 } = {}) {
-  ratios.forEach((r, i) => tone({ at, freq: base * r, gain: gain / (i * 0.6 + 1), release: release / (i * 0.4 + 1) }));
+function metal({ at = 0, base = 2000, ratios = [1, 2.76, 5.4, 8.93], gain = 0.12, release = 0.35, out = master } = {}) {
+  ratios.forEach((r, i) => tone({ at, freq: base * r, gain: gain / (i * 0.6 + 1), release: release / (i * 0.4 + 1), out }));
+}
+// 지하 감옥 울림: 잡음을 점점 어둡게 줄여 만든 잔향. 원음(dry)과 울림(wet)을 함께 보내요
+let cave;
+function dungeon() {
+  if (cave) return cave;
+  const len = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const k = i / len, a = 0.25 + 0.7 * k;            // 뒤로 갈수록 높은 소리가 먼저 사라져 어두워져요
+      lp += (Math.random() * 2 - 1 - lp) * (1 - a);
+      d[i] = lp * Math.pow(1 - k, 2.2) * 1.6;
+    }
+  }
+  const conv = ctx.createConvolver(); conv.buffer = ir;
+  const wet = ctx.createGain(); wet.gain.value = 0.55;
+  cave = ctx.createGain();
+  cave.connect(master);
+  cave.connect(conv).connect(wet).connect(master);
+  return cave;
 }
 
 // ── 한 번 나는 소리
@@ -106,24 +127,35 @@ const SFX = {
   },
   ignite() { noise({ freq: 160, to: 1100, gain: 0.45, attack: 0.18, release: 0.45 }); },            // 화륵: 불이 붙으며 커지는 소리
   coins(n = 5) { for (let i = 0; i < n; i++) metal({ at: i * rnd(0.04, 0.09), base: rnd(1900, 2900), gain: 0.11 }); },
-  // 철컹철컹: 사슬이 감기는 0.5초 동안 '철(작은 고리들이 촤르륵)+컹(굵은 쇠고리가 부딪힘)'을 두 번, 자물쇠가 채워질 때 '철컥'
+  // 규제 사슬: 무거운 쇠사슬이 낮게 끌리며 촤르르 감기고, 자물쇠가 '철컥' 무겁게 잠겨요(지하 감옥처럼 울려요)
   clank() {
-    [0, 0.27].forEach((at, n) => {
-      for (let i = 0; i < 4; i++) metal({ at: at + i * 0.022 + rnd(0, 0.008), base: rnd(1300, 2000), ratios: [1, 2.3, 3.9, 5.7], gain: 0.07, release: 0.07 });
-      const hit = at + 0.1;
-      metal({ at: hit, base: rnd(290, 360) - n * 30, ratios: [1, 2.76, 5.4, 8.93, 11.3], gain: 0.26, release: 0.55 });
-      noise({ at: hit, type: 'bandpass', freq: 2600, q: 1.4, gain: 0.3, release: 0.05 });
-      tone({ at: hit, freq: 120, to: 70, gain: 0.18, release: 0.12 });
-    });
-    noise({ at: 0.6, type: 'highpass', freq: 4200, gain: 0.32, release: 0.025 });   // 철
-    metal({ at: 0.6, base: 1500, ratios: [1, 2.6, 4.4], gain: 0.13, release: 0.09 });
-    noise({ at: 0.66, type: 'highpass', freq: 3200, gain: 0.28, release: 0.03 });   // 컥
-    metal({ at: 0.66, base: 980, ratios: [1, 2.6, 4.4], gain: 0.14, release: 0.12 });
+    const out = dungeon();
+    noise({ type: 'bandpass', freq: 900, to: 500, q: 3, gain: 0.18, attack: 0.18, release: 0.35, out });           // 바닥을 긁으며 끌리는 소리
+    for (let i = 0; i < 12; i++) {                                                                                     // 굵은 고리들이 촘촘히 부딪혀요
+      const at = i * 0.04 + rnd(0, 0.02);
+      metal({ at, base: rnd(170, 380), ratios: [1, 2.31, 3.86, 5.62], gain: rnd(0.08, 0.15), release: rnd(0.18, 0.32), out });
+      noise({ at, type: 'bandpass', freq: rnd(1200, 2200), q: 2, gain: 0.07, release: 0.03, out });
+    }
+    tone({ at: 0.6, freq: 95, to: 38, gain: 0.55, release: 0.35 });                                                    // 철
+    noise({ at: 0.6, freq: 900, to: 150, gain: 0.35, release: 0.2, out });
+    metal({ at: 0.6, base: 210, ratios: [1, 2.27, 3.71, 5.13], gain: 0.22, release: 0.7, out });
+    metal({ at: 0.7, base: 150, ratios: [1, 2.27, 3.71, 5.13], gain: 0.2, release: 0.9, out });                       // 컥
+    noise({ at: 0.7, type: 'bandpass', freq: 1400, q: 2, gain: 0.2, release: 0.04, out });
   },
-  // '규제' 도장: 쾅 찍히고, 그 충격에 감긴 사슬이 한 번 더 철렁거려요
+  // '규제' 도장: 철문이 닫히듯 쾅 → 불안한 낮은 화음과 종 같은 쇳소리가 길게 울리고, 사슬이 낮게 철렁여요
   stamp() {
-    tone({ freq: 160, to: 55, gain: 0.6, release: 0.3 }); noise({ freq: 1200, to: 300, gain: 0.35, release: 0.15 });
-    for (let i = 0; i < 6; i++) metal({ at: 0.05 + i * 0.05 + rnd(0, 0.015), base: rnd(380, 900), ratios: [1, 2.76, 5.4, 8.93], gain: 0.15 * (1 - i * 0.13), release: 0.3 });
+    const out = dungeon();
+    tone({ freq: 72, to: 26, gain: 0.9, release: 1.1 });
+    noise({ freq: 1600, to: 110, gain: 0.55, release: 0.8, out });
+    noise({ type: 'highpass', freq: 2500, gain: 0.2, release: 0.05 });
+    metal({ base: 98, ratios: [1, 1.41, 2.76, 4.07, 5.4], gain: 0.3, release: 2.4, out });                            // 낮은 쇠 종(증4도로 불안하게)
+    [82.4, 87.3, 116.5].forEach(f => {                                                                                 // 반음 부딪히는 낮은 화음이 부풀었다 사라져요
+      const t = ctx.currentTime, o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = 420;
+      env(g, t, { gain: 0.07, attack: 0.25, hold: 0.3, release: 1.4 });
+      o.connect(lp).connect(g).connect(out); o.start(t); o.stop(t + 2.1);
+    });
+    for (let i = 0; i < 5; i++) metal({ at: 0.12 + i * 0.09 + rnd(0, 0.03), base: rnd(160, 300), ratios: [1, 2.31, 3.86], gain: 0.12 * (1 - i * 0.16), release: 0.4, out });
   },
   // 매수: 동전 두 개가 짤랑 + 맑은 띵(돈을 내고 건물을 산 느낌)
   buy() {
@@ -152,7 +184,8 @@ const BEDS = {
   fire: out => [loopNoise(out, 'lowpass', 260, 0.8, 0.5, { lfo: 1.3, depth: 0.18 }), crackle(out)],                                      // 불길 + 타닥
   lightning: out => [loopNoise(out, 'highpass', 2800, 0.7, 0.12), loopNoise(out, 'lowpass', 140, 0.8, 0.18, { lfo: 0.2, depth: 0.1 })],  // 빗소리 + 먼 바람
   cash: out => [loopNoise(out, 'bandpass', 1700, 1.5, 0.34, { lfo: 16, depth: 0.2 }), loopNoise(out, 'bandpass', 500, 1, 0.2, { lfo: 0.5, depth: 0.12 })],  // 지폐 펄럭 + 바람
-  missile: null, chain: null,
+  chain: out => [drone(out), loopNoise(out, 'lowpass', 90, 0.9, 0.35, { lfo: 0.15, depth: 0.12 })],  // 낮게 맥놀이 치는 불길한 울림 + 땅 밑 웅웅거림
+  missile: null,
 };
 function loopNoise(out, type, freq, q, gain, { lfo = 0, depth = 0, sweep = 0 } = {}) {
   const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
@@ -177,6 +210,17 @@ function loopTone(out, freq, gain, { lfo = 0, depth = 0 } = {}) {
   const nodes = [o];
   if (lfo) { const l = ctx.createOscillator(); l.frequency.value = lfo; const d = ctx.createGain(); d.gain.value = depth; l.connect(d).connect(g.gain); l.start(); nodes.push(l); }
   o.start();
+  return () => nodes.forEach(n => n.stop());
+}
+function drone(out) {                                    // 두 저음을 살짝 어긋나게 겹쳐 웅-웅 맥놀이가 나요
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 2;
+  const g = ctx.createGain(); g.gain.value = 0.12;
+  lp.connect(g).connect(out);
+  const nodes = [[55, 'sawtooth'], [57.3, 'sawtooth'], [77.8, 'triangle']].map(([f, type]) => {
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(lp); o.start(); return o;
+  });
+  const l = ctx.createOscillator(); l.frequency.value = 0.12;
+  const d = ctx.createGain(); d.gain.value = 140; l.connect(d).connect(lp.frequency); l.start(); nodes.push(l);
   return () => nodes.forEach(n => n.stop());
 }
 function crackle(out) {                                  // 타닥타닥: 짧은 잡음 딱딱이를 불규칙하게
