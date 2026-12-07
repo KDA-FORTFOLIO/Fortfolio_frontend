@@ -446,7 +446,8 @@ html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:no
 /* 목록 시트: 손잡이로 상단바 바로 아래까지 펼치고, 목록만 스크롤해요 */
 .ff .shop-detail .shopsheet:not(.shop-filled){display:flex;flex-direction:column;overflow:hidden;padding-top:0}
 .ff .shop-detail .shopsheet:not(.shop-filled)::before{display:none}
-.ff .shop-detail .shopsheet.shop-up{top:8px;max-height:none}
+/* 펼친 시트도 아래에 붙인 채 높이만 늘려요. 끌어내릴 때 위에 매달려 줄어들지 않게요 */
+.ff .shop-detail .shopsheet.shop-up{height:calc(100% - 8px);max-height:none}
 .shop-grab{position:relative;flex:none;height:20px;margin:0 -12px -3px;border:0;background:none;cursor:grab;touch-action:none}
 .shop-grab::before{content:"";position:absolute;left:50%;top:8px;width:42px;height:4px;margin-left:-21px;border-radius:2px;background:var(--v-side,var(--line))}
 .shop-grab::after{content:"";position:absolute;inset:-6px 0 0}

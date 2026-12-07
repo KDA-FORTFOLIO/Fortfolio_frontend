@@ -1124,6 +1124,8 @@ document.addEventListener('pointerdown',e=>{
   const dy=ev.clientY-start;
   if(!moved&&Math.abs(dy)<6)return;
   moved=true;
+  sheet.getAnimations().forEach(animation=>animation.cancel());
+  sheet.dataset.dragging='';
   sheet.style.maxHeight='none';
   sheet.style.height=Math.max(120,Math.min(top,from-dy))+'px';
  };
@@ -1132,10 +1134,8 @@ document.addEventListener('pointerdown',e=>{
   if(!moved||!sheet.isConnected)return;
   shopDragEnd=Date.now();
   const dy=ev.clientY-start;
-  sheet.style.removeProperty('max-height');
-  // 끌어 놓은 높이에서 이어서 움직여요
+  // 끌어 놓은 높이에서 이어서 움직여요. 인라인 크기를 지우기 전에 재야 해요
   const shown=sheet.offsetHeight;
-  sheet.style.removeProperty('height');
   shopUp=dy<-40?true:dy>40?false:shopUp;
   draw();
   const next=$('.shopsheet');
