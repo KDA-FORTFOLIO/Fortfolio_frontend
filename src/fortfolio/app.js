@@ -5,7 +5,7 @@ import { learningHoldings, learningResult, learningServerResult } from './learni
 import { exampleHoldings } from './street/sample.js';
 import { ZONES } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
-import { ApiError, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getStocks, stressTest, getTutorial, logout, playTutorial, submitGameOrder } from '../api';
+import { ApiError, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getStocks, stressTest, getTutorial, logout, playTutorial, submitGameOrder } from '../api';
 import { artSector, serverCardKey } from './battle/art';
 import { tutorialCheckpoint, tutorialVillage } from './tutorial.js';
 import waitPose from '../../prototypes/gudgun/fortfolio/img/pose-wait.png?url';
@@ -88,7 +88,7 @@ function loadPrices(first){
   applyQuotes(quotes);
   if(!quotes.length)return;
   save();
-  if(R.s==='stock'&&!orderPending&&!R.done&&!R.orderError||
+  if((R.s==='stock'||R.s==='order')&&!orderPending&&!R.done&&!R.orderError||
    R.s==='trade'||first&&R.s==='home')draw();
  },()=>{});
 }
@@ -119,7 +119,7 @@ async function loadAccount(practice){
  }
  S.hold=holdings;
  S.cash=Number(cash.balance);
- account={buildingValue:Number(portfolio?.current_total_value??portfolio?.total_value??0),tier:rank.tier};
+ account={buildingValue:Number(portfolio?.current_total_value??portfolio?.total_value??0),tier:rank.tier,total:Number(rank.total_assets),next:rank.next_tier??null,nextAt:rank.next_tier_at==null?null:Number(rank.next_tier_at)};
 }
 async function connect(){
  if(accountBusy)return;
@@ -224,12 +224,20 @@ const held=()=>Object.entries(S.hold).map(([k,h])=>({k,n:STOCKS[k][0],s:STOCKS[k
 const exampleRate=()=>{const base=S.hold.gk?.a??(connectedAccount?S.px.gk:STOCKS.gk[2]);return base>0?(S.px.gk/base-1)*100:0};
 const bld=()=>account?.buildingValue??held().reduce((a,h)=>a+h.v,0),cost=()=>held().reduce((a,h)=>a+h.q*h.a,0),tot=()=>bld()+S.cash;
 const TIERS=['브론즈','실버','골드','플래티넘','다이아몬드','영웅'],TCUT=[0,10500000,13000000,17000000,25000000,50000000]; // 임시 구간
-const tier=()=>account?({bronze:'브론즈',silver:'실버',gold:'골드',platinum:'플래티넘',diamond:'다이아몬드',master:'마스터'})[account.tier]??account.tier:TIERS[TCUT.filter(c=>tot()>=c).length-1];
+const TIER_NAMES={bronze:'브론즈',silver:'실버',gold:'골드',platinum:'플래티넘',diamond:'다이아몬드',master:'마스터'};
+const tier=()=>account?TIER_NAMES[account.tier]??account.tier:TIERS[TCUT.filter(c=>tot()>=c).length-1];
 const myHold=()=>{const b=bld();return held().map(h=>[h.n,h.s,h.v/b*100,h.k])};
 // ── 부품
 const btn=(t,a,p='pri',x='')=>`<button type="button" class="ff-btn ff-btn--${p}" data-a="${a}" ${x}>${t}</button>`;
 const host=(t,back,r='',backLabel='뒤로')=>t||back||r?`<div class="ff-host">${back?`<button type="button" class="bk" data-a="${back}" aria-label="${backLabel}">${ic(I.back,16)}</button>`:''}${t}${r}</div>`:'';
 const brand=webview?'':'FortFolio';
+// 홈·학습·전투가 같이 쓰는 위쪽 줄: 마을 위에 떠 있는 둥근 단추와 이름표. mode는 내 마을과 다른 곳임을 알리는 표시예요.
+const MODES={visit:['방문','learn'],raid:['원정','attack'],practice:['연습','learn']};
+const hud=(title,{back,backLabel='뒤로',mode,right=''}={})=>{const [badge,icon]=MODES[mode]??[];
+ return `<header class="ff-hud"${mode?` data-mode="${mode}"`:''}>${back?`<button type="button" class="ff-hud-btn" data-a="${back}" aria-label="${backLabel}">${ic(I.back,20)}</button>`:''}<h1 class="ff-hud-title">${icon?`<span class="ff-hud-emblem" aria-hidden="true">${ic(I[icon],18)}</span>`:''}<span class="ff-hud-name">${title}</span>${badge?`<em class="ff-hud-badge">${badge}</em>`:''}</h1>${right?`<div class="ff-hud-tools">${right}</div>`:''}</header>`};
+const homeBtn=()=>`<button type="button" class="ff-hud-btn" data-a="go:home" aria-label="내 마을로">${ic(I.home,20)}</button>`;
+// 화면에는 안 보이고 화면 읽기 프로그램만 읽는 진행 상태
+const quietStatus=t=>`<p class="sr-only" role="status">${t}</p>`;
 const pg=(t,back,b,f='',cls='')=>host(t,back)+`<div class="pg ${cls}">${b}</div>`+(f?`<div class="pf">${f}</div>`:'');
 const st=(t,back,v,inn,cls='')=>host(t,back)+`<div class="ff-stage ${cls}"><div class="ff-village">${v}</div>${inn}</div>`;
 const pop=(b,close='close',x='')=>`<div class="scrim" data-a="${close}"></div><div class="ff-popsheet ${x}" role="dialog" aria-modal="true">${b}</div>`;
@@ -266,7 +274,7 @@ V.start=()=>`<div class="ff-stage ff-launch">
 function villagePlan(positions,hit){
   const holdings=Object.entries(positions).map(([id,h])=>{
    const [name,sector]=STOCKS[id];
-   return {id,name,sector,value:h.v??h.q*S.px[id],change:typeof hit==='function'?hit(id):hit?impact(hit,name,sector):undefined};
+   return {id,name,sector,qty:h.q,value:h.v??h.q*S.px[id],change:typeof hit==='function'?hit(id):hit?impact(hit,name,sector):undefined};
   });
   const active=[...new Set(holdings.map(h=>h.sector))];
   const seats=(S.seats||[]).map(sector=>active.includes(sector)?sector:null);
@@ -292,13 +300,13 @@ function myVillage({layout='home',interactive=false,hit}){
   return streetMarkup({holdings,cash:S.cash,interactive,seats,layout,tutorial:layout==='home'&&S.tut!=null});
 }
 const homeScreen = () => {
- const open = R.s === 'acct' || R.s === 'log';
+ const open = R.s === 'acct' || R.s === 'log' && R.from !== 'home' || R.s === 'tier' && R.from === 'acct';
  const holdings = held();
  const weights = r100(holdings.map(h => h.v));
  const buildingValue = bld();
  const purchaseValue = cost();
  const rows = holdings.map((holding, i) => ({
-  code: holding.k, name: holding.n, sector: SEC[holding.s], color: secColor(holding.s),
+  code: holding.k, name: holding.n, sector: SEC[holding.s], color: secColor(holding.s), qty: holding.q,
   value: holding.v, rate: (holding.p / holding.a - 1) * 100, weight: weights[i],
  }));
  return {
@@ -323,6 +331,7 @@ const homeScreen = () => {
   profitRate: purchaseValue ? (buildingValue - purchaseValue) / purchaseValue * 100 : 0,
   tier: tier(),
   scope: S.scope,
+  canLogout: connectedAccount && !debugUser,
   holdings: rows,
   tutorialHolding: S.tut===13 ? rows.find(holding=>holding.code==='gk') : undefined,
  };
@@ -530,6 +539,33 @@ const demoLog=()=>S.log.map(l=>ln(`${esc(l.n)} ${esc(l.q)}주`,esc(l.t),`<b>${wo
 V.log=()=>({body:card('',(connectedAccount
  ?safeOrders.busy?'<span role="status">거래를 불러오는 중이에요</span>':safeOrders.error?btn('다시 불러오기','retryOrders'):safeOrders.rows?.map(row=>ln(esc(row.name),row.side==='buy'?'매수':'매도',won(Number(row.amount)),`<small>${Number(row.quantity)}주</small>`)).join('')
  :demoLog())||'<span class="mut">거래 내역이 없어요</span>')});
+// 티어 설명과 순위. 순위는 서버에 집계가 없어서 지어내지 않고 '미집계'로 보여요.
+V.tier=()=>{
+ const now=tier(),total=account?.total??tot();
+ let next=null,nextAt=null;
+ if(account){next=account.next?TIER_NAMES[account.next]??account.next:null;nextAt=account.nextAt}
+ else if(!connectedAccount){const i=TIERS.indexOf(now);next=TIERS[i+1]??null;nextAt=TCUT[i+1]??null}
+ const left=nextAt!=null?Math.max(0,nextAt-total):null;
+ const ladder=!connectedAccount?card('티어 구간',TIERS.map((t,i)=>ln(t===now?`${t} <small class="tier-me">지금</small>`:t,'',`${won(TCUT[i])}부터`)).join('')+'<span class="mut">모의 게임의 임시 구간이에요</span>'):'';
+ return {body:card('',`<div class="tier-now"><span class="tier">${esc(now)}</span><span><small>총자산</small><b>${won(total)}</b></span></div>`
+  +ln('다음 티어',next?`${won(left)} 더 모으면`:'',next?`<b>${esc(next)}</b>`:'<b>최고 티어예요</b>')
+  +ln('내 순위',connectedAccount?'순위 집계가 아직 열리지 않았어요':'모의 게임은 순위를 매기지 않아요','<b class="mut">미집계</b>'))
+  +card('티어란',`<p class="tier-desc">총자산(건물 평가가치 + 현금)이 늘면 티어가 올라요. 학습 보상과 건물 가치가 함께 반영돼요.</p>`)
+  +ladder};
+};
+// 홈 건물 정보창의 더 짓기·팔기: 상점으로 가지 않고 마을 위 팝업에서 바로 주문해요.
+function homeOrder(c,o){
+ if(connectedAccount&&!live.has(c)&&STOCKS[c]?.[4])getPrices([STOCKS[c][4]]).then(({quotes})=>{
+  applyQuotes(quotes);save();
+  if(R.s==='order'&&R.c===c&&!orderPending&&!R.done)draw();
+ },()=>{});
+ nav({s:'order',c,o,n:1,from:'go:home'});
+}
+V.order=()=>{
+ const c=R.c,h=S.hold[c];
+ if(R.done)return dialog('주문 결과','',filled());
+ return dialog(STOCKS[c][0],'go:home',`<p class="order-own">${h?`<b>${num(h.q)}주</b> 보유 중`:'아직 보유하지 않았어요'}</p>`+order());
+};
 const settingsReturn=()=>R.from||'acct';
 const demoConf=()=>dialog('마을 이름·공개',R.first?'':'go:'+settingsReturn(),card('마을 이름',`<div class="nmf"><input id="nm" maxlength="12" value="${esc(S.name)}" aria-label="마을 이름">${btn('다른 이름','rename','flat ff-btn--sm')}</div>`)+card('공개',`<div class="opts">${['전체 공개','친구 공개','비공개'].map(x=>`<button type="button" class="opt" data-a="scope:${x}" aria-pressed="${S.scope===x}">${x}</button>`).join('')}</div><span class="mut">종목과 비중만 보여요. 금액은 보이지 않아요</span>`)+lightPanel(),btn(R.first?'마을로 가기':'저장','confok'));
 const lightPanel=()=>card('마을 낮·밤',`<div class="opts">${Object.entries(lightModes).map(([mode,label])=>
@@ -578,10 +614,9 @@ const open=id=>id===1||S.done[id-1]!=null, cur=()=>STAGES.find(s=>S.done[s.id]==
 const sel=()=>S.tut!=null?practiceVillage():STAGES.find(s=>s.id===R.m)||cur()||STAGES.at(-1);
 const starTxt=n=>`<span class="best" role="img" aria-label="별 ${n}개">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`;
 // 홈과 같은 자리의 마을 하나와 흰 시트. 시트의 칸, 화살표, 좌우 넘기기로 마을을 고른다
-V.map=()=>{const tu=S.tut!=null,s=sel(),i=STAGES.indexOf(s),rec=S.done[s.id],ok=tu||open(s.id),
- tile=x=>{const r=S.done[x.id],lk=!open(x.id);return `<button type="button" class="lv${lk?' lock':''}" style="--c:${x.boss?'var(--ink)':secColor(x.s)}" data-a="node:${x.id}" aria-pressed="${x===s}" aria-label="${x.t}${lk?', 잠김':''}"><i>${ic(lk?I.lock:x.boss?I.boss:I[x.s],16)}</i>${r?starTxt(r):''}</button>`},
- arrow=(d,t,p)=>`<button type="button" data-a="step:${d}" aria-label="${t}" ${STAGES[i+d]?'':'disabled'}>${ic(p,18)}</button>`;
- return host('학습',tu?'':'go:home',tu?'':`<span class="r">현금 ${won(S.cash)}</span>`)+`<div class="ff-stage lrn"><div class="ff-village">${streetMarkup({holdings:stageHoldings(s),cash:0,layout:'learn'}).replace('ff-street--learn','ff-street--learn'+(ok?'':' lockv'))}</div><section class="ff-popsheet lsh">${tu?'':`<div class="lnav">${arrow(-1,'이전 마을',I.back)}${s===cur()?km('run'):''}${arrow(1,'다음 마을',I.fwd)}</div>`}<div class="hs-t"><span class="l"><b>${s.t}</b>${rec!=null?`<small>내 기록 ${starTxt(rec)}</small>`:''}</span>${btn(!ok?'잠김':rec!=null?'다시 하기':'시작','play:'+s.id,'pri',ok?'':'disabled')}</div>${tu?'':`<div class="lgrid">${CH.map((c,k)=>{const L=STAGES.filter(x=>x.c===k);return `<div role="group" aria-label="${k+1}장 ${c[0]}"><span class="lc"><b>${k+1}장</b><small>${L.filter(x=>S.done[x.id]!=null).length}/${L.length}</small></span>${L.map(tile).join('')}</div>`}).join('')}</div>`}</section></div>`};
+V.map=()=>{const tu=S.tut!=null,s=sel(),rec=S.done[s.id],ok=tu||open(s.id),
+ tile=x=>{const r=S.done[x.id],lk=!open(x.id);return `<button type="button" class="lv${lk?' lock':''}" style="--c:${x.boss?'var(--ink)':secColor(x.s)}" data-a="node:${x.id}" aria-pressed="${x===s}" aria-label="${x.t}${lk?', 잠김':''}"><i>${ic(lk?I.lock:x.boss?I.boss:I[x.s],16)}</i>${r?starTxt(r):''}</button>`};
+ return `<div class="ff-stage lrn">${hud('학습',{mode:'visit',right:tu?'':homeBtn()})}<div class="ff-village">${streetMarkup({holdings:stageHoldings(s),cash:0,layout:'learn'}).replace('ff-street--learn','ff-street--learn'+(ok?'':' lockv'))}</div><section class="ff-popsheet lsh">${tu||s!==cur()?'':`<div class="lnav">${km('run')}</div>`}<div class="hs-t"><span class="l"><b>${s.t}</b>${rec!=null?`<small>내 기록 ${starTxt(rec)}</small>`:''}</span>${btn(!ok?'잠김':rec!=null?'다시 하기':'시작','play:'+s.id,'pri',ok?'':'disabled')}</div>${tu?'':`<div class="lgrid">${CH.map((c,k)=>{const L=STAGES.filter(x=>x.c===k);return `<div role="group" aria-label="${k+1}장 ${c[0]}"><span class="lc"><b>${k+1}장</b><small>${L.filter(x=>S.done[x.id]!=null).length}/${L.length}</small></span>${L.map(tile).join('')}</div>`}).join('')}</div>`}</section></div>`};
 // 마을을 옆으로 넘긴다. from: 손가락으로 끌어 놓은 거리
 function slide(id,from=0){
  const index=STAGES.findIndex(s=>s.id===+id),d=index-STAGES.indexOf(sel()),old=$('.lrn .ff-street');
@@ -591,19 +626,12 @@ function slide(id,from=0){
  const w=Math.sign(d)*v.parentElement.clientWidth,o={duration:300,easing:'cubic-bezier(.2,.8,.2,1)'},x=n=>({transform:`translateX(${n}px)`});
  old.setAttribute('aria-hidden',true);old.style.pointerEvents='none';v.parentElement.append(old);v.animate([x(w+from),x(0)],o);old.animate([x(from),x(-w)],{...o,fill:'forwards'}).onfinish=()=>old.remove()}
 // ── 학습 한 판: 마을 하나에서 카드를 마음껏 써 보고, 가장 센 피해로 별을 받는다
-const dmgOf=(s,f)=>-total(f,s.hold),stars=(s,d)=>(s.tt||[10,15,20]).filter(v=>d>=v-1e-9).length;
+const stars=(s,d)=>(s.tt||[10,15,20]).filter(v=>d>=v-1e-9).length;
 const best=()=>Object.entries(ses.used).sort((a,b)=>b[1]-a[1])[0]||[null,0];
-const starRow=(n,still)=>`<div class="stars${still?' still':''}" aria-label="별 ${n}개">${[0,1,2].map(i=>`<i style="--n:${i}" class="${i<n?'f':''}">★</i>`).join('')}</div>`;
-const josa=(w,a,b)=>w+((w.charCodeAt(w.length-1)-0xAC00)%28?a:b);
+// 결과 별: 둥근 모서리의 두꺼운 별. 받은 별은 왼쪽에서 하나씩 굴러 들어와요(동작 줄이기 설정이면 바로 보여요).
+const STAR='<svg viewBox="0 0 48 48" aria-hidden="true"><path class="st-b" d="M24.0 7.0L29.1 19.0L42.1 20.1L32.2 28.7L35.2 41.4L24.0 34.6L12.8 41.4L15.8 28.7L5.9 20.1L18.9 19.0Z"/><path class="st-f" d="M24.0 7.0L29.1 19.0L42.1 20.1L32.2 28.7L35.2 41.4L24.0 34.6L12.8 41.4L15.8 28.7L5.9 20.1L18.9 19.0Z"/><path class="st-s" d="M15.5 21.5c2.6-.6 4.4-2.4 5.6-5.2"/></svg>';
+const starRow=(n,still)=>`<div class="stars${still?' still':''}" role="img" aria-label="별 3개 중 ${n}개">${[0,1,2].map(i=>`<i style="--n:${i}" class="${i<n?'f':''}">${STAR}</i>`).join('')}</div>`;
 const bubble=(p,t)=>`<div class="say">${km(p)}<p>${t}</p></div>`;
-// 키우마 해설: 업종별 영향(IMP)과 이유(WHY)로 만든다
-function talk(s,f){const w={};s.hold.forEach(h=>Object.entries(mixOf(h[0],h[1])).forEach(([k,p])=>w[k]=(w[k]||0)+h[2]*p/100));const v=k=>IMP[f][K.indexOf(k)],L=Object.keys(w).sort((a,b)=>w[a]*v(a)-w[b]*v(b)),m=L[0],d=dmgOf(s,f),why=k=>reason(f,k,v(k))+'.';
- if(L.every(k=>!v(k)))return ['이 카드는 이 마을에 거의 닿지 않아요.'];
- const a=v(m)<0?`<b>${josa(SEC[m],'이','가')} ${v(m)<=-15?'크게 맞았어요':v(m)<=-5?'맞았어요':'살짝 흔들렸어요'}(${sg(v(m))}).</b> ${why(m)}`:'';
- const o=L.filter(k=>k!==m&&w[k]>=1).sort((x,y)=>v(y)-v(x))[0],up=L.filter(k=>v(k)>0).sort((x,y)=>w[y]*v(y)-w[x]*v(x))[0];
- if(!a)return [`<b>${josa(SEC[up],'은','는')} 올랐어요(${sg(v(up))}).</b> ${why(up)}`];
- const b=f===s.best&&s.aha?s.aha:d<10&&v(m)<=-15?`그래도 비중이 ${Math.round(w[m])}%라 마을은 버텼어요.`:!o?'건물이 모두 같은 업종이라 함께 맞았어요.':v(o)>0?`${josa(SEC[o],'은','는')} 오히려 올랐어요(${sg(v(o))}). ${why(o)}`:!v(o)?`${josa(SEC[o],'은','는')} 영향이 없었어요.`:v(o)>v(m)?`${josa(SEC[o],'은','는')} 덜 맞았어요(${sg(v(o))}).`:'';
- return b?[a,b]:[a]}
 function serverDeal(s){const seed=s.id==='p'?3:s.id,all=serverCards.map(c=>c.code),fav=all.filter(c=>serverCardKey(c)===s.best),cards=fav.length?[fav[seed%fav.length]]:[];
  for(let i=0;cards.length<6;i++){const c=all[(seed*7+i*11)%all.length];if(!cards.includes(c))cards.push(c)}
  const at=seed%6;[cards[0],cards[at]]=[cards[at],cards[0]];return cards}
@@ -620,7 +648,7 @@ function whyItems(s,f){const r=ses?.results?.[f];if(r?.details){const T=r.detail
  const rows=Object.keys(w).filter(k=>w[k]>=1).map(k=>{const v=IMP[f][K.indexOf(k)]||0;return {k,v,w:w[k],c:w[k]*v/100}}).sort((a,b)=>a.c-b.c);
  return `${rows.map(r=>`<li><b>${SEC[r.k]}</b> <span>비중 ${Math.round(r.w)}% × 영향 ${sg(r.v)} = <b class="${r.c<0?'down':r.c>0?'up':''}">${sg(r.c)}</b></span><small>${reason(f,r.k,r.v)}.</small></li>`).join('')}`}
 V.ses=()=>{if(ses.server)return livePractice();const z=ses,s=z.s,ph=z.phase,n=stars(s,best()[1]),tried=Object.keys(z.used).length,hasMore=tried<z.cards.length,by={};s.hold.forEach(h=>by[h[1]]=(by[h[1]]||0)+h[2]);
- const head=host(s.t,'quit',`<span class="r">${ph==='pick'&&tried&&S.tut==null?'<button type="button" class="ff-hostbtn" data-a="finish">끝내기</button>':''}</span>`);
+ const head=hud(s.t,{back:'quit',backLabel:'학습 그만하기',mode:'visit',right:ph==='pick'&&tried&&S.tut==null?'<button type="button" class="ff-hud-pill" data-a="finish">끝내기</button>':''});
  if(!z.street){
   const changes=new Map(z.result?.buildings.map(b=>[b.id,b.returnPercent]));
   z.street=districtStreet({holdings:z.holdings.map(h=>({...h,change:changes.get(h.id)})),cash:0,layout:'battle'});
@@ -628,15 +656,16 @@ V.ses=()=>{if(ses.server)return livePractice();const z=ses,s=z.s,ph=z.phase,n=st
  street=z.street;
  let over='';
  if(ph==='pick')over=`<section class="scoutc" aria-label="상대 마을 업종 비중">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,w])=>`<span><i style="background:${secColor(k)}"></i>${SEC[k]} <b>${w}%</b></span>`).join('')}</section>`+hand(z.cards,z.sel,'use',z.used,connectedAccount?serverCards:undefined);
- if(ph==='processing')over='<p class="battle-progress" role="status">카드 영향을 반영하고 있어요</p>';
- if(ph==='show'||ph==='end'){const live=ph==='show',[c,d]=live?[z.card,-z.result.villageReturnPercent]:best(),first=S.done[s.id]==null,tt=s.tt||[10,15,20],k=live?stars(s,d):n,win=live?n:k;
-  const body=`<div class="expl">${bubble(k?'cheer':'sad',k?`${cardName(c)} 카드가 제일 아팠어요.`:'다른 카드는 어떨까요?')}<button type="button" class="detb" data-a="detail" aria-haspopup="dialog">자세히 보기<i aria-hidden="true"></i></button></div>`;
-  const dp=z.detail?`<div class="scrim detp-scrim" data-a="detail"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-label="자세한 설명"><h3 class="popt">${cardName(c)} 카드가 준 영향</h3><div class="why"><ul>${whyItems(s,c)}</ul></div><p class="mut">마을 피해 = ${z.results[c]?.details?'종목 비중 × 종목별 영향':'업종 비중 × 카드의 업종별 영향'}.<br>위 수치를 모두 더한 값이에요.</p>${btn('닫기','detail')}</section>`:'';
+ if(ph==='processing')over=quietStatus('카드를 쓰는 중이에요');
+ if(ph==='show'||ph==='end'){const live=ph==='show',[c,d]=live?[z.card,-z.result.villageReturnPercent]:best(),first=S.done[s.id]==null,k=live?stars(s,d):n,win=live?n:k;
+  const body=`<button type="button" class="detb" data-a="detail" aria-haspopup="dialog">자세히 보기<i aria-hidden="true"></i></button>`;
+  const dp=z.detail?`<div class="scrim detp-scrim" data-a="detail"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-labelledby="detp-t"><header><h3 class="popt" id="detp-t">${cardName(c)} 카드가 준 영향</h3><button type="button" class="ff-dialog-x" data-a="detail" aria-label="닫기">${ic(I.x,17)}</button></header><div class="why"><ul>${whyItems(s,c)}</ul></div><p class="mut">비중 × 영향을 모두 더하면 마을 피해예요</p></section>`:'';
   const more=hasMore?btn('다른 카드','again','flat'):'';
-  const foot=live?`${hasMore?btn('다른 카드','again',n===3?'flat':'pri'):''}${btn(n===3?'끝내고 별 셋 받기':'끝내기','finish',n===3?'pri':'flat')}`:s.id==='p'?btn('보상 받기','prac'):k?more+btn(first&&!connectedAccount?'보상 받기':'학습으로','claim'):(hasMore?btn('더 해 보기','again','flat'):btn('더 해 보기','restartStage','flat'))+btn('학습으로','claim');
-  over=`<div class="scrim"></div><section class="ff-pop res endp${z.seen?'':' pop-in'}" role="dialog" aria-modal="true" aria-label="학습 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="endk"><span><small>${cardName(c)} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></span><span><small>${k?'보상':'별 1개 기준'}</small><b>${k?(connectedAccount?'학습 별 기록':first?won(s.id==='p'?1e7:REWARD):'처음 한 번만'):tt[0]+'%'}</b></span></div>${body}<div class="row2">${foot}</div>${note}</section>${dp}`;z.seen=true}
+  const foot=live?`${hasMore?btn('다른 카드','again',n===3?'flat':'pri'):''}${btn(n===3?'끝내고 별 셋 받기':'끝내기','finish',n===3?'pri':'flat')}`:s.id==='p'?btn('보상 받기','prac'):k?more+btn(first&&!connectedAccount?'보상 받기':'학습으로','claim'):(hasMore?btn('다시 하기','again','flat'):btn('다시 하기','restartStage','flat'))+btn('학습으로','claim');
+  const reward=k?`<span><small>보상</small><b>${connectedAccount?'학습 별 기록':first?won(s.id==='p'?1e7:REWARD):'처음 한 번만'}</b></span>`:'';
+  over=`<div class="scrim"></div><section class="ff-pop res endp${z.seen?'':' pop-in'}" role="dialog" aria-modal="true" aria-label="학습 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="endk${reward?'':' one'}"><span><small>${cardName(c)} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></span>${reward}</div>${body}<div class="row2">${foot}</div>${note}</section>${dp}`;z.seen=true}
  const quit=R.quit?pop(`<h3 class="popt">그만할까요?</h3><span class="mut">이번 판의 별이 사라져요</span><div class="row2">${btn('나가기','go:map','flat')}${btn('계속하기','close')}</div>`):'';
- return {header:head,street:street.markup,overlay:over,dialog:quit,phase:ph};
+ return {header:head,street:street.markup,overlay:over,dialog:quit,phase:ph,mode:'visit'};
 };
 function startLivePractice(){
  if(!tutorialCards.length){
@@ -651,13 +680,13 @@ function livePractice(){
  z.street??=districtStreet({holdings:z.holdings,cash:0,layout:'battle'});
  street=z.street;
  const card=tutorialCards.find(item=>item.code===z.sel);
- const head=host(z.s.t,'','<span class="r">서버 연습</span>');
+ const head=hud(z.s.t,{mode:'practice'});
  let overlay='';
  if(z.phase==='pick'){
   const hint=card?esc(card.summary):'카드를 한 장 골라 연습 마을에 사용해 보세요.';
   overlay=`<div class="scoutc">${hint}</div>`+hand(z.cards,z.sel,'tutorialUse',z.used,tutorialCards);
  }
- if(z.phase==='processing')overlay='<p class="battle-progress" role="status">연습 공격 결과를 불러오는 중이에요</p>';
+ if(z.phase==='processing')overlay=quietStatus('연습 공격 결과를 불러오는 중이에요');
  if(z.phase==='show'){
   const {result,reward,won:success}=z.result;
   const impactRows=result.impact_details.map(row=>ln(esc(row.name),esc(row.reason),`<b>${sg(row.impact_pct*100)}</b>`)+splitBar(serverSplit(row),lowConfidence(row)?'참고용':'')).join('');
@@ -669,7 +698,7 @@ function livePractice(){
    ${btn('끝내기','finish')}</section>`;
  }
  if(z.phase==='end')overlay=pop(`${bubble('cheer','연습 보상을 받았어요. 마을로 돌아가 연습 건물을 팔아 봐요.')}${btn('내 마을로','prac')}`,'prac');
- return {header:head,street:street.markup,overlay,dialog:'',phase:z.phase};
+ return {header:head,street:street.markup,overlay,dialog:'',phase:z.phase,mode:'practice'};
 }
 function playLivePractice(){
  const run=ses;
@@ -721,21 +750,17 @@ async function travel(){
 }
 V.battle=()=>{const z=raid,s=z.s,by={};s.hold.forEach(h=>by[h[1]]=(by[h[1]]||0)+h[2]);
  street=z.street??=districtStreet({holdings:z.holdings,cash:0,layout:'battle'});
- const head=z.phase==='pick'?host(s.t,'raidBack','<span class="r">카드 선택</span>','정찰로'):host(s.t,'go:home','<span class="r">예시 마을</span>','내 마을로');
+ const head=z.phase==='pick'?hud(s.t,{back:'raidBack',backLabel:'정찰로',mode:'raid'}):hud(s.t,{back:'go:home',backLabel:'내 마을로',mode:'raid'});
  const chips=`<section class="scoutc" aria-label="상대 마을 업종 비중">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,w])=>`<span><i style="background:${secColor(k)}"></i>${SEC[k]} <b>${w}%</b></span>`).join('')}</section>`;
  let over='';
  if(z.phase==='scout')over=chips+`<div class="raid-actions">${btn('다른 마을','raidNext','flat')}${btn('전투','raidStart')}</div>`;
  if(z.phase==='pick')over=chips+hand(z.cards,z.sel,'raidUse',{},connectedAccount?serverCards:undefined);
- if(z.phase==='processing')over='<p class="battle-progress" role="status">카드 영향을 반영하고 있어요</p>';
+ if(z.phase==='processing')over=quietStatus('카드를 쓰는 중이에요');
  if(z.phase==='end'){const d=-z.result.villageReturnPercent,k=stars(s,d);
-  over=`<section class="ff-popsheet raid-result" aria-label="전투 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="ctr"><small class="mut">${cardName(z.card)} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></div>${bubble(k?'cheer':'explain',z.result.details?raidLine(z):talk(s,z.card)[0])}<div class="row2">${btn('내 마을로','go:home','flat')}${btn('다음','raidNext')}</div>${note}</section>`;
+  over=`<section class="ff-popsheet raid-result" aria-label="전투 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="ctr"><small class="mut">${cardName(z.card)} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></div><div class="row2">${btn('내 마을로','go:home','flat')}${btn('다음 마을','raidNext')}</div>${note}</section>`;
   z.seen=true}
- return {header:head,street:street.markup,overlay:over,dialog:'',phase:z.phase};
+ return {header:head,street:street.markup,overlay:over,dialog:'',phase:z.phase,mode:'raid'};
 };
-function raidLine(z){
- const w=[...z.result.details].sort((a,b)=>(a.impact_pct??0)-(b.impact_pct??0))[0],v=(w?.impact_pct??0)*100,card=serverCards?.find(c=>c.code===z.card);
- return `${v<0?`<b>${esc(josa(w.name,'이','가'))} 가장 크게 맞았어요(${sg(v)}).</b> `:''}${esc(card?.summary??'')}`;
-}
 async function playRaid(){
  const z=raid;
  if(!z?.sel||z.phase!=='pick')return;
@@ -890,17 +915,18 @@ function draw() {
  const previousFirmsScroll=$('.shopsheet .firms')?.scrollTop;
  const sameScreen = draw.last === R.s;
  const logPopup = R.s === 'log';
- const popup = logPopup || ['alerts','alertd','serverAttack'].includes(R.s) ? V[R.s]() : null;
+ const popup = logPopup || ['alerts','alertd','serverAttack','tier'].includes(R.s) ? V[R.s]() : null;
  const home = R.s === 'home' || R.s === 'acct' || popup;
 
  street=undefined;
  const shell={revision:++revision,webview,toast:toastMsg};
  if(connectedAccount&&R.s==='start'&&(accountBusy||accountError))render({...shell,kind:'markup',markup:accountError?loadingMarkup('계좌를 불러오지 못했어요',btn('다시 시도','begin')):loadingMarkup('계좌를 불러오는 중이에요')});
  else if(home)render({...shell,kind:'home',home:{...homeScreen(),dialog:popup?{
-  ...popup,title:logPopup?'거래 내역':popup.back?'받은 공격 상세':'받은 공격',
+  ...popup,title:logPopup?'거래 내역':R.s==='tier'?'티어':popup.back?'받은 공격 상세':'받은 공격',
   dismiss:()=>{
-   nav({s:logPopup?'acct':'home'});
-   $(logPopup?'[data-a="go:log"]':'.bell')?.focus({preventScroll:true});
+   const from=R.s,back=(logPopup||from==='tier')&&R.from==='acct'?'acct':'home';
+   nav({s:back});
+   $(from==='tier'?'.tier':logPopup?(back==='acct'?'.ff-sheet-grab':'.ff-home-menu .ff-home-tool'):'.bell')?.focus({preventScroll:true});
   },
  }:undefined}});
  else if(R.s==='ses'||R.s==='battle')render({...shell,kind:'battle',battle:V[R.s]()});
@@ -920,6 +946,8 @@ function draw() {
  if(R.s!=='stock')unfolded=null;else if(!R.done)unfolded=R.c??null;
  draw.last = R.s;
  mountStreet();
+ // 건물 이름표는 마을을 둘러보는 동안만 둬요. 카드를 쓰거나 결과가 뜨면 지워요.
+ if(!(R.s==='map'||R.s==='ses'&&ses?.phase==='pick'||R.s==='battle'&&['scout','pick'].includes(raid?.phase)))$$('.vinfo').forEach(el=>el.remove());
  // 성장 연출: 마을 화면에서 티어·건물 크기가 지난번과 달라졌으면 한 번 보여 줘요(튜토리얼·계좌 불러오는 중에는 비교하지 않아요)
  if(R.s==='home'&&S.tut==null&&(!connectedAccount||account))checkProgress({key:KEY+'.progress',tier:tier(),stage:()=>$('.ff-stage'),name:id=>STOCKS[id]?.[0]||id});
  const nextHand=$('.battle-hand-row');
@@ -973,8 +1001,9 @@ const A={
  retryOrders:()=>nav({s:'log'}),
 go:s=>{
  if(s==='conf'&&R.s==='home')return nav({s,from:'home'});
+ if((s==='log'||s==='tier')&&S.tut==null)return nav({s,from:R.s==='acct'?'acct':'home'});
  if(s==='trade'&&guidedServer()&&tutorial.step==='start')return tutorialAction('start',()=>advanceTutorial('start'),()=>{S.tut=2;R={s:'trade'}});
- if(s==='home'&&R.s==='home')return;if(s==='map'&&ses){const m=ses.s.id;ses=null;return nav({s,m})}if(s==='trade'&&R.s==='stock')return nav({s,k:R.k,g:R.g,tv:R.tv});nav({s})},back:s=>nav({s,custom:R.custom}),close:()=>{if(orderPending)return;const q=R.quit;delete R.o;delete R.n;delete R.orderError;delete R.done;delete R.quit;delete R.acc;draw();if(q&&ses?.phase==='processing')revealCard(ses)},
+ if(s==='home'&&R.s==='home')return;if(s==='map'&&ses){const m=ses.s.id;ses=null;return nav({s,m})}if(s==='trade'&&R.s==='stock')return nav({s,k:R.k,g:R.g,tv:R.tv});nav({s})},back:s=>nav({s,custom:R.custom}),close:()=>{if(orderPending)return;if(R.s==='order')return nav({s:'home'});const q=R.quit;delete R.o;delete R.n;delete R.orderError;delete R.done;delete R.quit;delete R.acc;draw();if(q&&ses?.phase==='processing')revealCard(ses)},
 leaveTutorial:()=>logout(),
 begin:()=>{if(connectedAccount)return connect();const m=S.market;S=fresh();S.market=m;S.began=true;S.tut=0;nav({s:'home'})},
 soon:()=>toast('공격은 준비 중이에요'),alertd:i=>{if(S.atks?.[i])S.atks[i].seen=true;nav({s:'alertd',i:+i})},retest:f=>nav({s:'self',f}),
@@ -1000,7 +1029,7 @@ held:c=>{
  setTimeout(()=>{const row=[...document.querySelectorAll('.ff-sheet-full .ff-acct-row')].find(el=>el.dataset.a==='stock:'+c);row?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},320);
 },
 tv:t=>{R.tv=t;resetLists();draw();const p=$('.pg');if(p)p.scrollTop=0},
-quick:v=>{const [o,c]=v.split(':');A.stock(c,o)},
+quick:v=>{const [o,c]=v.split(':');if(R.s==='home'&&S.tut==null&&S.hold[c])return homeOrder(c,o);A.stock(c,o)},
 kind:k=>{resetLists();shopUp=false;nav({s:'stock',k,tv:'buy'})},
 unpick:()=>{if(orderPending||S.tut!=null||R.done||!R.c)return;nav({s:'stock',k:R.k??STOCKS[R.c][1],g:R.g,tv:R.tv,from:R.from})},
 shopUp:()=>{if(Date.now()-shopDragEnd>300)setShopUp(!shopUp)},
@@ -1107,6 +1136,8 @@ document.addEventListener('click',e=>{const j=e.target.closest('[data-j]');if(j)
  }
  if(R.s==='stock'&&R.c&&e.target.closest('.shop-detail>.ff-village')){A.unpick();return}
  const inStreet=mountedStreet?.root.contains(e.target);
+ // 학습·전투 마을의 건물을 누르면 업종과 종목 이름을 보여 줘요(끌어 넘긴 직후의 클릭은 빼요).
+ if(inStreet&&e.detail&&['map','ses','battle'].includes(R.s)&&S.tut==null&&Date.now()-swipedAt>300&&!e.target.closest('[data-a]')){mountedStreet.inspect?.(e);return}
  const mapTap=inStreet&&e.detail&&!e.target.closest('.vtag,.vsel,.vmembers');
  const el=mapTap?mountedStreet.pick(e):e.target.closest('[data-a]');
  if(el?.dataset.a&&!el.disabled)act(el);
@@ -1221,8 +1252,9 @@ if(webview){
  document.addEventListener('pointercancel',endDrag);
 }
 // 학습 마을을 좌우로 끌어 넘긴다
+let swipedAt=0;
 {let g;
- const stop=e=>{if(!g||e.pointerId!==g.id)return;const {v,x,dx,run}=g;g=null;if(run!==R||!v.isConnected)return;v.style.transform='';
+ const stop=e=>{if(!g||e.pointerId!==g.id)return;const {v,x,dx,run}=g;g=null;if(dx)swipedAt=Date.now();if(run!==R||!v.isConnected)return;v.style.transform='';
   const s=e.type==='pointerup'&&Math.abs(dx)>48&&STAGES[STAGES.indexOf(sel())-Math.sign(dx)];
   if(s)slide(s.id,dx);else if(dx&&!matchMedia('(prefers-reduced-motion: reduce)').matches)v.animate([{transform:`translateX(${x}px)`},{transform:'none'}],{duration:200,easing:'ease-out'})};
  addEventListener('pointerdown',e=>{const f=e.target.closest('.lrn .ff-village');if(!f||g||S.tut!=null||e.button)return;g={id:e.pointerId,v:f.querySelector('.ff-street'),k:f.getBoundingClientRect().width/f.clientWidth,sx:e.clientX,dx:0,x:0,run:R}});

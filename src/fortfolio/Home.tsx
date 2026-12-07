@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
-import { debugUser, logout } from '../api'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { logout } from '../api'
 import { exitGame } from '../GameExit'
 import { I, cl, sg, swon, won } from './display.ts'
 
@@ -8,6 +8,7 @@ interface HoldingRow {
   name: string
   sector: string
   color: string
+  qty: number
   value: number
   rate: number
   weight: number
@@ -34,6 +35,7 @@ export interface HomeView {
   profitRate: number
   tier: string
   scope: string
+  canLogout: boolean
   holdings: HoldingRow[]
   tutorialHolding?: HoldingRow
 }
@@ -81,10 +83,33 @@ function HomeDialog({ title, body, back, foot, dismiss }: HomeDialogView) {
   )
 }
 
-function HomeHeader({ villageName, alerts, renameVillage }: Pick<HomeView, 'villageName' | 'alerts' | 'renameVillage'>) {
+function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'renameVillage' | 'canLogout'>) {
   const renameDialog = useRef<HTMLDialogElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
   const exitDialog = useRef<HTMLDialogElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  // 메뉴 밖을 누르거나 Esc를 누르면 닫고, 단추로 초점을 돌려줘요.
+  useEffect(() => {
+    if (!menuOpen) return
+    const controller = new AbortController()
+    const close = (focus: boolean) => { setMenuOpen(false); if (focus) menuButton.current?.focus({ preventScroll: true }) }
+    document.addEventListener('pointerdown', event => {
+      const target = event.target as Node
+      if (!menu.current?.contains(target) && !menuButton.current?.contains(target)) close(false)
+    }, { signal: controller.signal, capture: true })
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.stopPropagation(); close(true) }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+      const items = [...menu.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? []]
+      const at = items.indexOf(document.activeElement as HTMLElement)
+      items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+      event.preventDefault()
+    }, { signal: controller.signal, capture: true })
+    menu.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus({ preventScroll: true })
+    return () => controller.abort()
+  }, [menuOpen])
   const name = <><span className="ff-home-emblem"><Icon paths={I.build} size={18} /></span><span>{villageName}</span></>
   return (
     <header className="ff-home-head">
@@ -102,8 +127,22 @@ function HomeHeader({ villageName, alerts, renameVillage }: Pick<HomeView, 'vill
       </h1>
       <div className="ff-home-tools">
         {renameVillage && (
-          <button type="button" className="ff-home-tool" aria-label="게임 종료" aria-haspopup="dialog"
-            onClick={() => exitDialog.current?.showModal()}><Icon paths={I.exit} /></button>
+          <div className="ff-home-menu">
+            <button type="button" ref={menuButton} className="ff-home-tool" aria-label="메뉴" aria-haspopup="menu"
+              aria-expanded={menuOpen} aria-controls="ff-home-menu" onClick={() => setMenuOpen(open => !open)}>
+              <Icon paths={I.dots} />
+            </button>
+            {menuOpen && (
+              <div className="ff-menu" id="ff-home-menu" role="menu" aria-label="메뉴" ref={menu}>
+                <button type="button" role="menuitem" data-a="go:conf"><Icon paths={I.settings} size={18} />마을 설정</button>
+                <button type="button" role="menuitem" data-a="go:log"><Icon paths={I.list} size={18} />거래 내역</button>
+                {canLogout && <button type="button" role="menuitem" onClick={logout}><Icon paths={I.logout} size={18} />로그아웃</button>}
+                <button type="button" role="menuitem" className="ff-menu-exit" onClick={() => { setMenuOpen(false); exitDialog.current?.showModal() }}>
+                  <Icon paths={I.power} size={18} />게임 종료
+                </button>
+              </div>
+            )}
+          </div>
         )}
         <button type="button" className="bell ff-home-tool" data-a="go:alerts"
           aria-label={alerts ? `알림, 새 공격 ${alerts}건` : '알림'}>
@@ -153,8 +192,8 @@ function HomeHeader({ villageName, alerts, renameVillage }: Pick<HomeView, 'vill
   )
 }
 
-function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
-  const { open, holdings, buildingValue, cash, profit, profitRate, tier, scope, tutorialHolding } = view
+function AssetSheet({ view }: { view: HomeView }) {
+  const { open, holdings, buildingValue, cash, profit, profitRate, tier, tutorialHolding } = view
   const total = buildingValue + cash
   const buildingShare = total ? buildingValue / total * 100 : 0
 
@@ -166,7 +205,7 @@ function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
         <div className="ff-sheet-peek">
           <div className="hs-t">
             <span className="l"><small>총자산</small><b>{won(total)}</b></span>
-            <span className="tier">{tier}</span>
+            <button type="button" className="tier" data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기`}>{tier}</button>
           </div>
           <div className="hs-profit">
             <div>
@@ -202,7 +241,7 @@ function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
                   <div className="ff-acct-row" data-a={`stock:${holding.code}`} role="button"
                     tabIndex={0} key={holding.code}>
                     <span className="bar" style={{ background: holding.color }} />
-                    <span className="nm">{holding.name}</span>
+                    <span className="nm"><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></span>
                     <span className="amt num">{won(holding.value)}</span>
                     <span className="meta">{holding.sector} · 비중 <b>{`${holding.weight}%`}</b></span>
                     <span className={`ret num ${cl(holding.rate)}`}>{sg(holding.rate)}</span>
@@ -217,18 +256,6 @@ function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
             </div>
           ) : <span className="mut">보유 종목이 없어요</span>}
         </section>
-        {holdings.length > 0 && (
-          <button type="button" className="row1" data-a="go:self">
-            <Icon paths={I.stress} size={18} />내 마을 스트레스 테스트<Icon paths={I.fwd} size={14} />
-          </button>
-        )}
-        <button type="button" className="row1" data-a="go:log">
-          <Icon paths={I.list} size={18} />거래 내역<Icon paths={I.fwd} size={14} />
-        </button>
-        <button type="button" className="row1" data-a="go:conf">
-          <Icon paths={I.build} size={18} />마을 설정{demo && <small>{scope}</small>}<Icon paths={I.fwd} size={14} />
-        </button>
-        {!demo && !debugUser && <button type="button" className="row1" onClick={logout}>로그아웃</button>}
       </div>
     </div>
   )
@@ -250,7 +277,7 @@ export default function Home({ view, demo, webview }: { view: HomeView; demo: bo
             </nav>
           </>
         )}
-        <AssetSheet view={view} demo={demo} />
+        <AssetSheet view={view} />
         {view.dialog && <HomeDialog {...view.dialog} />}
       </div>
     </>

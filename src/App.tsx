@@ -10,7 +10,7 @@ const demo = new URLSearchParams(location.search).get('demo') === '1'
 export type Frame = { revision: number; webview: boolean; toast: string } & (
   | { kind: 'home'; home: HomeView }
   | { kind: 'markup'; markup: string }
-  | { kind: 'battle'; battle: {header: string; street: string; overlay: string; dialog: string; phase: string} }
+  | { kind: 'battle'; battle: {header: string; street: string; overlay: string; dialog: string; phase: string; mode?: string} }
 )
 
 type Screen = 'checking' | 'offline' | 'enter' | 'app'
@@ -102,9 +102,9 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
               ) : frame.kind === 'battle' ? (
                 <div className="ff-phone" key="battle">
                   {!frame.webview && statusBar}
-                  <div className="ff-battle-part" inert={Boolean(frame.battle.dialog)} dangerouslySetInnerHTML={{ __html: frame.battle.header }} />
-                  <div className="ff-stage ses" data-phase={frame.battle.phase} inert={Boolean(frame.battle.dialog)}>
+                  <div className="ff-stage ses" data-phase={frame.battle.phase} data-mode={frame.battle.mode} inert={Boolean(frame.battle.dialog)}>
                     <div className="ff-village" dangerouslySetInnerHTML={{ __html: frame.battle.street }} />
+                    <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.header }} />
                     <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.overlay }} />
                   </div>
                   <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.dialog }} />

@@ -625,3 +625,92 @@ html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:no
 @keyframes ff-loading-in{from{opacity:0}}
 @keyframes ff-loading-bar{from{transform:translateX(-26.48px)}to{transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce){.ff .ff-loading img,.ff .ff-loading-bar i{animation:none}}
+
+/* ── 2026-12-08 야간 개선: 공통 위쪽 줄 · 홈 메뉴 · 티어 · 학습/전투 분위기와 결과 ── */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* 홈·학습·전투 위쪽 줄: 홈과 같은 둥근 이름표와 단추를 마을 위에 띄워요 */
+.ff-hud{position:absolute;z-index:3;top:8px;inset-inline:10px;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+.ff-hud-btn,.ff-hud-title,.ff-hud-pill{background:var(--panel);color:var(--ink);border:1.5px solid var(--v-edge);box-shadow:0 3px 0 var(--v-side),0 6px 12px rgb(40 62 48 / .14)}
+.ff-hud-btn{flex:none;display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:16px;cursor:pointer;pointer-events:auto}
+.ff-hud-btn svg{stroke-width:2}
+.ff-hud-title{display:flex;align-items:center;gap:8px;min-width:0;min-height:46px;margin:0;padding:0 12px 0 5px;border-radius:16px;font-size:16px;font-weight:800;line-height:1.2;pointer-events:auto}
+.ff-hud-title:not(:has(.ff-hud-emblem)){padding-left:14px}
+.ff-hud-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ff-hud-emblem{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:11px;background:var(--hud-soft,var(--brand-soft));color:var(--hud-ink,var(--brand))}
+.ff-hud-badge{flex:none;padding:3px 8px;border-radius:99px;background:var(--hud-ink,var(--brand));color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:1.2}
+.ff-hud-tools{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
+.ff-hud-pill{min-height:46px;padding:0 16px;border-radius:16px;font-size:14px;font-weight:800;cursor:pointer}
+.ff-hud:is([data-mode=visit],[data-mode=practice]){--hud-soft:#e1ecfb;--hud-ink:#3b6fc2}
+.ff-hud[data-mode=raid]{--hud-soft:#fbe3d3;--hud-ink:#c25c25}
+:is(.ff-hud-btn,.ff-hud-pill):active{translate:0 2px;box-shadow:0 1px 0 var(--v-side)}
+:is(.ff-hud-btn,.ff-hud-pill):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.ff-stage:has(> .ff-hud,> .ff-battle-part > .ff-hud) .scoutc{top:62px}
+/* 방문(학습)·원정(전투): 내 마을과 달리 가장자리에 옅은 색 안개를 둘러요 */
+.ff-stage:is(.lrn,.ses)::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(135% 95% at 50% 42%,transparent 50%,rgb(59 111 194 / .34) 100%)}
+.ff-stage.ses[data-mode=raid]::after{background:radial-gradient(135% 95% at 50% 42%,transparent 46%,rgb(196 92 37 / .38) 100%)}
+[data-ff-time="night"] .ff-stage.ses[data-mode=raid]::after{background:radial-gradient(135% 95% at 50% 42%,transparent 52%,rgb(150 60 20 / .38) 100%)}
+/* 학습: 좌우 화살표 없이 키우마만 시트 위에 */
+.lnav{justify-content:flex-start}
+/* 학습·전투 건물 이름표 */
+.ff .vinfo{position:absolute;z-index:3;margin:0;transform:translate(-50%,-100%);display:grid;justify-items:center;gap:1px;padding:6px 12px 7px;border-radius:14px;background:var(--panel);border:1.5px solid var(--v-edge);box-shadow:0 3px 0 var(--v-side),0 6px 12px rgb(40 62 48 / .16);white-space:nowrap;pointer-events:none;animation:vinfo-in .16s var(--ff-ease-out) both}
+.ff .vinfo small{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--ink-muted)}
+.ff .vinfo small i{width:8px;height:8px;border-radius:3px;background:var(--c)}
+.ff .vinfo b{font-size:14px;font-weight:800;color:var(--ink)}
+@keyframes vinfo-in{from{opacity:0;transform:translate(-50%,calc(-100% + 6px))}}
+@media (prefers-reduced-motion:reduce){.ff .vinfo{animation:none}}
+/* 결과 별: 둥근 두꺼운 별, 가운데 별을 조금 크게. 받은 별은 왼쪽에서 굴러 들어와요 */
+.ff .stars{gap:2px;align-items:flex-end;font-size:inherit;color:inherit}
+.ff .stars i{display:block;width:52px;height:52px}
+.ff .stars i:nth-child(2){width:64px;height:64px;margin-bottom:6px}
+.ff .stars svg{display:block;width:100%;height:100%;overflow:visible}
+.ff .stars .st-b{fill:var(--v-side);stroke:var(--v-side);stroke-width:7;stroke-linejoin:round;transform:translateY(2.5px)}
+.ff .stars .st-f{fill:#e8ece2;stroke:#c9d2c2;stroke-width:3.5;stroke-linejoin:round}
+.ff .stars .st-s{fill:none;stroke:none}
+.ff .stars i.f .st-b{fill:#c8861b;stroke:#c8861b}
+.ff .stars i.f .st-f{fill:#ffc93c;stroke:#e6a21d}
+.ff .stars i.f .st-s{stroke:#fff6d6;stroke-width:3;stroke-linecap:round}
+.ff .stars i.f{animation:star-in .5s cubic-bezier(.2,.9,.3,1.25) calc(.15s + var(--n) * .16s) both}
+@keyframes star-in{from{opacity:0;transform:translateX(-28px) rotate(-70deg) scale(.5)}}
+.ff .stars.still i.f{animation:none}
+@media (prefers-reduced-motion:reduce){.ff .stars i.f{animation:none}}
+/* 결과 요약: 기준 문구 없이 피해율(이겼으면 보상)만 */
+.ff .endk.one{grid-template-columns:1fr}
+.endp .detb{justify-self:center}
+/* 자세히 보기: 오른쪽 위 X, 아래 닫기 없음, 스크롤은 되지만 막대는 숨겨요 */
+.ff .ses .detp header{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;gap:6px}
+.ff .ses .detp header .popt{grid-column:2}
+.ff .ses .detp header .ff-dialog-x{grid-column:3;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:11px;color:var(--ink);cursor:pointer}
+.detp .why ul{scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+.detp .why ul::-webkit-scrollbar{display:none}
+/* 홈 3점 메뉴 */
+.ff-home-menu{position:relative;pointer-events:auto}
+.ff-home-tool[aria-expanded=true]{background:var(--track)}
+.ff .ff-menu{position:absolute;z-index:6;top:calc(100% + 8px);right:0;display:grid;min-width:168px;padding:6px;border-radius:16px;background:var(--panel);border:1.5px solid var(--v-edge);box-shadow:0 4px 0 var(--v-side),var(--shadow-tip);animation:menu-in .14s var(--ff-ease-out) both;transform-origin:top right}
+.ff .ff-menu button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:11px;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer}
+.ff .ff-menu button:is(:hover,:focus-visible){background:var(--track)}
+.ff .ff-menu button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.ff .ff-menu .ff-menu-exit{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 11px 11px;color:#b3261e}
+@keyframes menu-in{from{opacity:0;transform:scale(.94)}}
+@media (prefers-reduced-motion:reduce){.ff .ff-menu{animation:none}}
+.ff-home-tools{align-items:flex-end}
+/* 보유 주수: 종목명 옆 작은 표시 */
+.ff .qty-tag{flex:none;font-size:11px;font-weight:700;color:var(--ink-muted);font-variant-numeric:tabular-nums}
+.ff .ff-acct-row .nm{display:flex;align-items:baseline;gap:6px;min-width:0}
+.ff .ff-acct-row .nm>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ff .ff-street .vmembers .own-i .qty-tag{margin-left:-2px}
+/* 티어: 누르면 설명과 순위 */
+.ff .hs button.tier{cursor:pointer;font-family:inherit}
+.ff .hs button.tier:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tier-now{display:flex;align-items:center;gap:12px;padding-bottom:6px}
+.tier-now .tier{flex:none;padding:6px 14px;border:1.5px solid #e3c06a;border-radius:99px;background:#ffedb8;color:#6a4b06;font-size:14px;font-weight:800;box-shadow:0 2px 0 #e3c06a}
+.tier-now>span:last-child{display:grid;line-height:1.25}.tier-now small{font-size:11px;color:var(--ink-muted)}.tier-now b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.tier-desc{margin:0;font-size:13px;line-height:1.55;color:var(--ink)}
+.tier-me{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:99px;background:var(--brand-soft);color:var(--brand);font-size:10.5px;font-weight:800}
+/* 홈 주문 팝업 */
+.order-own{margin:0 0 8px;font-size:13px;color:var(--ink-muted)}.order-own b{color:var(--ink)}
+/* 시작 화면: 휴대폰에서는 마을을 안전 영역(노치·홈 막대) 밑까지 깔고, 로고와 버튼은 안전 영역 안쪽에서 위아래 같은 여백을 둬요.
+   의도한 흐림은 시작 화면의 위·아래 띠뿐이에요. */
+[data-webview] #wrap:has(.ff-launch){padding:0}
+.ff-launch{--launch-gap:clamp(22px,4.6dvh,44px)}
+.ff .ff-launch-head{padding:calc(env(safe-area-inset-top) + var(--launch-gap)) 0 8px}
+.ff .ff-launch-copy{inset:auto 28px calc(env(safe-area-inset-bottom) + var(--launch-gap))}

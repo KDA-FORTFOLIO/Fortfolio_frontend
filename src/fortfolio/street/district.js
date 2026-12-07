@@ -90,13 +90,16 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       // Keep the battle's safe area fixed across selection, processing and results.
       const launchHead = layout === 'launch' && stage.querySelector('.ff-launch-head');
       const launchCopy = layout === 'launch' && stage.querySelector('.ff-launch-copy');
+      // 학습·전투는 위쪽 둥근 줄(.ff-hud)이 마을 위에 떠 있어요. 그 아래부터 마을을 둬요.
+      const hud = stage?.querySelector(':scope > .ff-hud, :scope > .ff-battle-part > .ff-hud');
+      const below = hud ? hud.offsetTop + hud.offsetHeight + 6 : 0;
       const margins = {
         home: controls ? [header.offsetTop + header.querySelector('h1').offsetHeight + 8, root.clientHeight - controls.offsetTop + 8] : [10, Math.min(height * .55, 225)],
         self: [10, Math.min(height * .55, 225)],
         sample: [10, Math.min(height * .39, 240)],
         launch: [launchHead ? launchHead.offsetHeight - 14 : 20, height - (launchCopy ? launchCopy.offsetTop : height) + 6],
-        learn: [10, Math.min(height * .46, 232)],
-        battle: [54, Math.min(height * .46, 252)],
+        learn: [Math.max(10, below), Math.min(height * .46, 232)],
+        battle: [hud ? below + 48 : 54, Math.min(height * .46, 252)],
         scout: [8, 10],
         product: [12, Math.min(height * .49, 300)],
         // 시트를 위까지 펼치면 마을이 가려져요. 그때도 배치 계산이 남을 자리는 둬요
@@ -111,7 +114,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         const tagged = change != null && !piece;
         const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}"${previewId != null && sprite.id === plan.previewSprite ? ' data-preview' : ''} aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
         const tag=`<span class="vtag ${cl(change)}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${tagged?'':'hidden'}>${tagged?sg(change):''}</span>`;
-        return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>` : `<i role="img" ${attributes}></i>`) + tag;
+        return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>` : `<i role="img" ${attributes.replace(`aria-label="${esc(name)}"`, `aria-label="${esc(name)}, ${esc(SEC[sprite.sector] ?? '')}"`)}></i>`) + tag;
       }).join('');
       if (selectedId) renderHomeLabel();
       return paintCanvas(true);
@@ -260,12 +263,12 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       // 어느 섹터를 눌러도 같은 창: 섹터 이름과 합계 비중, 그 섹터의 종목 목록
       const town = Boolean(stock.town);
       const peers = (town ? stock.members : current.sprites.filter(sprite => !sprite.town && sprite.zone === stock.zone)
-        .map(({id, name, weight, change}) => ({id, name, weight, change}))).slice().sort((x, y) => y.weight - x.weight);
+        .map(({id, name, weight, change, qty}) => ({id, name, weight, change, qty}))).slice().sort((x, y) => y.weight - x.weight);
       const sum = peers.reduce((total, member) => total + member.weight, 0);
       const title = town ? stock.name : SEC[stock.sector];
       frame.insertAdjacentHTML('beforeend', `<button type="button" class="vsel" data-k="${esc(stock.town ?? stock.id)}" style="left:clamp(72px,${mid}%,calc(100% - 72px));top:${top}%">${esc(stock.name)}</button>`);
       const share = m => sum > 0 ? 100 * m.weight / sum : 0;
-      const rows = peers.map(m => `<div class="own"><button type="button" class="own-i" data-a="held:${esc(m.id)}" aria-label="${esc(m.name)} 보유 종목에서 보기"><b>${esc(m.name)}</b><span class="own-w"><i style="--w:${Math.max(4, share(m)).toFixed(0)}%"></i>${Math.round(share(m))}%</span></button><div class="own-b"><button type="button" class="ff-btn ff-btn--buy" data-a="quick:buy:${esc(m.id)}" aria-label="${esc(m.name)} 더 짓기">더 짓기</button><button type="button" class="ff-btn ff-btn--flat" data-a="quick:sell:${esc(m.id)}" aria-label="${esc(m.name)} 팔기">팔기</button></div></div>`).join('');
+      const rows = peers.map(m => `<div class="own"><button type="button" class="own-i" data-a="held:${esc(m.id)}" aria-label="${esc(m.name)} 보유 종목에서 보기"><b>${esc(m.name)}</b>${m.qty ? `<small class="qty-tag">${Number(m.qty).toLocaleString()}주</small>` : ''}<span class="own-w"><i style="--w:${Math.max(4, share(m)).toFixed(0)}%"></i>${Math.round(share(m))}%</span></button><div class="own-b"><button type="button" class="ff-btn ff-btn--buy" data-a="quick:buy:${esc(m.id)}" aria-label="${esc(m.name)} 더 짓기">더 짓기</button><button type="button" class="ff-btn ff-btn--flat" data-a="quick:sell:${esc(m.id)}" aria-label="${esc(m.name)} 팔기">팔기</button></div></div>`).join('');
       root.insertAdjacentHTML('beforeend', `<section class="vmembers" style="--c:var(--sector-${stock.sector})" aria-label="${esc(title)} 종목"><header><i aria-hidden="true"></i><h3>${esc(title)}</h3><span>${Math.round(sum)}%</span></header><div class="vm-list">${rows}</div></section>`);
       // 아래에 더 있으면 하단에 화살표 표시
       const card = root.querySelector('.vmembers');
@@ -351,7 +354,26 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       commitDamage(new Map());
     }
 
-    return {ready, pick, selectHome, scene: snapshot, prepareDamage, resetDamage};
+    // 학습·전투 마을: 건물을 누르면 그 위에 업종과 종목 이름을 잠깐 띄워요. 같은 건물을 다시 누르거나 빈 곳을 누르면 닫혀요.
+    let inspected;
+    function inspect(event) {
+      if (!current || interactive) return false;
+      const tiles = [...layer.querySelectorAll('.ff-vt')].reverse();
+      const hit = tiles.find(tile => {
+        const r = tile.getBoundingClientRect(), x = (event.clientX - r.left) / r.width, y = (event.clientY - r.top) / r.height;
+        return x >= 0 && x < 1 && y >= 0 && y < 1 && scene.hasPixel(current.sprites[tile.dataset.sprite].sprite, x, y);
+      });
+      const shown = frame.querySelector('.vinfo');
+      shown?.remove();
+      const sprite = hit && current.sprites[hit.dataset.sprite];
+      if (!sprite || (shown && inspected === sprite.id)) { inspected = undefined; return Boolean(hit); }
+      inspected = sprite.id;
+      const many = sprite.town ? `${sprite.count}종목` : '';
+      frame.insertAdjacentHTML('beforeend', `<p class="vinfo" role="status" style="--c:var(--sector-${sprite.sector});left:clamp(70px,${sprite.left + sprite.width / 2}px,calc(100% - 70px));top:${Math.max(36, sprite.top + sprite.height * .12)}px"><small><i aria-hidden="true"></i>${esc(SEC[sprite.sector] ?? '')}</small><b>${esc(sprite.town ? many : sprite.name)}</b></p>`);
+      return true;
+    }
+
+    return {ready, pick, selectHome, scene: snapshot, prepareDamage, resetDamage, inspect};
   }
   return {markup,mount};
 }

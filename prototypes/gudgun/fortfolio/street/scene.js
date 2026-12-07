@@ -337,7 +337,7 @@ function foldTowns(stocks) {
     const first = list[0];
     TOWN_CELLS.forEach(([col, row], i) => out.push({
       ...first, id: `town:${zone}#${i}`, town: `town:${zone}`, name: `${first.sectorName ?? zone} 마을`,
-      weight, change, count: list.length, merged: true, members: list.map(({id, name, weight, value, change}) => ({id, name, weight, value, change})), piece: {i, col, row},
+      weight, change, count: list.length, merged: true, members: list.map(({id, name, weight, value, change, qty}) => ({id, name, weight, value, change, qty})), piece: {i, col, row},
     }));
   }
   return out;
