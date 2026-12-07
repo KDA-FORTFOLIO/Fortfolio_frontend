@@ -166,3 +166,6 @@ details.battle-panel[open] { padding-bottom: 12px; }
 }
 
 .server-scout-street{position:relative;min-height:230px;overflow:hidden;border-radius:14px}
+.battle-scout-actions { display: flex; gap: 8px; margin-top: 10px; }
+.battle-scout-actions .ff-btn--pri { flex: 1; }
+.battle-results { display: grid; gap: 8px; justify-items: start; }
