@@ -10,7 +10,7 @@ const NICKNAME = /^[가-힣A-Za-z0-9_]{2,16}$/
 const PIN = /^[0-9]{4}$/
 const ERRORS: Record<number, string> = {
   401: '이미 쓰는 닉네임이거나 PIN이 틀렸어요',
-  422: '닉네임은 한글·영문·숫자·_ 2–16자, PIN은 숫자 4자리예요',
+  422: '닉네임은 2~16자의 한글·영문·숫자·밑줄(_), PIN은 숫자 4자리예요',
   429: '잠시 후 다시 시도해 주세요',
 }
 
@@ -78,11 +78,11 @@ export default function EnterScreen({ onEnter }: { onEnter: (entered: Entered) =
             <input aria-label="PIN 숫자 4자리" placeholder="PIN 숫자 4자리" value={pin} maxLength={4}
               type="password" inputMode="numeric" autoComplete="current-password"
               onChange={e => { setPin(e.target.value.replace(/[^0-9]/g, '')); setError('') }} />
-            <span className="dots" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} className={i < pin.length ? 'f' : undefined} />)}</span>
+            {pin && <span className="dots" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} className={i < pin.length ? 'f' : undefined} />)}</span>}
           </label>
           {error
             ? <span className="enter-err" id="enter-note" role="alert">{error}</span>
-            : <span className="mut" id="enter-note">닉네임은 한글·영문·숫자·_ 2–16자</span>}
+            : <span className="mut" id="enter-note">닉네임은 2~16자, 한글·영문·숫자·밑줄(_)만 쓸 수 있어요</span>}
           <button type="submit" className="ff-btn ff-btn--pri" disabled={!valid || sending}>입장</button>
         </form>
       </Gate>
