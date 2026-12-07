@@ -1,6 +1,6 @@
 import '../../../prototypes/gudgun/fortfolio/street/scene.js';
 import atlas from '../../../prototypes/gudgun/fortfolio/street/village-buildings.png?url';
-import house from '../../../prototypes/gudgun/fortfolio/street/house-yard.png?url';
+import house from '../../../prototypes/gudgun/fortfolio/street/house-yard-kiwoom.png?url';
 import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
 import {cl, esc, sg} from '../display.ts';
 import {SEC} from '../data.js';

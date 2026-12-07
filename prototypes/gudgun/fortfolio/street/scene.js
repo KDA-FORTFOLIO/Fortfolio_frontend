@@ -338,10 +338,10 @@ const C = {
 const atlas = new Image();
 const cars = new Image();
 const houseArt = new Image();
-// 굳건주식(튜토리얼 집)은 원본 마을의 house-yard.png를 그대로 쓴다.
+// 굳건주식(튜토리얼 집)은 키움 거리 색감에 맞춘 house-yard-kiwoom.png를 쓴다.
 const HOUSE = {w: 388, h: 295, ax: 194, ay: 198, scale: .78};
 let ready, resolveDamage;
-function loadArt(atlasUrl = 'street/village-buildings.png', carsUrl = 'street/cars.png', damageUrl, houseUrl = 'street/house-yard.png') {
+function loadArt(atlasUrl = 'street/village-buildings.png', carsUrl = 'street/cars.png', damageUrl, houseUrl = 'street/house-yard-kiwoom.png') {
   resolveDamage = damageUrl;
   atlas.src = atlasUrl;
   cars.src = carsUrl;
