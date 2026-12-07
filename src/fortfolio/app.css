@@ -336,3 +336,17 @@ html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:no
 .vsel{all:unset;position:absolute;z-index:4;transform:translate(-50%,-100%);display:flex;align-items:center;height:22px;padding:0 10px;border-radius:99px;background:#fff;box-shadow:var(--shadow-hud);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);cursor:pointer}
 .vsel::after{content:"";position:absolute;inset:-10px -4px}
 .vsel:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* 전체 화면 대신 마을 위에 뜨는 가운데 팝업(마을이 크는 법, 마을 이름·공개, 마을 설정) */
+.ff-dialogstage{position:relative;flex:1;min-height:0}
+.ff-dialogstage .ff-village{position:absolute;inset:0}
+.ff-dialogstage .scrim{z-index:4}
+.ff .ff-pop.ff-dialog{left:16px;right:16px;top:50%;max-height:calc(100% - 156px);grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:14px 14px 12px;border-radius:20px;overflow:hidden;z-index:5}
+.ff-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ff-dialog h3{margin:0;font-size:16px}
+.ff-dialog-x{all:unset;box-sizing:border-box;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--track);color:var(--ink-muted);font-size:13px;cursor:pointer}
+.ff-dialog-x:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ff-dialog-body{min-height:0;overflow:auto;scrollbar-width:none;display:grid;gap:10px;align-content:start}
+.ff-dialog-foot{display:grid}
+.ff-dialog .ff-card2{padding:0;background:none;box-shadow:none;border:0;gap:6px}
+.ff-dialog .ff-card2 h4{margin:0 0 2px}

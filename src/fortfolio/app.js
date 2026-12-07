@@ -218,6 +218,8 @@ const brand=webview?'':'FortFolio';
 const pg=(t,back,b,f='',cls='')=>host(t,back)+`<div class="pg ${cls}">${b}</div>`+(f?`<div class="pf">${f}</div>`:'');
 const st=(t,back,v,inn,cls='')=>host(t,back)+`<div class="ff-stage ${cls}"><div class="ff-village">${v}</div>${inn}</div>`;
 const pop=(b,close='close',x='')=>`<div class="scrim" data-a="${close}"></div><div class="ff-popsheet ${x}" role="dialog" aria-modal="true">${b}</div>`;
+// 전체 화면 대신 마을 위에 뜨는 가운데 팝업. 위아래로 마을이 보여요.
+const dialog=(title,close,body,foot='')=>`<div class="ff-stage ff-dialogstage"><div class="ff-village" aria-hidden="true">${myVillage({layout:'home'})}</div><div class="scrim" ${close?`data-a="${close}"`:''}></div><section class="ff-pop ff-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h3>${esc(title)}</h3>${close?`<button type="button" class="ff-dialog-x" data-a="${close}" aria-label="닫기">✕</button>`:''}</header><div class="ff-dialog-body">${body}</div>${foot?`<div class="ff-dialog-foot">${foot}</div>`:''}</section></div>`;
 const card=(h,b)=>`<section class="ff-card2">${h?`<h4>${h}</h4>`:''}${b}</section>`;
 const ln=(a,b,c,d,act)=>`<${act?'button type="button"':'div'} class="ln" ${act?`data-a="${act}"`:''}><span><b>${a}</b>${b?`<small>${b}</small>`:''}</span><span>${c}${d||''}</span></${act?'button':'div'}>`;
 const kv=o=>`<div class="kv2">${o.map(([a,b,c])=>`<span>${a}<b class="${c||''}">${b}</b></span>`).join('')}</div>`;
@@ -445,10 +447,10 @@ V.stock=()=>{
 V.log=()=>pg('거래 내역','go:acct',card('',S.log.length?`<div>${S.log.map(l=>ln(`${l.n} ${l.q}주`,l.t,`<b>${won(l.a)}</b>`,l.pl!=null?`<small class="${cl(l.pl)}">실현 ${swon(l.pl)}</small>`:'')).join('')}</div>`:'<span class="mut">거래 내역이 없어요</span>'));
 const demoLog=V.log;
 V.log=()=>connectedAccount?pg('거래 내역','go:acct',card('',safeOrders.busy?'거래를 불러오는 중이에요':safeOrders.error?btn('다시 불러오기','retryOrders'):safeOrders.rows?.map(row=>ln(esc(row.name),row.side==='buy'?'매수':'매도',won(Number(row.amount)),`<small>${Number(row.quantity)}주</small>`)).join('')||'거래 내역이 없어요')):demoLog();
-const demoConf=()=>pg('마을 이름·공개',R.first?'':'go:acct',card('마을 이름',`<div class="nmf"><input id="nm" maxlength="12" value="${esc(S.name)}" aria-label="마을 이름">${btn('다른 이름','rename','flat ff-btn--sm')}</div>`)+card('공개',`<div class="opts">${['전체 공개','친구 공개','비공개'].map(x=>`<button type="button" class="opt" data-a="scope:${x}" aria-pressed="${S.scope===x}">${x}</button>`).join('')}</div><span class="mut">종목과 비중만 보여요. 금액은 보이지 않아요</span>`),btn(R.first?'마을로 가기':'저장','confok'));
+const demoConf=()=>dialog('마을 이름·공개',R.first?'':'go:acct',card('마을 이름',`<div class="nmf"><input id="nm" maxlength="12" value="${esc(S.name)}" aria-label="마을 이름">${btn('다른 이름','rename','flat ff-btn--sm')}</div>`)+card('공개',`<div class="opts">${['전체 공개','친구 공개','비공개'].map(x=>`<button type="button" class="opt" data-a="scope:${x}" aria-pressed="${S.scope===x}">${x}</button>`).join('')}</div><span class="mut">종목과 비중만 보여요. 금액은 보이지 않아요</span>`)+lightPanel(),btn(R.first?'마을로 가기':'저장','confok'));
 const lightPanel=()=>card('마을 낮·밤',`<div class="opts">${Object.entries(lightModes).map(([mode,label])=>
  btn(label,'vlight:'+mode,'flat',`aria-pressed="${mode===villageLight}"`)).join('')}</div>`);
-V.conf=()=>connectedAccount?pg('마을 설정','go:acct',lightPanel()):demoConf().replace('</div><div class="pf">',lightPanel()+'</div><div class="pf">');
+V.conf=()=>connectedAccount?dialog('마을 설정','go:acct',lightPanel()):demoConf();
 // 내 마을 스트레스 테스트
 const CK=Object.keys(CARD);
 const battleCardSector={chip:'it',oil:'energy',rate:'finance',fx:'finance',crisis:'finance',virus:'health',china:'materials',ad:'media',drug:'health',order:'industrial'};
@@ -608,7 +610,7 @@ function currentGuide(){
  }
  return TUT[S.tut];
 }
-V.recap=()=>pg('마을이 크는 법','',`<div class="loop">${[['learn','1. 학습에서 이겨요','카드로 마을을 흔들고 현금을 받아요'],['store','2. 건물을 지어요','상점에서 주식을 사면 마을에 건물이 생겨요'],['crown','3. 총자산을 키워요','건물과 현금이 늘면 티어가 올라요']].map(x=>`<div><i>${ic(I[x[0]])}</i><span><b>${x[1]}</b><small>${x[2]}</small></span></div>`).join('')}</div>`,btn('알겠어요','recapok'));
+V.recap=()=>dialog('마을이 크는 법','',`<div class="loop">${[['learn','1. 학습에서 이겨요','카드로 마을을 흔들고 현금을 받아요'],['store','2. 건물을 지어요','상점에서 주식을 사면 마을에 건물이 생겨요'],['crown','3. 총자산을 키워요','건물과 현금이 늘면 티어가 올라요']].map(x=>`<div><i>${ic(I[x[0]])}</i><span><b>${x[1]}</b><small>${x[2]}</small></span></div>`).join('')}</div>`,btn('알겠어요','recapok'));
 function tutNext(){S.tut++;const t=TUT[S.tut];if(t&&t[0]!==R.s)R={s:t[0]};save();draw()}
 // 새로고침해도 튜토리얼은 하던 단계에서 이어간다
 function resume(){const t=S.tut;if(!TUT[t]){S.tut=null;S.began=true;R={s:'home'};return}
