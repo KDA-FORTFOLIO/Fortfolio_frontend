@@ -103,7 +103,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;
         const tagged = change != null && !piece;
-        const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}" aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
+        const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}"${previewId != null && sprite.id === plan.previewSprite ? ' data-preview' : ''} aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
         const tag=`<span class="vtag ${cl(change)}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${tagged?'':'hidden'}>${tagged?sg(change):''}</span>`;
         return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>` : `<i role="img" ${attributes}></i>`) + tag;
       }).join('');

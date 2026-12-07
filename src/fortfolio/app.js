@@ -253,6 +253,16 @@ function villagePlan(positions,hit){
   });
   const active=[...new Set(holdings.map(h=>h.sector))];
   const seats=(S.seats||[]).map(sector=>active.includes(sector)?sector:null);
+  // 전량 매도로 비어 버린 자리는, 그보다 먼 자리의 업종이 가장 가까운 것부터 옮겨 와 채워요.
+  const closeness=i=>[4,0,1,2,3,6,5,7,8,9][i]??i;
+  const vacated=seats.flatMap((sector,i)=>sector==null&&S.seats?.[i]!=null?[i]:[]).sort((x,y)=>closeness(x)-closeness(y));
+  for(const spot of vacated){
+   let far=-1;
+   seats.forEach((sector,i)=>{if(sector!=null&&(far<0||closeness(i)>closeness(far)))far=i});
+   if(far<0||closeness(far)<=closeness(spot))break;
+   seats[spot]=seats[far];seats[far]=null;
+  }
+  while(seats.length&&seats.at(-1)==null)seats.pop();
   for(const sector of active)if(!seats.includes(sector)){
    const vacancy=seats.indexOf(null);
    if(vacancy<0)seats.push(sector);else seats[vacancy]=sector;
@@ -358,12 +368,15 @@ function shopFirm(c){
 }
 function productVillage(k){
  const selected=R.c&&STOCKS[R.c];
- if(selected&&!S.hold[R.c]&&!R.done){
+ // 보유 내역을 불러오지 못했으면 예시 마을을 내 마을처럼 보여주지 않아요.
+ if(connectedAccount&&S.tut==null&&!account)return '<p class="ff-st-error" role="alert">내 마을을 불러오지 못했어요</p>';
+ if(selected&&!R.done&&(!S.hold[R.c]||S.tut==null)){
+  const owned=S.hold[R.c];
   const price=S.px[R.c]??selected[2];
   const value=price>0?price*(R.n??1):1_000_000;
-  const plan=villagePlan({...S.hold,[R.c]:{v:value}});
+  const plan=villagePlan(owned?S.hold:{...S.hold,[R.c]:{v:value}});
   return streetMarkup({...plan,cash:S.cash,layout:'product-preview',previewId:R.c})
-   +`<span class="ff-vtag">${esc(selected[0])} 미리보기</span>`;
+   +`<span class="ff-vtag">${esc(selected[0])} ${owned?num(owned.q)+'주':'미리보기'}</span>`;
  }
  const holdings=held();
  const owned=selected?holdings.filter(h=>h.k===R.c):holdings.filter(h=>h.s===k&&h.k!=='gk');
