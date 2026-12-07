@@ -633,12 +633,13 @@ function coach(){
  cancelAnimationFrame(guideFrame);
  const t=currentGuide(),ph=$('.ff-phone');
  if(!ph)return;
- ph.querySelectorAll('.spot,.coach,.tutorial-footer,.tutorial-error').forEach(el=>el.remove());
+ ph.querySelectorAll('.spot,.coach,.tutorial-footer,.tutorial-error,.tutorial-skip').forEach(el=>el.remove());
  if(guidedServer()){
   if(!orderPending)ph.insertAdjacentHTML('beforeend','<div class="tutorial-footer"><button type="button" class="tutorial-exit" data-a="leaveTutorial">나중에 이어하기</button></div>');
   if(tutorialError)ph.insertAdjacentHTML('beforeend',`<div class="tutorial-error" role="alert">${esc(tutorialError)}${btn('단계 다시 확인','begin')}</div>`);
   if(orderPending||tutorialError)return;
  }
+ if(!guidedServer()&&S.tut!=null&&TUT[S.tut]?.[0]!=='recap')ph.insertAdjacentHTML('beforeend','<button type="button" class="tutorial-skip" data-a="skipTutorial">건너뛰기</button>');
  if(!t||t[0]!==R.s||(R.s==='ses'&&ses?.phase==='processing'))return;
  ph.insertAdjacentHTML('beforeend',`<div aria-hidden="true" class="spot${t[4]?'':' do'}${t[0]==='recap'?' lite':''} none"></div>`);
  if(t[2])ph.insertAdjacentHTML('beforeend',`<div class="coach" aria-live="polite">${km(t[3])}<div>${t[2]}${t[4]?'<em>화면을 누르면 다음</em>':''}</div></div>`);
@@ -790,7 +791,8 @@ restartStage:()=>{if(ses?.phase==='end')startSes(ses.s.id)},
 again:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;if(Object.keys(ses.used).length>=ses.cards.length)return;mountedStreet?.resetDamage();Object.assign(ses,{phase:'pick',card:null,result:null,line:ses.s.tip});draw();$('[data-a^="pick:"]')?.focus()},
 finish:()=>{if(ses?.server&&ses.phase==='show'){ses.phase='end';draw();return}if(!ses||!['pick','show'].includes(ses.phase)||!Object.keys(ses.used).length||R.quit)return;ses.phase='end';draw();$('.ses [data-a="claim"],.ses [data-a="prac"],.ses .ff-popsheet [data-a="again"]')?.focus()},
 claim:()=>{if(ses?.phase!=='end'||R.quit)return;const s=ses.s,n=stars(s,best()[1]),f=S.done[s.id]==null,b=tier();if(n){S.done[s.id]=Math.max(S.done[s.id]||0,n);if(f&&!connectedAccount){S.cash+=REWARD;tick()}}ses=null;nav({s:'map',m:s.id});if(f&&n&&!connectedAccount)toast('보상을 받았어요',tier()!==b?`${tier()} 티어!`:'+'+won(REWARD))},
-prac:()=>{if(ses?.server&&ses.phase==='end'){ses=null;return nav({s:'home'})}if(ses?.s!==PRACTICE||ses.phase!=='end')return;S.cash+=1e7;S.px.gk=11000;ses=null;nav({s:'home'})},recapok:()=>{S.tut=null;nav(connectedAccount?{s:'home'}:{s:'conf',first:1})},
+prac:()=>{if(ses?.server&&ses.phase==='end'){ses=null;return nav({s:'home'})}if(ses?.s!==PRACTICE||ses.phase!=='end')return;S.cash+=1e7;S.px.gk=11000;ses=null;nav({s:'home'})},skipTutorial:()=>{if(connectedAccount)return;const m=S.market;S=fresh();S.market=m;S.began=true;S.cash=1e7;ses=null;clearTimeout(timer);save();nav({s:'home'})},
+recapok:()=>{S.tut=null;nav(connectedAccount?{s:'home'}:{s:'conf',first:1})},
 };
 // 결과는 한 카드에 한 번 만들어요. 그림이 준비되는 동안에도 직전 건물은 그대로예요.
 async function playCard(){
@@ -836,6 +838,8 @@ document.addEventListener('click',e=>{const j=e.target.closest('[data-j]');if(j)
   if(control){act(control);return}
   if(tutorialError)return;
  }
+ const skip=e.target.closest('.tutorial-skip');
+ if(skip){act(skip);return}
  const step=currentGuide(),t=R.s===step?.[0]?step:null;
  if(R.s==='ses'&&S.tut!=null&&ses?.phase==='processing')return;
  if(t){

@@ -115,11 +115,11 @@ function AssetSheet({ view, demo }: { view: HomeView; demo: boolean }) {
   )
 }
 
-export default function Home({ view, demo }: { view: HomeView; demo: boolean }) {
+export default function Home({ view, demo, webview }: { view: HomeView; demo: boolean; webview: boolean }) {
   return (
     <>
-      <div className="ff-host">FortFolio{demo && <span className="r">게임 모드</span>}</div>
-      <div className="ff-stage">
+      {!webview && <div className="ff-host">FortFolio{demo && <span className="r">게임 모드</span>}</div>}
+      <div className="ff-stage ff-home-stage">
         <div className="ff-village" dangerouslySetInnerHTML={{ __html: view.village }} />
         {!view.open && (
           <>

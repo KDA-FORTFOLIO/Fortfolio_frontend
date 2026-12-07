@@ -339,9 +339,10 @@ const atlas = new Image();
 const cars = new Image();
 const houseArt = new Image();
 // 굳건주식(튜토리얼 집)은 키움 거리 색감에 맞춘 house-yard-kiwoom.png를 쓴다.
+const HOUSE_URL = 'street/house-yard-kiwoom.png';
 const HOUSE = {w: 388, h: 295, ax: 194, ay: 198, scale: .78};
 let ready, resolveDamage;
-function loadArt(atlasUrl = 'street/village-buildings.png', carsUrl = 'street/cars.png', damageUrl, houseUrl = 'street/house-yard-kiwoom.png') {
+function loadArt(atlasUrl = 'street/village-buildings.png', carsUrl = 'street/cars.png', damageUrl, houseUrl = HOUSE_URL) {
   resolveDamage = damageUrl;
   atlas.src = atlasUrl;
   cars.src = carsUrl;
@@ -2254,7 +2255,7 @@ const hasPixel = (sprite, x, y) => {
   g.drawImage(art, Math.floor(sprite.sx + x * sprite.sw), Math.floor(sprite.sy + y * sprite.sh), 1, 1, 0, 0, 1, 1);
   return g.getImageData(0, 0, 1, 1).data[3] > 96;
 };
-return {layout, paint, paintReady, preload, damageFrame, damageLevel, hasPixel, loadArt, BOUNDS, ATLAS, FOOT};
+return {layout, paint, paintReady, preload, damageFrame, damageLevel, hasPixel, loadArt, BOUNDS, ATLAS, FOOT, HOUSE_URL};
 })();
 
 globalThis.KiwoomStreet = KiwoomStreet;

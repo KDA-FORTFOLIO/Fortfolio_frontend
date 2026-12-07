@@ -1,6 +1,6 @@
 import '../../../prototypes/gudgun/fortfolio/street/scene.js';
 import atlas from '../../../prototypes/gudgun/fortfolio/street/village-buildings.png?url';
-import house from '../../../prototypes/gudgun/fortfolio/street/house-yard-kiwoom.png?url';
+import tutorialHouse from '../../../prototypes/gudgun/fortfolio/street/house-yard-kiwoom.png?url';
 import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
 import {cl, esc, sg} from '../display.ts';
 import {SEC} from '../data.js';
@@ -8,10 +8,11 @@ import {mountHomeCamera} from './home-camera.js';
 import {ZONES, damageState, levelFor} from './layout.js';
 
 export const approvedAtlas = atlas;
+export { tutorialHouse };
 const scene = globalThis.KiwoomStreet;
 const damageUrls = import.meta.glob('../../../docs/building-damage/frames/*/{minor,moderate,severe}.png', {eager:true,query:'?url',import:'default'});
 const damageUrl = ({sector,level,damage}) => damageUrls[`../../../docs/building-damage/frames/${sector}-${level}/${damage}.png`];
-scene.loadArt(atlas, cars, damageUrl, house);
+scene.loadArt(atlas, cars, damageUrl, tutorialHouse);
 export const approvedBounds = scene.BOUNDS;
 const zone = sector => ({it:'tech', industrial:'industry'})[sector] ?? sector;
 const damageTint = {normal:0, minor:1, moderate:2, severe:3};

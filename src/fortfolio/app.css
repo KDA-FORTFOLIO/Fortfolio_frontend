@@ -3,7 +3,7 @@
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:#e6e8ee;color:var(--ink);font-family:var(--font-sans)}
 #side{position:fixed;left:16px;top:16px;width:150px;display:grid;gap:6px;z-index:9}#side b{font-size:12px;margin-top:8px}#side button{border:0;border-radius:9px;background:#fff;padding:9px 12px;text-align:left;font:inherit;font-size:13px;color:inherit;cursor:pointer}#side button[aria-pressed=true]{background:var(--ink);color:#fff}
 #wrap{min-height:100%;display:grid;place-items:center;padding:12px 12px 12px 178px}#app{zoom:var(--z,1.4)}
-@media(max-width:560px){#side{position:static;width:auto;display:flex;flex-wrap:wrap;padding:8px;gap:4px}#side b{display:none}#wrap{padding:8px}}
+@media(max-width:560px){:root{--z:1}#side{position:static;width:auto;display:flex;flex-wrap:wrap;padding:8px;gap:4px}#side b{display:none}#wrap{padding:8px}}
 [data-webview] #side,[data-webview] .ff-phone .sb{display:none}
 [data-webview] body{overflow:hidden;overscroll-behavior:none;background:var(--surface);-webkit-text-size-adjust:100%}
 [data-webview] #wrap{
@@ -11,7 +11,48 @@
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 [data-webview] :is(#app,.ff,.ff-phone){width:100%;height:100%}
-[data-webview] #app{zoom:1}
+[data-webview] #app { position: relative; zoom: 1; }
+.game-exit {
+ display: grid;
+ justify-items: end;
+}
+.game-exit--dock {
+ margin-block-end: var(--space-3);
+}
+/* 제목 줄 오른쪽에 이미 내용이 있으면 종료 버튼 자리를 비워 둬요. */
+[data-webview] #app:has(> .game-exit--dock) .ff-host:has(.r){padding-inline-end:68px}
+/* 튜토리얼에서는 종료 대신 건너뛰기만 둬요. */
+[data-webview] #app:has(.spot, .tutorial-footer, .tutorial-error) .game-exit--dock { display: none; }
+[data-webview] .game-exit--dock {
+ position: absolute;
+ z-index: 31;
+ inset-block-start: 8px;
+ inset-inline-end: 10px;
+ margin: 0;
+}
+.game-exit-button {
+ min-width: 0;
+ min-height: 32px;
+ padding-inline: 12px;
+ border: 0;
+ border-radius: var(--radius-pill);
+ background: rgba(12,16,34,.55);
+ color: #fff;
+ font: 700 12px/1 var(--font-sans);
+ backdrop-filter: blur(6px);
+ cursor: pointer;
+}
+.ff-phone.game-ended {
+ display: grid;
+ place-content: center;
+ justify-items: center;
+ gap: var(--space-6);
+ padding: var(--space-6);
+ background: var(--surface);
+ text-align: center;
+}
+.game-ended h1 { margin: 0; font-size: 20px; }
+.game-ended a { text-decoration: none; }
 [data-webview] .ff-phone{border:0;border-radius:0}
 [data-webview] .ff :is(button,[role=button]){touch-action:manipulation;-webkit-user-select:none;user-select:none}
 [data-webview] .ff .ff-sheet-grab{touch-action:none}
@@ -30,10 +71,10 @@
 .toast{position:absolute;z-index:8;left:12px;right:12px;top:58px;padding:12px 14px;border-radius:14px;background:#fff;box-shadow:var(--shadow-tip);font-size:12px;font-weight:700;display:flex;justify-content:space-between;gap:8px;animation:tin .25s var(--ff-ease-out)}@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
 /* 시작 */
 .ff-hero .foot h2{white-space:normal}
-[data-ff-time="night"] .ff-hero .foot p{color:rgba(255,255,255,.78)}
 .ff-phone:has(.bell) .toast{right:60px}.ff-phone:has(.ff-host + .pg) .toast{top:auto;bottom:72px}
 /* 마을 홈 */
 .bell{all:unset;position:absolute;z-index:3;right:10px;top:10px;width:40px;height:40px;border-radius:13px;background:#fff;box-shadow:var(--shadow-hud);display:grid;place-items:center;cursor:pointer}.bell i,.lockb{position:absolute;top:-4px;right:-4px;min-width:17px;border-radius:9px;background:var(--crisis-soft);color:var(--crisis-ink);font-style:normal;font-size:11px;font-weight:700;line-height:17px;text-align:center}
+[data-webview] .ff-home-stage .bell { top: calc(var(--hit-min) + 4 * var(--space-1)); }
 .acts{position:absolute;z-index:2;left:10px;right:10px;bottom:104px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;transition:opacity .2s}.acts button{border:0;padding:0;position:relative;height:56px;border-radius:14px;background:#fff;box-shadow:var(--shadow-hud);display:grid;align-content:center;justify-items:center;gap:3px;font-size:12.5px;font-weight:700;line-height:1.2;color:var(--ink);cursor:pointer}.acts .off{color:var(--ink-muted)}.acts .off small{position:absolute;top:-7px;right:6px;background:var(--ink);color:#fff;border-radius:9px;padding:1px 7px;font-size:10px}
 .hs{--sheet-peek:96px}.ff .hs .ff-sheet-grab{cursor:pointer;gap:6px;padding:7px 14px 8px}.ff .hs .ff-sheet-peek{gap:7px}
 .hs-t{display:flex;align-items:center;justify-content:space-between}.hs-t .l{display:grid;line-height:1.2}.hs-t .l small{font-size:11px;color:var(--ink-muted)}.hs-t .l b{font-size:19px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.tier{padding:4px 10px;border-radius:99px;background:var(--track);font-size:12px;font-weight:700}
@@ -231,6 +272,7 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet){width:332px;h
 .bd{position:relative;display:grid;min-width:0;overflow:hidden;padding:4px 4px 0;border:1px solid var(--line);border-radius:var(--radius-md);background:#fff;box-shadow:0 2px 0 var(--line);color:var(--ink);text-align:left;cursor:pointer;transition:translate .12s var(--ff-ease-out),box-shadow .12s var(--ff-ease-out)}.bd:active{translate:0 1px;box-shadow:none}
 .bd .plot{height:110px;align-items:center;border:1px solid color-mix(in srgb,var(--c) 46%,#fff);border-radius:var(--radius-card);background:color-mix(in srgb,var(--c) 6%,var(--surface-sunken))}.bd .cap{gap:5px;min-height:30px;padding:5px 4px}.bd .cap b{font-size:12px}.bd .sic{width:18px;height:18px;border-radius:6px}.ff .bd .sic svg{width:11px;height:11px}
 .plot{position:relative;isolation:isolate;display:flex;justify-content:center;align-items:flex-end;width:100%}
+.shop-house { width: min(100%, 100px); height: 76px; object-fit: contain; }
 .bart{position:relative;display:block;flex:none;background-repeat:no-repeat}
 .bart::before{content:"";position:absolute;z-index:-1;left:calc(var(--ax) - var(--pw) / 2);top:calc(var(--ay) - var(--pw) / 4);width:var(--pw);height:calc(var(--pw) / 2);background:color-mix(in srgb,var(--c) 24%,#fff);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .cap{display:flex;align-items:center;gap:6px;min-width:0;padding:0 8px}.cap b{font-size:12.5px;font-weight:800;letter-spacing:-.025em;white-space:nowrap}
@@ -281,6 +323,7 @@ html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:no
 
 .tutorial-footer{position:relative;z-index:24;flex:none;display:flex;justify-content:flex-end;padding:2px 10px;background:var(--surface)}
 .tutorial-exit{min-height:36px;padding:0 9px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink);font-size:11px}
+.tutorial-skip{position:absolute;z-index:23;top:8px;right:10px;min-height:32px;padding:0 12px;border:0;border-radius:var(--radius-pill);background:rgba(12,16,34,.55);color:#fff;font:700 12px/1 var(--font-sans);backdrop-filter:blur(6px);cursor:pointer}
 .tutorial-error{position:absolute;z-index:25;top:18%;inset-inline:12px;display:grid;gap:10px;padding:12px;border-radius:var(--radius-md);background:var(--surface);box-shadow:var(--shadow-hud)}
 
 .hs:has(.tutorial-holding){--sheet-peek:126px}

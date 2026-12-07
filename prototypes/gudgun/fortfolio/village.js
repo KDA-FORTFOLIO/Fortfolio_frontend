@@ -56,7 +56,7 @@ function mountVillages(selected){
   const stocks=spec.hold.map(([name,sector,weight,change])=>{
    sector=hasTile(sector)?sector:'etf';
    return {name,sector,weight,change,zone:({it:'tech',industrial:'industry'})[sector]??sector,
-    atlas:TILE[sector],level:weight<10?1:weight<=25?2:3,damage:KiwoomStreet.damageLevel(change)};
+    atlas:TILE[sector],house:stockCodes.get(name)==='gk',level:weight<10?1:weight<=25?2:3,damage:KiwoomStreet.damageLevel(change)};
   });
   const seats=spec.seats?.map(sector=>sector&&(({it:'tech',industrial:'industry'})[sector]??sector));
   const home=!!el.closest('.hom');

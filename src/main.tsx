@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import App, { type Frame } from './App'
+import { GameEnded } from './GameExit'
 import { startFortfolio } from './fortfolio/app.js'
 import './fortfolio/styles/tokens.css'
 import './fortfolio/styles/bundle.css'
@@ -21,4 +22,8 @@ function render(frame?: Frame) {
   flushSync(() => root.render(<App frame={frame} onReady={start} />))
 }
 
-render()
+if (new URLSearchParams(location.search).get('closed') === '1') {
+  root.render(<div id="wrap"><div id="app"><GameEnded /></div></div>)
+} else {
+  render()
+}

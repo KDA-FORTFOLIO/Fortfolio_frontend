@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, debugUser, getMe, getToken, logout } from './api'
 import EnterScreen, { Gate } from './EnterScreen'
+import GameExit from './GameExit'
 import Home, { type HomeView } from './fortfolio/Home'
 import ConnectedBattle from './fortfolio/battle/ConnectedBattle'
 import Battle from './fortfolio/battle/Battle'
@@ -48,6 +49,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
   }, [welcome])
 
   const statusBar = <div className="sb"><span>9:41</span><span>키움</span></div>
+  const webview = document.documentElement.hasAttribute('data-webview')
   return (
     <>
       {screen === 'app' && demo && <nav id="side" aria-label="시제품 바로 가기">
@@ -64,11 +66,12 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
       </nav>}
       <div id="wrap">
         <div id="app">
+          <GameExit dock />
           {screen !== 'app' && (
             <div className="ff">
               <div className="ff-phone">
                 {statusBar}
-                <div className="ff-host">FortFolio</div>
+                {!webview && <div className="ff-host">FortFolio</div>}
                 {screen === 'enter' ? (
                   <>
                     <EnterScreen onEnter={({ nickname, created }) => {
@@ -110,7 +113,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: () => 
               ) : (
                 <div key={frame.kind === 'home' ? frame.revision : frame.kind} className="ff-phone">
                   {!frame.webview && statusBar}
-                  {frame.kind === 'home' ? <Home view={frame.home} demo={demo} />
+                  {frame.kind === 'home' ? <Home view={frame.home} demo={demo} webview={frame.webview} />
                     : demo || frame.practice ? <Battle practice={frame.practice} history={history} record={result => setHistory(previous => [result, ...previous])} />
                     : <ConnectedBattle onSettled={frame.onSettled} />}
                   {frame.toast && <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: frame.toast }} />}
