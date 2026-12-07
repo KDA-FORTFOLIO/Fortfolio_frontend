@@ -1,7 +1,7 @@
 import '../../prototypes/gudgun/fortfolio/learning-hand.js';
 import { CARD, CH, GROUPS, ICON, IMP, K, MIX, MW, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
 import { I, ic, won, swon, r1, sg, cl, esc, r100 } from './display.ts';
-import { learningHoldings, learningResult } from './learning.js';
+import { learningHoldings, learningResult, learningServerResult } from './learning.js';
 import { exampleHoldings } from './street/sample.js';
 import { ZONES } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
@@ -530,15 +530,17 @@ function hand(cards,sel,act,used={},serverCards){
  }});
 }
 // 실제 계정은 서버 카드 48장을 서버에서 내 마을에 적용해요. 데모는 학습용 카드 6장이에요.
-let serverCards=null,selfRun=null;
-const needCards=()=>{if(serverCards)return serverCards;serverCards=getGameCards().then(c=>{serverCards=c;draw()},()=>{serverCards=null;toast('카드를 불러오지 못했어요')});return null};
+let serverCards=null,cardsLoad=null,selfRun=null;
+const loadCards=()=>cardsLoad??=getGameCards().then(c=>serverCards=c,e=>{cardsLoad=null;throw e});
+const needCards=()=>{if(!serverCards)loadCards().then(draw,()=>toast('카드를 불러오지 못했어요'));return serverCards};
+const cardName=c=>serverCards?.find(x=>x.code===c)?.name??CARD[c]?.[0]??'카드';
 async function selfTest(f){
  const res=await stressTest(f,held().map(h=>({symbol:STOCKS[h.k][4]??h.k,name:h.n,weight:h.v})));
  const by=new Map(res.impact_details.map(d=>[d.symbol,d])),row=k=>by.get(STOCKS[k][4]??k);
  selfRun={f,card:serverCards.find(c=>c.code===f),imp:k=>(row(k)?.impact_pct??0)*100,why:k=>row(k)?.reason||'직접 영향이 작아요'};
 }
 const selfHit=()=>connectedAccount?(selfRun?.f===R.f?selfRun.imp:undefined):R.f;
-V.self=()=>{const cards=connectedAccount?needCards():null,list=Array.isArray(cards)?cards:null;
+V.self=()=>{const list=connectedAccount?needCards():null;
  return st('교육용 스트레스 테스트','go:acct',myVillage({layout:'self',hit:R.hit?selfHit():undefined}),R.hit?`<div class="ff-storm"></div><div class="stormkm">${km('worry')}</div>`
   :!connectedAccount?hand(['chip','oil','rate','crisis','virus','china'],R.f,'selfuse'):list?hand(list.map(c=>c.code),R.f,'selfuse',{},list):'<p class="battle-progress" role="status">카드를 불러오는 중이에요</p>','tst'+(R.hit?' shake':''))};
 const weigh=(f,h,imp=x=>impact(f,x[0],x[1]))=>{const m=h.reduce((a,x)=>a+imp(x)*x[2]/100,0),L=h.map(x=>[x[0],x[2]*imp(x)/100]).filter(x=>x[1]<0).sort((a,b)=>a[1]-b[1]),top=L[0];if(!top)return {m,html:''};const row=h.find(x=>x[0]===top[0]),tw=row[2],w=R.w??Math.round(tw),ti=imp(row),m2=tw>99.9?m*(w/100):(m-tw*ti/100)*(100-w)/(100-tw)+w*ti/100;return {m,top,share:Math.round(top[1]/L.reduce((a,x)=>a+x[1],0)*100),html:card('비중을 바꾸면',`<label>${top[0]} <b id="sw">${w}%</b><input type="range" id="selfw" min="0" max="${Math.round(tw)}" value="${w}" aria-label="${top[0]} 비중"></label>${kv([['지금',sg(m),cl(m)],['바꾼 뒤',`<span id="sm">${sg(m2)}</span>`,cl(m2)]])}<span class="mut">줄인 만큼 ${tw>99.9?'현금으로':'나머지 종목에'} 나눈 모의 계산이에요. 투자 권유가 아니에요</span>`)}};
@@ -575,14 +577,19 @@ function talk(s,f){const w={};s.hold.forEach(h=>Object.entries(mixOf(h[0],h[1]))
  if(!a)return [`<b>${josa(SEC[up],'은','는')} 올랐어요(${sg(v(up))}).</b> ${why(up)}`];
  const b=f===s.best&&s.aha?s.aha:d<10&&v(m)<=-15?`그래도 비중이 ${Math.round(w[m])}%라 마을은 버텼어요.`:!o?'건물이 모두 같은 업종이라 함께 맞았어요.':v(o)>0?`${josa(SEC[o],'은','는')} 오히려 올랐어요(${sg(v(o))}). ${why(o)}`:!v(o)?`${josa(SEC[o],'은','는')} 영향이 없었어요.`:v(o)>v(m)?`${josa(SEC[o],'은','는')} 덜 맞았어요(${sg(v(o))}).`:'';
  return b?[a,b]:[a]}
+function serverDeal(s){const seed=s.id==='p'?3:s.id,all=serverCards.map(c=>c.code),fav=all.filter(c=>serverCardKey(c)===s.best),cards=fav.length?[fav[seed%fav.length]]:[];
+ for(let i=0;cards.length<6;i++){const c=all[(seed*7+i*11)%all.length];if(!cards.includes(c))cards.push(c)}
+ const at=seed%6;[cards[0],cards[at]]=[cards[at],cards[0]];return cards}
 function startSes(id,resuming=false){const s=id==='p'?PRACTICE:STAGES.find(x=>x.id==id);
- const rest=CK.filter(c=>c!==s.best),seed=s.id==='p'?3:s.id;let cards=[s.best];if(s.id==='p')cards=['chip','oil','rate','virus','china','ad'];else{for(let i=0;cards.length<6;i++){const c=rest[(seed*3+i)%rest.length];cards.push(c)}const at=seed%6;[cards[0],cards[at]]=[cards[at],cards[0]]}
+ if(connectedAccount&&!serverCards){loadCards().then(()=>startSes(id,resuming),()=>toast('카드를 불러오지 못했어요'));return}
+ const rest=CK.filter(c=>c!==s.best),seed=s.id==='p'?3:s.id;let cards=[s.best];if(connectedAccount)cards=serverDeal(s);else if(s.id==='p')cards=['chip','oil','rate','virus','china','ad'];else{for(let i=0;cards.length<6;i++){const c=rest[(seed*3+i)%rest.length];cards.push(c)}const at=seed%6;[cards[0],cards[at]]=[cards[at],cards[0]]}
  let line=s.tip;if(s.id!=='p'&&!S.ch.includes(s.c)){S.ch.push(s.c);line=CH[s.c][1]}
- ses={s,cards,line,sel:null,card:null,phase:'pick',used:{},holdings:learningHoldings(s),id:++battleSession,attempt:0};
+ ses={s,cards,line,sel:null,card:null,phase:'pick',used:{},results:{},holdings:learningHoldings(s),id:++battleSession,attempt:0};
  if(resuming)R={s:'ses'};
  else nav({s:'ses'});
 }
-function whyItems(s,f){const w={};s.hold.forEach(h=>Object.entries(mixOf(h[0],h[1])).forEach(([k,p])=>w[k]=(w[k]||0)+h[2]*p/100));
+function whyItems(s,f){const r=ses?.results?.[f];if(r?.details){const T=r.details.reduce((a,x)=>a+x.weight,0);return r.details.map(x=>({...x,w:x.weight/T*100,v:(x.impact_pct??0)*100})).map(x=>({...x,c:x.w*x.v/100})).sort((a,b)=>a.c-b.c).map(x=>`<li><b>${esc(x.name)}</b> <span>비중 ${Math.round(x.w)}% × 영향 ${sg(x.v)} = <b class="${x.c<0?'down':x.c>0?'up':''}">${sg(x.c)}</b></span><small>${esc(x.reason??'')}</small></li>`).join('')}
+ const w={};s.hold.forEach(h=>Object.entries(mixOf(h[0],h[1])).forEach(([k,p])=>w[k]=(w[k]||0)+h[2]*p/100));
  const rows=Object.keys(w).filter(k=>w[k]>=1).map(k=>{const v=IMP[f][K.indexOf(k)]||0;return {k,v,w:w[k],c:w[k]*v/100}}).sort((a,b)=>a.c-b.c);
  return `${rows.map(r=>`<li><b>${SEC[r.k]}</b> <span>비중 ${Math.round(r.w)}% × 영향 ${sg(r.v)} = <b class="${r.c<0?'down':r.c>0?'up':''}">${sg(r.c)}</b></span><small>${reason(f,r.k,r.v)}.</small></li>`).join('')}`}
 V.ses=()=>{if(ses.server)return livePractice();const z=ses,s=z.s,ph=z.phase,n=stars(s,best()[1]),tried=Object.keys(z.used).length,hasMore=tried<z.cards.length,by={};s.hold.forEach(h=>by[h[1]]=(by[h[1]]||0)+h[2]);
@@ -593,14 +600,14 @@ V.ses=()=>{if(ses.server)return livePractice();const z=ses,s=z.s,ph=z.phase,n=st
  }
  street=z.street;
  let over='';
- if(ph==='pick')over=`<section class="scoutc" aria-label="상대 마을 업종 비중">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,w])=>`<span><i style="background:${secColor(k)}"></i>${SEC[k]} <b>${w}%</b></span>`).join('')}</section>`+hand(z.cards,z.sel,'use',z.used);
+ if(ph==='pick')over=`<section class="scoutc" aria-label="상대 마을 업종 비중">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,w])=>`<span><i style="background:${secColor(k)}"></i>${SEC[k]} <b>${w}%</b></span>`).join('')}</section>`+hand(z.cards,z.sel,'use',z.used,connectedAccount?serverCards:undefined);
  if(ph==='processing')over='<p class="battle-progress" role="status">카드 영향을 반영하고 있어요</p>';
  if(ph==='show'||ph==='end'){const live=ph==='show',[c,d]=live?[z.card,-z.result.villageReturnPercent]:best(),first=S.done[s.id]==null,tt=s.tt||[10,15,20],k=live?stars(s,d):n,win=live?n:k;
-  const body=`<div class="expl">${bubble(k?'cheer':'sad',k?`${CARD[c][0]} 카드가 제일 아팠어요.`:'다른 카드는 어떨까요?')}<button type="button" class="detb" data-a="detail" aria-haspopup="dialog">자세히 보기<i aria-hidden="true"></i></button></div>`;
-  const dp=z.detail?`<div class="scrim detp-scrim" data-a="detail"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-label="자세한 설명"><h3 class="popt">${CARD[c][0]} 카드가 준 영향</h3><div class="why"><ul>${whyItems(s,c)}</ul></div><p class="mut">마을 피해 = 업종 비중 × 카드의 업종별 영향.<br>위 수치를 모두 더한 값이에요.</p>${btn('닫기','detail')}</section>`:'';
+  const body=`<div class="expl">${bubble(k?'cheer':'sad',k?`${cardName(c)} 카드가 제일 아팠어요.`:'다른 카드는 어떨까요?')}<button type="button" class="detb" data-a="detail" aria-haspopup="dialog">자세히 보기<i aria-hidden="true"></i></button></div>`;
+  const dp=z.detail?`<div class="scrim detp-scrim" data-a="detail"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-label="자세한 설명"><h3 class="popt">${cardName(c)} 카드가 준 영향</h3><div class="why"><ul>${whyItems(s,c)}</ul></div><p class="mut">마을 피해 = ${z.results[c]?.details?'종목 비중 × 종목별 영향':'업종 비중 × 카드의 업종별 영향'}.<br>위 수치를 모두 더한 값이에요.</p>${btn('닫기','detail')}</section>`:'';
   const more=hasMore?btn('다른 카드','again','flat'):'';
   const foot=live?`${hasMore?btn('다른 카드','again',n===3?'flat':'pri'):''}${btn(n===3?'끝내고 별 셋 받기':'끝내기','finish',n===3?'pri':'flat')}`:s.id==='p'?btn('보상 받기','prac'):k?more+btn(first&&!connectedAccount?'보상 받기':'학습으로','claim'):(hasMore?btn('더 해 보기','again','flat'):btn('더 해 보기','restartStage','flat'))+btn('학습으로','claim');
-  over=`<div class="scrim"></div><section class="ff-pop res endp${z.seen?'':' pop-in'}" role="dialog" aria-modal="true" aria-label="학습 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="endk"><span><small>${CARD[c][0]} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></span><span><small>${k?'보상':'별 1개 기준'}</small><b>${k?(connectedAccount?'학습 별 기록':first?won(s.id==='p'?1e7:REWARD):'처음 한 번만'):tt[0]+'%'}</b></span></div>${body}<div class="row2">${foot}</div>${note}</section>${dp}`;z.seen=true}
+  over=`<div class="scrim"></div><section class="ff-pop res endp${z.seen?'':' pop-in'}" role="dialog" aria-modal="true" aria-label="학습 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="endk"><span><small>${cardName(c)} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></span><span><small>${k?'보상':'별 1개 기준'}</small><b>${k?(connectedAccount?'학습 별 기록':first?won(s.id==='p'?1e7:REWARD):'처음 한 번만'):tt[0]+'%'}</b></span></div>${body}<div class="row2">${foot}</div>${note}</section>${dp}`;z.seen=true}
  const quit=R.quit?pop(`<h3 class="popt">그만할까요?</h3><span class="mut">이번 판의 별이 사라져요</span><div class="row2">${btn('나가기','go:map','flat')}${btn('계속하기','close')}</div>`):'';
  return {header:head,street:street.markup,overlay:over,dialog:quit,phase:ph};
 };
@@ -903,7 +910,14 @@ async function playCard(){
  z.card=z.sel;
  z.sel=null;
  z.phase='processing';
- z.result=learningResult(`${z.s.id}:${z.id}:${++z.attempt}`,z.s,z.card,z.holdings);
+ const attempt=`${z.s.id}:${z.id}:${++z.attempt}`;
+ if(connectedAccount){
+  draw();
+  try{z.result=await learningServerResult(attempt,z.s,z.card,z.holdings)}
+  catch{if(ses===z){z.phase='pick';z.card=null;toast('카드 결과를 불러오지 못했어요');draw()}return}
+  if(ses!==z)return;
+ }else z.result=learningResult(attempt,z.s,z.card,z.holdings);
+ z.results[z.card]=z.result;
  draw();
  const mount=mountedStreet;
  if(!mount)return;
