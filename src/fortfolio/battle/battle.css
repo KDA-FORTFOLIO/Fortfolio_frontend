@@ -9,6 +9,8 @@
 .battle-page strong { font-variant-numeric: tabular-nums; }
 .battle-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px; min-width: 0; }
 details.battle-panel { padding-block: 0; }
+.battle-search { display: flex; gap: 8px; }
+.battle-search input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: inherit; font: inherit; }
 details.battle-panel[open] { padding-bottom: 12px; }
 .battle-panel summary { min-height: 44px; align-content: center; font-weight: 700; cursor: pointer; }
 .battle-muted { color: var(--ink-muted); }
@@ -164,3 +166,6 @@ details.battle-panel[open] { padding-bottom: 12px; }
 }
 
 .server-scout-street{position:relative;min-height:230px;overflow:hidden;border-radius:14px}
+.battle-scout-actions { display: flex; gap: 8px; margin-top: 10px; }
+.battle-scout-actions .ff-btn--pri { flex: 1; }
+.battle-results { display: grid; gap: 8px; justify-items: start; }

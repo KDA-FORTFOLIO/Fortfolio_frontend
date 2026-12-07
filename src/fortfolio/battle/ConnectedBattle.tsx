@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  getGameCards, getVillage, getVillages, submitAttack,
+  getHand, getVillage, getVillages, submitAttack,
   type AttackDetails, type AttackResult, type GameCard, type Portfolio,
 } from '../../api'
 import { sg, won } from '../display.ts'
@@ -75,10 +75,16 @@ function ServerResult({ wonFight, reward, change, details }: {
   </section>
 }
 
+type Opponent = Awaited<ReturnType<typeof getVillages>>[number]
+
+// Scout first: one random village at a time, "다음" shows another, and attacking is a choice made there.
 export default function ConnectedBattle({ onSettled }: { onSettled: () => Promise<void> }) {
-  const [opponents, setOpponents] = useState<Awaited<ReturnType<typeof getVillages>>>()
+  const [queue, setQueue] = useState<Opponent[]>([])
+  const [found, setFound] = useState<Opponent[]>()
+  const [query, setQuery] = useState('')
   const [cards, setCards] = useState<GameCard[]>([])
   const [target, setTarget] = useState<Portfolio>()
+  const [none, setNone] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const [selected, setSelected] = useState('')
   const [result, setResult] = useState<AttackResult>()
@@ -94,27 +100,39 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
     try { await work() } catch { setError(failure) }
     finally { busy.current = false; setPending(false) }
   }
-  function list() {
-    void run(async () => {
-      const [villages, hand] = await Promise.all([getVillages(), getGameCards()])
-      setOpponents(villages)
-      setCards(hand)
-    }, '상대 마을과 카드를 불러오지 못했어요.')
+  async function open(ownerId: string) {
+    // The hand stays the same until an attack uses it, so asking on every village is cheap.
+    const [village, hand] = await Promise.all([getVillage(ownerId), getHand()])
+    setCards(hand)
+    setTarget(village)
+    setFound(undefined)
+    setChoosing(false)
+    setSelected('')
+    setResult(undefined)
   }
-  useEffect(() => {
-    let current = true
-    Promise.all([getVillages(), getGameCards()]).then(([villages, hand]) => {
-      if (!current) return
-      setOpponents(villages)
-      setCards(hand)
-    }, () => {
-      if (current) setError('상대 마을과 카드를 불러오지 못했어요.')
-    }).finally(() => {
-      if (current) setPending(false)
-    })
-    return () => { current = false }
-  }, [])
+  function next() {
+    void run(async () => {
+      let rest = queue
+      if (!rest.length) rest = (await getVillages()).filter(v => v.owner_id !== target?.owner_id)
+      if (!rest.length) {
+        if (target) setError('지금은 다른 마을이 없어요.')
+        else setNone(true)
+        return
+      }
+      setNone(false)
+      setQueue(rest.slice(1))
+      await open(rest[0].owner_id)
+    }, '마을을 불러오지 못했어요. 다음을 눌러 다른 마을을 보세요.')
+  }
+  function search(q: string) {
+    if (!q) { setFound(undefined); return }
+    void run(async () => setFound(await getVillages(q)), '검색하지 못했어요.')
+  }
+  // First village on arrival; a microtask so the effect itself sets no state.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
+  useEffect(() => queueMicrotask(next), [])
 
+  const nextButton = <button type="button" className="ff-btn ff-btn--flat" disabled={pending} aria-label="다음 마을" onClick={next}>다음 ›</button>
   return <>
     <div className="ff-host battle-host">
       <button type="button" className="bk" data-a="go:home" aria-label="내 마을로">‹</button>
@@ -122,8 +140,20 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
       <div className="battle-header-links"><button type="button" className="battle-link" disabled={pending} data-a="go:practice">카드 도감·모의 연습</button></div>
     </div>
     <div className="pg battle-page" aria-busy={pending}>
+      <form className="battle-search" role="search" onSubmit={event => { event.preventDefault(); search(query.trim()) }}>
+        <input type="search" aria-label="닉네임 검색" placeholder="닉네임으로 찾기" maxLength={16}
+          value={query} onChange={event => setQuery(event.target.value)} />
+        <button type="submit" className="ff-btn ff-btn--flat" disabled={pending}>검색</button>
+      </form>
       {error && <p role="alert">{error}</p>}
-      {target ? <>
+      {found ? <section className="battle-panel battle-results" aria-label="검색 결과">
+        {found.length ? found.map(opponent =>
+          <button type="button" className="ff-btn ff-btn--flat" key={opponent.owner_id} disabled={pending} onClick={() => {
+            void run(() => open(opponent.owner_id), '상대 마을을 열지 못했어요.')
+          }}>{opponent.owner_id} · 건물 {opponent.buildings}채</button>
+        ) : <p>그 닉네임의 마을이 없어요</p>}
+        <button type="button" className="ff-btn ff-btn--flat" onClick={() => setFound(undefined)}>둘러보기로 돌아가기</button>
+      </section> : target ? <>
         <ScoutStreet village={target} details={result?.card_results[0]} />
         <section className="battle-panel">
           <h2>{target.owner_id} 마을</h2>
@@ -131,27 +161,30 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
           <ul className="battle-list">{sectorWeights(target).map(([sector, weight]) =>
             <li key={sector}><span>{sector}</span><b>{(weight * 100).toFixed(1)}%</b></li>
           )}</ul>
-          {!result && !choosing && <button type="button" className="ff-btn ff-btn--pri" onClick={() => setChoosing(true)}>카드 고르기</button>}
-          {choosing && <p>서버 전투에서는 카드 한 장을 사용해요.</p>}
+          {!result && !choosing && <div className="battle-scout-actions">
+            <button type="button" className="ff-btn ff-btn--pri" disabled={pending} onClick={() => setChoosing(true)}>공격하기</button>
+            {nextButton}
+          </div>}
+          {choosing && !result && <p>서버가 나눠 준 카드 중 한 장을 사용해요.</p>}
         </section>
         {result ? <ServerResult wonFight={result.won} reward={result.reward} change={result.weighted_return_pct} details={result.card_results[0]} />
           : choosing && <ServerCardPicker cards={cards} selected={selected} select={setSelected} />}
-        {choosing && !result && <button type="button" className="ff-btn ff-btn--pri" disabled={!selected || pending} onClick={() => {
-          void run(async () => {
-            const outcome = await submitAttack(target.owner_id, selected)
-            setResult(outcome)
-            await onSettled()
-          }, '공격 결과를 확인하지 못했어요. 다시 공격하면 별개의 공격으로 처리될 수 있어요.')
-        }}>선택한 카드로 공격</button>}
-        <button type="button" className="ff-btn ff-btn--flat" disabled={pending} onClick={() => {
-          setTarget(undefined); setChoosing(false); setResult(undefined); setSelected(''); setError('')
-        }}>상대 목록</button>
-      </> : opponents ? opponents.length ? opponents.map(opponent =>
-        <button type="button" className="ff-btn ff-btn--flat" key={opponent.owner_id} disabled={pending} onClick={() => {
-          void run(async () => setTarget(await getVillage(opponent.owner_id)), '상대 마을을 열지 못했어요.')
-        }}>{opponent.owner_id} · 건물 {opponent.buildings}채</button>
-      ) : <p>공격할 수 있는 마을이 없어요</p> : pending ? <p role="status">상대 마을을 불러오는 중이에요</p>
-        : <button type="button" className="ff-btn ff-btn--flat" onClick={list}>다시 불러오기</button>}
+        {choosing && !result && <div className="battle-scout-actions">
+          <button type="button" className="ff-btn ff-btn--pri" disabled={!selected || pending} onClick={() => {
+            void run(async () => {
+              const outcome = await submitAttack(target.owner_id, selected)
+              setResult(outcome)
+              await onSettled()
+            }, '공격 결과를 확인하지 못했어요. 다시 공격하면 별개의 공격으로 처리될 수 있어요.')
+          }}>선택한 카드로 공격</button>
+          {nextButton}
+        </div>}
+        {result && nextButton}
+      </> : none ? <>
+        <p>공격할 수 있는 마을이 없어요</p>
+        <button type="button" className="ff-btn ff-btn--flat" disabled={pending} onClick={next}>다시 불러오기</button>
+      </> : pending ? <p role="status">마을을 찾는 중이에요</p>
+        : <button type="button" className="ff-btn ff-btn--flat" onClick={next}>다시 불러오기</button>}
     </div>
     <div className="pf"><button type="button" className="ff-btn ff-btn--flat" data-a="go:home" disabled={pending}>내 마을로</button></div>
   </>
