@@ -255,9 +255,11 @@ function streetMarkup(input){
  street=districtStreet(input);
  return street.markup;
 }
+// 아치형 타이틀: Fort는 밝은 분홍, Folio는 흰색. 뒤의 남색 글자가 두께가 돼요.
+const launchLogo=`<svg viewBox="0 0 800 260" role="img" aria-label="FortFolio"><path id="ffArcSide" d="M40 231 Q400 135 760 231" fill="none"/><path id="ffArc" d="M40 216 Q400 120 760 216" fill="none"/><text fill="#16213e"><textPath href="#ffArcSide" startOffset="50%">FortFolio</textPath></text><text><textPath href="#ffArc" startOffset="50%"><tspan fill="#ff6fae">Fort</tspan><tspan fill="#fff">Folio</tspan></textPath></text></svg>`;
 V.start=()=>`<div class="ff-stage ff-launch">
  <div class="ff-village" aria-hidden="true">${streetMarkup({holdings:exampleHoldings,cash:0,layout:'launch'})}</div>
- <div class="ff-launch-head"><h1 class="ff-launch-logo">FortFolio</h1></div>
+ <div class="ff-launch-head"><h1 class="ff-launch-logo">${launchLogo}</h1></div>
  <div class="ff-launch-copy">${btn('시작하기','begin')}</div>
  </div>`;
 // 보유·현금과 별도로 업종 자리 순서를 저장해요.

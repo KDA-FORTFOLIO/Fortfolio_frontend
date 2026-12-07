@@ -57,15 +57,13 @@
 .ff-launch-head,.ff-launch-copy{position:absolute;z-index:var(--layer-hud)}
 /* 로고 띠: 마을 색에 맞춘 옅은 안개 위에 글자를 올리고, 아래쪽은 마을로 번지게 해요. */
 .ff-launch-head{
- inset:0 0 auto;padding:max(26px,5dvh) 0 44px;text-align:center;
+ inset:0 0 auto;padding:max(30px,6dvh) 0 8px;text-align:center;
  background:linear-gradient(rgb(var(--launch-sky) / .94) 0,rgb(var(--launch-sky) / .82) 55%,rgb(var(--launch-sky) / 0));
  animation:launch-fade .8s var(--ff-ease-out) both;
 }
-.ff-launch-logo{
- margin:0;font-size:clamp(40px,14vw,56px);font-weight:900;line-height:1;letter-spacing:-.03em;
- color:#fff;-webkit-text-stroke:.14em #16213e;paint-order:stroke fill;text-shadow:0 .09em 0 #16213e;
- animation:launch-rise .6s var(--ff-ease-out) .3s both;
-}
+.ff-launch-logo{margin:0;animation:launch-rise .6s var(--ff-ease-out) .3s both}
+.ff-launch-logo svg{display:block;width:min(340px,90%);height:auto;margin:0 auto;overflow:visible}
+.ff-launch-logo text{font-family:"Lilita One",var(--font-sans);font-size:160px;letter-spacing:3px;text-anchor:middle;paint-order:stroke;stroke:#16213e;stroke-width:26px;stroke-linejoin:round}
 .ff-launch-copy{
  display:grid;inset:auto 28px clamp(28px,6dvh,56px);margin-inline:auto;width:var(--launch-w);
  animation:launch-rise .6s var(--ff-ease-out) .55s both;
@@ -81,6 +79,12 @@
  transform:none;translate:0 3px;
  box-shadow:inset 0 2px 0 rgb(255 255 255 / .35),0 2px 0 #16213e;
 }
+/* 글자와 버튼에 가까워질수록 마을이 더 흐려져요. */
+.ff-launch::before,.ff-launch::after{
+ -webkit-backdrop-filter:blur(var(--launch-blur));backdrop-filter:blur(var(--launch-blur));
+}
+.ff-launch::before{--launch-blur:5px;top:66%;-webkit-mask-image:linear-gradient(transparent,#000 62%);mask-image:linear-gradient(transparent,#000 62%);background:linear-gradient(transparent,rgb(var(--launch-wash) / .5) 45%,rgb(var(--launch-wash) / .88) 100%)}
+.ff-launch::after{--launch-blur:5px;content:"";position:absolute;inset:0 0 auto;height:27%;z-index:1;pointer-events:none;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
 @keyframes launch-fade{from{opacity:0}}
 @keyframes launch-village{from{opacity:0;transform:scale(1.06)}}
 @keyframes launch-rise{from{opacity:0;transform:translateY(12px)}}
