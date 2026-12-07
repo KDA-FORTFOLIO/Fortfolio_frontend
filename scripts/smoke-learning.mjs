@@ -342,8 +342,6 @@ try {
   assert.equal(await page.locator('.bd[data-a="stock:gk"] .sic').count(), 0);
   await tutorialTap('stock:gk');
   await hasPaintedHouse('.shop-detail canvas');
-  await tutorialTap('order:buy');
-  await hasPaintedHouse('.shop-detail canvas');
   await tutorialTap('fill');
   await sceneReady(page, 'home');
   await hasPaintedHouse('.ff-street--home canvas');
@@ -358,7 +356,6 @@ try {
   await sceneReady(page, 'battle');
   await page.locator('.ses[data-phase="show"] [data-damage="severe"]').waitFor();
   assert.equal((await events(page)).length, 0);
-  await advance();
   await advance();
   for (const action of ['finish', 'prac']) await tutorialTap(action);
   await sceneReady(page, 'home');

@@ -2337,7 +2337,7 @@ function damageFrame(stock) {
   return damageFrames.get(path);
 }
 
-function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, previewId) {
+function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, previewId, focusBuildings = false) {
   const placed = [];
   const folded = expand ? foldTowns(stocks) : stocks;
   const town = expand ? planDistricts(folded, seats) : null;
@@ -2363,7 +2363,17 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
   const scale = Math.min(width / W, Math.max(1, height - top - bottom) / H);
   const fitted = {width, height, scale, x: (width - W * scale) / 2, y: top + (height - top - bottom - H * scale) / 2};
   const preview = previewId == null ? null : placed.find(stock => stock.id === previewId);
-  if (preview) {
+  if (focusBuildings && placed.length) {
+    const sprites = placed.map(stock => spriteRect(stock));
+    const left = Math.min(...sprites.map(rect => rect.x));
+    const right = Math.max(...sprites.map(rect => rect.x + rect.w));
+    const north = Math.min(...sprites.map(rect => rect.y));
+    const south = Math.max(...sprites.map(rect => rect.y + rect.h));
+    const k = Math.min(width * .96 / (right - left), Math.max(1, height - top - bottom) / (south - north));
+    const zoom = k / scale;
+    // Anchor to the top of the safe area so the village rises toward the title instead of floating at the center.
+    framing = {zoom, x: W / 2 - (left + right) / 2 * zoom, y: (top - fitted.y) / scale - north * zoom};
+  } else if (preview) {
     const {x, y, w, h} = spriteRect(preview);
     const centerX = x + w / 2, centerY = y + h / 2;
     const visibleHeight = height - top - bottom;
