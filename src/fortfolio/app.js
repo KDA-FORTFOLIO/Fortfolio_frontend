@@ -45,15 +45,18 @@ function zoom(){
 export function startFortfolio(render, nickname) {
 let revision = 0, battleSession = 0;
 const BASE=Object.keys(STOCKS); // 시제품에 넣어 둔 종목. DB에서 불러온 종목은 코드를 키로 STOCKS에 더해요
-const fresh=()=>({name:NAMES[0],scope:'전체 공개',cash:10000,hold:{},px:Object.fromEntries(BASE.map(k=>[k,STOCKS[k][2]])),done:{},log:[],atks:null,atk:null,ch:[],v:3,tut:null,began:false,real:0,market:true,presets:[],ser:null});
+const fresh=()=>({name:NAMES[0],scope:'전체 공개',cash:10000,hold:{},px:Object.fromEntries(BASE.map(k=>[k,STOCKS[k][2]])),done:{},log:[],atks:null,atk:null,ch:[],v:4,tut:null,began:false,real:0,market:true,presets:[],ser:null});
 // 이전 튜토리얼 단계 번호를 새 단계에 맞춰 이어가요.
 const tutorialV2=[0,0,1,2,3,4,5,6,7,7,8,9,10,11,12,13,14,15,16,17,18,19,19];
+// v3 → v4: 종목 선택(3)과 다른 카드 안내(12) 단계를 뺐어요.
+const tutorialV3=[0,1,2,3,3,4,5,6,7,8,9,10,11,11,12,13,14,15,16,17];
 let S=fresh();
 try {
  const o=JSON.parse(localStorage.getItem(KEY)||'{}');
- S={...fresh(),...o,v:3};
- if(o.tut!=null&&o.v===2)S.tut=tutorialV2[o.tut]??null;
- else if(o.tut>=10&&o.v!==3)S={...fresh(),began:true,tut:0};
+ S={...fresh(),...o,v:4};
+ if(o.tut!=null&&o.v===2)S.tut=tutorialV3[tutorialV2[o.tut]]??null;
+ else if(o.tut!=null&&o.v===3)S.tut=tutorialV3[o.tut]??null;
+ else if(o.tut>=10&&o.v!==4)S={...fresh(),began:true,tut:0};
 }catch{}
 // 저장된 실제 가격에 맞는 등락률도 함께 불러와요. 없으면 첫 시세가 올 때까지 예시 등락률이 붙어요.
 // 산 종목은 다시 열어도 보이게 DB 종목의 이름·업종을 저장해 둬요.
@@ -244,7 +247,11 @@ function streetMarkup(input){
  street=districtStreet(input);
  return street.markup;
 }
-V.start=()=>host(brand,'')+`<div class="ff-stage ff-hero"><div class="ff-village" aria-hidden="true">${streetMarkup({holdings:exampleHoldings,cash:0,layout:'sample'})}</div><div class="foot"><h2>위기를 공략하며<br>내 마을을 키워요</h2>${btn('시작하기','begin')}</div></div>`;
+V.start=()=>`<div class="ff-stage ff-launch">
+ <div class="ff-village" aria-hidden="true">${streetMarkup({holdings:exampleHoldings,cash:0,layout:'launch'})}</div>
+ <div class="ff-launch-head"><h1 class="ff-launch-logo">FortFolio</h1></div>
+ <div class="ff-launch-copy">${btn('시작하기','begin')}</div>
+ </div>`;
 // 보유·현금과 별도로 업종 자리 순서를 저장해요.
 function villagePlan(positions,hit){
   const holdings=Object.entries(positions).map(([id,h])=>{
@@ -307,7 +314,7 @@ const homeScreen = () => {
   tier: tier(),
   scope: S.scope,
   holdings: rows,
-  tutorialHolding: S.tut===15 ? rows.find(holding=>holding.code==='gk') : undefined,
+  tutorialHolding: S.tut===13 ? rows.find(holding=>holding.code==='gk') : undefined,
  };
 };
 // 받은 공격. 시제품은 튜토리얼 뒤 첫 매수 때 예시 기록을 만들고, 피해는 그때 구성으로 고정해 계산한다
@@ -624,27 +631,25 @@ function playLivePractice(){
   reveal?.();
   run.result=result;
   run.phase='show';
-  S.tut=11;
+  S.tut=10;
  });
 }
 // ── 튜토리얼: 화면, 눌러야 할 곳, 말(없으면 말풍선 없음), 키우마 자세, 아무 데나 눌러 넘기기(1)
 const TUT=[
-['home',null,'반가워요, 키우마예요!<br>주식으로 마을을 키워 봐요.','hello',1],
+['home',null,'반가워요, 키우마예요!<br>주식으로 마을을 키워 봐요.','hello',1,'left low'],
 ['home','[data-a="go:trade"]','첫 주식을 사 볼까요?','buy'],
 ['trade','[data-a="stock:gk"]'],
-['stock','[data-a="order:buy"]'],
-['stock','[data-a="fill"]'],
+['stock','[data-a="fill"]',0,0,0,'soft'],
 ['home','.ff-vt[data-k="gk"]','첫 건물이 생겼어요!<br>건물 하나가 종목 하나예요.','build',1],
-['home','[data-a="go:map"]','현금은 학습에서 벌어요.','point'],
+['home','[data-a="go:map"]','다음은 학습 기능을 볼까요?','point',0,'left'],
 ['map','[data-a="play:p"]'],
-['ses','.scoutc','정보기술이 80%예요.<br>무엇에 약할까요?','think',1],
-['ses','[data-a="pick:chip"]','반도체 카드를 써 봐요!','battle'],
+['ses','.scoutc','정보기술이 80%예요.<br>무엇에 약할까요?','think',1,'left'],
+['ses','[data-a="pick:chip"]','반도체 카드를 써 봐요!','battle',0,'left'],
 ['ses','[data-a="use"]'],
 ['ses','.dmgb','피해율 10% 이상이면<br>승리예요!','cheer',1],
-['ses','[data-a="again"]'],
 ['ses','[data-a="finish"]'],
 ['ses','[data-a="prac"]'],
-['home','.ff-vt[data-k="gk"]','굳건주식이 10% 올랐어요!<br>팔아 볼까요?','surprise'],
+['home','.ff-vt[data-k="gk"]','굳건주식이 10% 올랐어요!<br>팔아 볼까요?','surprise',0,'','.ff-sheet'],
 ['stock','[data-a="order:sell"]'],
 ['stock','[data-a="fill"]'],
 ['home','.ff-sheet-grab','1,000원 벌었어요!<br>총자산이 늘면<br>티어가 올라요.','proud',1],
@@ -652,17 +657,17 @@ const TUT=[
 ];
 const liveGuides={
  1:['home','[data-a="go:trade"]','상점으로 가면 연습 자금을 받아요.','buy'],
- 8:['ses','.scoutc','연습 마을이에요. 서버에서 제공하는 카드 중 한 장을 골라 봐요.','think',1],
- 11:['ses','.dmgb','서버가 계산한 연습 공격 결과예요.','cheer',1],
- 12:['ses','.res','종목마다 영향이 달라요. 결과를 확인하고 끝내기를 눌러요.','explain',1],
- 18:['home','.ff-sheet-grab','연습 공격 보상과 매도 금액이 현금에 반영됐어요.','proud',1],
+ 7:['ses','.scoutc','연습 마을이에요. 서버에서 제공하는 카드 중 한 장을 골라 봐요.','think',1,'left'],
+ 10:['ses','.dmgb','서버가 계산한 연습 공격 결과예요.','cheer',1],
+ 11:['ses','[data-a="finish"]','종목마다 영향이 달라요. 결과를 확인하고 끝내기를 눌러요.','explain'],
+ 16:['home','.ff-sheet-grab','연습 공격 보상과 매도 금액이 현금에 반영됐어요.','proud',1],
 };
 function currentGuide(){
  if(guidedServer()){
-  if(S.tut===9)return null; // 서버 연습에서는 어느 카드든 선택할 수 있어요.
-  if(S.tut===10)return ['ses','[data-a="tutorialUse"]'];
-  if(S.tut===15&&Math.abs(exampleRate()-10)>.05)
-   return ['home','.ff-vt[data-k="gk"]','연습 공격을 마쳤어요. 굳건주식을 팔아 볼까요?','surprise'];
+  if(S.tut===8)return null; // 서버 연습에서는 어느 카드든 선택할 수 있어요.
+  if(S.tut===9)return ['ses','[data-a="tutorialUse"]'];
+  if(S.tut===13&&Math.abs(exampleRate()-10)>.05)
+   return ['home','.ff-vt[data-k="gk"]','연습 공격을 마쳤어요. 굳건주식을 팔아 볼까요?','surprise',0,'','.ff-sheet'];
   if(R.done)return ['stock','.shop-filled [data-a="go:home"]'];
   return liveGuides[S.tut]??TUT[S.tut];
  }
@@ -701,8 +706,10 @@ function coach(){
  }
  if(!guidedServer()&&S.tut!=null&&TUT[S.tut]?.[0]!=='recap')ph.insertAdjacentHTML('beforeend','<button type="button" class="tutorial-skip" data-a="skipTutorial">건너뛰기</button>');
  if(!t||t[0]!==R.s||(R.s==='ses'&&ses?.phase==='processing'))return;
- ph.insertAdjacentHTML('beforeend',`<div aria-hidden="true" class="spot${t[4]?'':' do'}${t[0]==='recap'?' lite':''} none"></div>`);
- if(t[2])ph.insertAdjacentHTML('beforeend',`<div class="coach" aria-live="polite">${km(t[3])}<div>${t[2]}${t[4]?'<em>화면을 누르면 다음</em>':''}</div></div>`);
+ ph.querySelectorAll('.tut-lit').forEach(el=>el.classList.remove('tut-lit'));
+ if(t[6])ph.querySelectorAll(t[6]).forEach(el=>el.classList.add('tut-lit'));
+ ph.insertAdjacentHTML('beforeend',`<div aria-hidden="true" class="spot${t[4]?'':' do'}${t[5]?.includes('soft')?' soft':''}${t[0]==='recap'?' lite':''} none"></div>`);
+ if(t[2])ph.insertAdjacentHTML('beforeend',`<div class="coach${t[5]?' coach--'+t[5].split(' ').join(' coach--'):''}" aria-live="polite">${km(t[3])}<div>${t[2]}${t[4]?'<em>화면을 누르면 다음</em>':''}</div></div>`);
  const spot=ph.querySelector('.spot'),bubble=ph.querySelector('.coach'),footer=ph.querySelector('.tutorial-footer');
  let previousTarget,previousBox;
  // The stage can replace its building buttons on resize, and the hand/sheets move during transitions.
@@ -723,7 +730,7 @@ function coach(){
   const w=visible?r.width/k:0,h=visible?r.height/k:0;
   const limit=(bounds.bottom-top)/k;
   const ch=bubble?.offsetHeight??0;
-  const coachTop=Math.max(8,visible?(y-ch-16>44?y-ch-16:Math.min(y+h+16,limit-ch-12)):y-ch/2);
+  const coachTop=Math.max(8,visible?(y-ch-16>44?y-ch-16:Math.min(y+h+16,limit-ch-12)):y-ch/2+(t[5]?.includes('low')?110:0));
   const box=[x,y,w,h,coachTop].join();
   if(box!==previousBox){
    Object.assign(spot.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
@@ -839,7 +846,7 @@ bld:(x,e)=>{
 },
 stock:(c,side)=>{
  const from=R.from||(R.s==='acct'?'go:acct':'go:trade');
- const o=S.tut==null?(typeof side==='string'?side:'buy'):undefined;
+ const o=S.tut==null?(typeof side==='string'?side:'buy'):R.s==='trade'?'buy':undefined;
  if(connectedAccount&&!guidedServer()&&!live.has(c)&&STOCKS[c][4])getPrices([STOCKS[c][4]]).then(({quotes})=>{
   applyQuotes(quotes);save();
   if(R.s==='stock'&&R.c===c&&!orderPending&&!R.done)draw();
@@ -863,7 +870,7 @@ fill:()=>{if(guidedServer())return tutorialOrder();if(connectedAccount)return pl
  // 튜토리얼은 마을로 돌아가고, 그 밖에는 주문한 화면에 체결 창을 띄운다
  nav(S.tut!=null?{s:'home'}:{s:R.s,c,from:R.from,k:R.k,g:R.g,tv:R.tv,done:{sell,n,q,p,a,pl,left:S.hold[c]?.q||0,avg:S.hold[c]?.a,at:new Date().toTimeString().slice(0,8)}})},
 rename:()=>{S.name=NAMES[(NAMES.indexOf(S.name)+1)%NAMES.length];draw()},scope:x=>{const n=$('#nm').value.trim();if(n)S.name=n;S.scope=x;draw()},confok:()=>{const n=$('#nm').value.trim();if(n)S.name=n;const welcome=R.first&&S.log.length<3;nav({s:R.first?'home':settingsReturn()});toast(welcome?`${esc(S.name)}에 온 걸 환영해요`:'저장했어요')},
-pick:c=>{if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=10;}else return;draw()},selfuse:()=>{R.hit=1;draw();const run=R;clearTimeout(timer);timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f:run.f})},2000)},
+pick:c=>{if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=9;}else return;draw()},selfuse:()=>{R.hit=1;draw();const run=R;clearTimeout(timer);timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f:run.f})},2000)},
 node:id=>{if(R.s==='map'&&S.tut==null)slide(id)},step:d=>{const s=STAGES[STAGES.indexOf(sel())+ +d];if(s)slide(s.id)},play:id=>{if(R.s==='map'&&String(sel().id)===id&&(id==='p'||open(+id))){if(guidedServer())startLivePractice();else startSes(id)}},quit:()=>{if(S.tut!=null)return;if(ses.phase!=='processing'&&!Object.keys(ses.used).length)return A.go('map');R.quit=1;draw();$('[data-a="close"].ff-btn')?.focus()},
 use:playCard,tutorialUse:playLivePractice,
 restartStage:()=>{if(ses?.phase==='end')startSes(ses.s.id)},

@@ -86,10 +86,13 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       }
       sheetTop = productSheet?.offsetTop;
       // Keep the battle's safe area fixed across selection, processing and results.
+      const launchHead = layout === 'launch' && stage.querySelector('.ff-launch-head');
+      const launchCopy = layout === 'launch' && stage.querySelector('.ff-launch-copy');
       const margins = {
         home: controls ? [header.offsetTop + header.querySelector('h1').offsetHeight + 8, height - controls.offsetTop + 8] : [10, Math.min(height * .55, 225)],
         self: [10, Math.min(height * .55, 225)],
         sample: [10, Math.min(height * .39, 240)],
+        launch: [launchHead ? launchHead.offsetHeight - 14 : 20, height - (launchCopy ? launchCopy.offsetTop : height) + 6],
         learn: [10, Math.min(height * .46, 232)],
         battle: [54, Math.min(height * .46, 252)],
         scout: [8, 10],
@@ -98,7 +101,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       };
       const [top, bottom] = margins[layout];
       const plan = scene.layout(stocks, width, height, top, bottom,
-        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, fountainCenter, previewId);
+        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, fountainCenter, previewId, layout === 'launch');
       current = plan;
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;

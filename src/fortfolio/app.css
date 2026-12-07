@@ -70,6 +70,43 @@
 .qty{display:flex;align-items:center;justify-content:space-between;font-size:20px;font-weight:700}.qty button{border:0;width:44px;height:44px;border-radius:12px;background:var(--track);font-size:20px;color:var(--ink);cursor:pointer}
 .toast{position:absolute;z-index:8;left:12px;right:12px;top:58px;padding:12px 14px;border-radius:14px;background:#fff;box-shadow:var(--shadow-tip);font-size:12px;font-weight:700;display:flex;justify-content:space-between;gap:8px;animation:tin .25s var(--ff-ease-out)}@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
 /* 시작 */
+.ff-launch{
+ --launch-wash:232 244 215;--launch-sky:242 247 228;--launch-w:min(232px,calc(100% - 56px));
+ display:grid;align-items:end;justify-items:center;
+ padding:16px 28px clamp(28px,6dvh,56px);
+}
+.ff-launch::before{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:linear-gradient(transparent 62%,rgb(var(--launch-wash) / .4) 76%,rgb(var(--launch-wash) / .85) 90%);
+}
+.ff-launch .ff-village{
+ -webkit-mask-image:linear-gradient(#000 72%,rgb(0 0 0 / .35));
+ mask-image:linear-gradient(#000 72%,rgb(0 0 0 / .35));
+ transform-origin:50% 40%;animation:launch-village 1.1s var(--ff-ease-out) both;
+}
+.ff-launch-head,.ff-launch-copy{position:absolute;z-index:var(--layer-hud)}
+/* 로고 띠: 마을 색에 맞춘 옅은 안개 위에 글자를 올리고, 아래쪽은 마을로 번지게 해요. */
+.ff-launch-head{
+ inset:0 0 auto;padding:max(26px,5dvh) 0 44px;text-align:center;
+ background:linear-gradient(rgb(var(--launch-sky) / .94) 0,rgb(var(--launch-sky) / .82) 55%,rgb(var(--launch-sky) / 0));
+ animation:launch-fade .8s var(--ff-ease-out) both;
+}
+.ff-launch-logo{
+ margin:0;font-size:clamp(40px,14vw,56px);font-weight:900;line-height:1;letter-spacing:-.03em;
+ color:#fff;-webkit-text-stroke:.14em #16213e;paint-order:stroke fill;text-shadow:0 .09em 0 #16213e;
+ animation:launch-rise .6s var(--ff-ease-out) .3s both;
+}
+.ff-launch-copy{
+ display:grid;inset:auto 28px clamp(28px,6dvh,56px);margin-inline:auto;width:var(--launch-w);
+ animation:launch-rise .6s var(--ff-ease-out) .55s both;
+}
+.ff-launch-copy .ff-btn{min-height:52px;font-size:17px}
+@keyframes launch-fade{from{opacity:0}}
+@keyframes launch-village{from{opacity:0;transform:scale(1.06)}}
+@keyframes launch-rise{from{opacity:0;transform:translateY(12px)}}
+[data-ff-time="night"] .ff-launch{--launch-wash:13 19 46;--launch-sky:21 30 66;--focus:#d2ddff}
+/* 시작 화면은 글자 로고와 시작 버튼만 둬요. */
+[data-webview] #app:has(.ff-launch) .game-exit--dock{display:none}
 .ff-hero .foot h2{white-space:normal}
 .ff-phone:has(.bell) .toast{right:60px}.ff-phone:has(.ff-host + .pg) .toast{top:auto;bottom:72px}
 /* 마을 홈 */
@@ -182,6 +219,9 @@ html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transfo
 /* 튜토리얼 */
 .spot{--dim:rgba(12,16,34,.32);--ring:0 0 0 3px #fff,0 0 0 6px var(--brand),0 0 16px 9px rgba(255,255,255,.75);position:absolute;z-index:20;border-radius:16px;box-shadow:var(--ring),0 0 0 2000px var(--dim);pointer-events:none}.spot.none{box-shadow:0 0 0 2000px var(--dim)}.spot.lite{--dim:transparent}.spot.do:not(.none){animation:pls 1.1s ease-in-out infinite}@keyframes pls{50%{box-shadow:0 0 0 3px #fff,0 0 0 9px var(--brand),0 0 22px 14px rgba(255,255,255,.7),0 0 0 2000px var(--dim)}}
 .coach{position:absolute;z-index:22;left:10px;right:10px;display:flex;justify-content:center;align-items:flex-end;gap:13px;pointer-events:none}
+.coach--left{justify-content:flex-start;padding-left:14px}
+.tut-lit{z-index:21!important}
+.spot.soft{--dim:rgba(12,16,34,.06)}
 .coach img{flex:none;width:96px;aspect-ratio:1;margin:-6px -17px -7px;display:block;filter:drop-shadow(0 3px 6px rgba(0,0,0,.3))}
 .coach div{position:relative;flex:0 1 auto;min-width:0;margin-bottom:16px;padding:11px 15px;border-radius:20px;background:#fff;font-size:13.5px;line-height:1.5;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-wrap:balance;filter:drop-shadow(0 6px 14px rgba(10,15,35,.22))}
 .coach div::before{content:"";position:absolute;left:-12px;bottom:9px;width:18px;height:19px;background:#fff;clip-path:path("M18 0C17 9 10 15 0 18C7 20 14 19 18 16Z")}
