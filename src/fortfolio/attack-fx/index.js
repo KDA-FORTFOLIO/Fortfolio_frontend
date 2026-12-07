@@ -20,7 +20,7 @@ const ART = {
 export const TYPE_FX = {
   crisis: 'quake',      // 금융위기 → 지진 (시장 전체가 흔들림)
   rate: 'flood',        // 금리 급등 → 홍수 (금리가 차오름)
-  cycle: 'bubble',      // 산업 사이클(AI·IT·D램) → 거품 붕괴 (부풀던 거품이 터지고 그래프가 곤두박질)
+  cycle: 'lightning',   // 산업 사이클(AI·IT·D램) → 번개 (먹구름에서 가지 친 번개가 내리꽂힘)
   trade: 'typhoon',     // 관세·무역 → 태풍 (바다 건너에서 몰려옴)
   war: 'missile',       // 전쟁·지정학 → 미사일
   pandemic: 'gas',      // 팬데믹 → 초록 가스
@@ -63,8 +63,8 @@ export function cardType({ card = '', type, name = '' } = {}) {
   const text = `${name} ${card}`;
   return TYPE_WORDS.find(([, re]) => re.test(text))?.[0] || null;
 }
-export const EFFECTS = ['missile', 'gas', 'quake', 'typhoon', 'flood', 'fire', 'bubble', 'cash', 'chain'];
-// 개발 서버에서만: 주소에 ?fx=bubble 처럼 붙이면 어떤 카드를 써도 그 연출이 나와요(미리보기용). 배포 빌드에서는 무시해요
+export const EFFECTS = ['missile', 'gas', 'quake', 'typhoon', 'flood', 'fire', 'lightning', 'cash', 'chain'];
+// 개발 서버에서만: 주소에 ?fx=lightning 처럼 붙이면 어떤 카드를 써도 그 연출이 나와요(미리보기용). 배포 빌드에서는 무시해요
 const DEV_FX = import.meta.env?.DEV ? new URLSearchParams(location.search).get('fx') : null;
 /** 카드 → 연출 이름(EFFECTS 중 하나) */
 export function effectFor({ card = '', type, name } = {}) {
@@ -238,14 +238,14 @@ export function playAttack({ stage, card, type, name, targets }) {
   function base() {
     if (based) return;
     based = true;
-    if (kind === 'typhoon' || kind === 'flood' || kind === 'fire') add(weather());
+    if (kind === 'typhoon' || kind === 'flood' || kind === 'fire' || kind === 'lightning') add(weather());
     if (kind === 'quake') add(cracks());
     if (kind === 'flood') add(water());
     if (kind === 'fire') add(scorch());
   }
   const FINAL = {
     quake: { crack: 1 }, typhoon: { dark: 0.15, rain: 0.12 }, flood: { dark: 0.15, rain: 0.1, water: 0.92 },
-    fire: { heat: 0.45, burn: 1, dark: 0.12 },
+    fire: { heat: 0.45, burn: 1, dark: 0.12 }, lightning: { dark: 0.15 },
   };
 
   // 건너뛰기: 날아가는 것은 지우고 바로 다음 단계로
@@ -265,7 +265,7 @@ export function playAttack({ stage, card, type, name, targets }) {
     finish();
   }
 
-  const ATTACK = { missile: missileAttack, gas: gasAttack, quake: quakeAttack, typhoon: typhoonAttack, flood: floodAttack, fire: fireAttack, bubble: bubbleAttack, cash: cashAttack, chain: chainAttack };
+  const ATTACK = { missile: missileAttack, gas: gasAttack, quake: quakeAttack, typhoon: typhoonAttack, flood: floodAttack, fire: fireAttack, lightning: lightningAttack, cash: cashAttack, chain: chainAttack };
   async function run() {
     await loadArt();
     if (stopped) return;
@@ -840,93 +840,122 @@ export function playAttack({ stage, card, type, name, targets }) {
   // 표적: 크게 내린 건물. 없으면 가장 많이 내린 건물 하나에 약하게
   const aimsOf = () => hits.length ? hits : targets.slice().sort((a, b) => b.loss - a.loss).slice(0, 1);
 
-  // ── 산업 사이클 → 거품 붕괴: 건물 위로 반짝이는 거품이 부풀고 주가 그래프가 치솟다가, 거품이 차례로 터지며 그래프가 곤두박질쳐요
-  async function bubbleAttack() {
-    const a = town(), aims = aimsOf();
-    add(vignette('80,170,230', TIMING.alert));
-    const chart = add(priceChart(a));
-    const bubbles = aims.map(t => add(bubble(t)));
-    await wait(TIMING.inflate);
-    if (muted) return;
-    for (let i = 0; i < bubbles.length; i++) {
+  // ── 산업 사이클 → 번개: 하늘이 어두워지고 먹구름이 몰려와 번쩍이다가, 가지 친 번개가 표적 건물 지붕에 차례로 내리꽂혀요
+  async function lightningAttack() {
+    const aims = aimsOf();
+    add(vignette('70,90,160', TIMING.alert + 300));
+    add(tween('dark', 0.85, TIMING.alert + 300));
+    const sky = add(stormSky());
+    await wait(TIMING.alert * 0.5);
+    for (let i = 0; i < 2 && !muted; i++) { sky.glow(rnd(0.2, 0.8), 0.6); await wait(rnd(180, 300)); }
+    await wait(TIMING.alert * 0.4);
+    for (const t of aims) {
       if (muted) return;
-      const b = bubbles[i], s = spot(b.t);
-      b.popped = true;
-      if (s) {
-        add(popRing(b.cx, b.cy, b.r));
-        for (let k = 0; k < 14; k++) add(droplet(b.cx, b.cy, b.r));
-        for (let k = 0; k < 8; k++) add(chipShard(b.cx, b.cy, s.ground));
-        shake(hits.length ? 260 : 160, hits.length ? 4 : 2);
-      }
-      if (i === 0) chart.crash = true;
-      await wait(220);
+      const s = spot(t); if (!s) continue;
+      const tx = s.x + rnd(-s.w * 0.08, s.w * 0.08), ty = s.ground - s.body - 2;
+      sky.glow(tx / box.w, 1);
+      add(strike(tx + rnd(-60, 60), sky.base(), tx, ty, hits.length ? 1 : 0.6));
+      setTimeout(() => {
+        if (muted) return;
+        shake(hits.length ? 300 : 180, hits.length ? 5 : 2);
+        for (let k = 0; k < 16; k++) add(impactSpark(tx, ty));
+        for (let k = 0; k < 3; k++) add(smoke(tx + rnd(-5, 5), ty));
+      }, 40);
+      await wait(380);
     }
+    for (let i = 0; i < 2 && !muted; i++) { await wait(rnd(150, 260)); sky.glow(rnd(0.1, 0.9), 0.5); }  // 멀리서 치는 번개
     await wait(TIMING.settle + 200);
   }
-  function bubble(t) {                       // 거품: 투명한 막 + 무지갯빛 테두리 + 하이라이트. 부풀며 출렁여요
-    let time = 0;
-    const B = { t, z: 5, popped: false, cx: 0, cy: 0, r: 0, update(dt) { time += dt; return !B.popped; }, draw(c) {
-      const s = spot(t); if (!s) return;
-      const k = Math.min(1, time / TIMING.inflate), ease = 1 - (1 - k) ** 3;
-      B.r = s.w * (0.18 + 0.32 * ease) * (1 + Math.sin(time / 120) * 0.04); B.cx = s.x; B.cy = s.ground - s.body * 0.95 - B.r * 0.2;
-      const rx = B.r * (1 + Math.sin(time / 90) * 0.05), ry = B.r * (1 - Math.sin(time / 90) * 0.05);
-      const g = c.createRadialGradient(B.cx - rx * 0.3, B.cy - ry * 0.35, rx * 0.1, B.cx, B.cy, rx);
-      g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(0.7, 'rgba(170,225,255,.14)'); g.addColorStop(1, 'rgba(150,120,255,.28)');
-      c.fillStyle = g; c.beginPath(); c.ellipse(B.cx, B.cy, rx, ry, 0, 0, 7); c.fill();
-      c.strokeStyle = `hsla(${(time / 8) % 360},80%,75%,.75)`; c.lineWidth = 1.6; c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 2; c.beginPath(); c.ellipse(B.cx - rx * 0.35, B.cy - ry * 0.4, rx * 0.35, ry * 0.18, -0.6, 3.6, 5.4); c.stroke();
-    } };
-    return B;
-  }
-  function popRing(x, y, r) {
-    let t = 0;
-    return { z: 6, update(dt) { t += dt; return t < 320; }, draw(c) {
-      const k = t / 320; c.strokeStyle = `rgba(230,245,255,${0.9 * (1 - k)})`; c.lineWidth = 3 * (1 - k) + 0.5;
-      c.beginPath(); c.arc(x, y, r * (1 + k * 0.8), 0, 7); c.stroke();
-    } };
-  }
-  function droplet(x, y, r) {                // 거품이 터지며 튀는 물방울
-    const an = rnd(0, 6.28), v = rnd(0.08, 0.18); let t = 0, px = x + Math.cos(an) * r, py = y + Math.sin(an) * r, vx = Math.cos(an) * v, vy = Math.sin(an) * v - 0.05;
-    return { z: 6, update(dt) { t += dt; vy += 0.0005 * dt; px += vx * dt; py += vy * dt; return t < 600; }, draw(c) {
-      c.fillStyle = `rgba(200,235,255,${1 - t / 600})`; c.beginPath(); c.arc(px, py, 1.6, 0, 7); c.fill();
-    } };
-  }
-  function chipShard(x, y, gy) {             // 칩 조각: 초록 기판에 금색 다리, 떨어져 한 번 튕겨요
-    let vx = rnd(-0.09, 0.09), vy = rnd(-0.16, -0.05), px = x + rnd(-6, 6), py = y, t = 0, bounced = false;
-    const s = rnd(3, 5), rot = rnd(0, 3), spin = rnd(-0.01, 0.01);
-    return { z: 5, update(dt) {
-      t += dt; vy += 0.0009 * dt; px += vx * dt; py += vy * dt;
-      if (py > gy) { if (bounced) return false; bounced = true; py = gy; vy *= -0.3; vx *= 0.5; }
-      return t < 2000;
-    }, draw(c) {
-      c.save(); c.translate(px, py); c.rotate(rot + t * spin);
-      c.fillStyle = '#E8B84A'; for (const d of [-1, 0, 1]) { c.fillRect(-s / 2 - 1, d * s * 0.3 - 0.4, s + 2, 0.8); }
-      c.fillStyle = '#2F6B4F'; c.fillRect(-s / 2, -s / 2, s, s); c.restore();
-    } };
-  }
-  function priceChart(a) {                   // 마을 위 주가 그래프: 들쑥날쑥 오르다가(초록) 거품이 터지면 곤두박질(빨강)
-    const n = 24, x0 = a.x0 + 10, x1 = a.x1 - 10, base = Math.max(30, a.y0 - 10), pts = [];
-    let y = 0; for (let i = 0; i < n; i++) { y += rnd(-3, 7); pts.push(y); }
-    let t = 0, ct = 0;
-    const C = { z: 4, crash: false, update(dt) { t += dt; if (C.crash) ct += dt; return !muted || C.keep; }, draw(c) {
-      const shown = Math.min(n, Math.floor(t / TIMING.inflate * n) + 1), drop = Math.min(1, ct / 500) ** 1.5;
-      const top = pts[n - 1] || 1, scale = 46 / Math.max(1, top);
-      c.lineWidth = 2.4; c.lineJoin = 'round'; c.strokeStyle = C.crash ? `rgba(229,72,77,${0.95 - ct / 3000})` : 'rgba(40,200,120,.95)';
-      c.beginPath();
-      for (let i = 0; i < shown; i++) {
-        const px = x0 + (x1 - x0) * i / (n - 1), py = base - pts[i] * scale + (C.crash ? drop * (i / n) * 70 : 0);
-        if (i) c.lineTo(px, py); else c.moveTo(px, py);
+  // 번개 모양: 중간점을 옆으로 밀어내며 잘게 쪼개요(중간점 변위). 아래로 갈수록 덜 흔들려요
+  function boltPoints(x1, y1, x2, y2, disp) {
+    let pts = [[x1, y1], [x2, y2]];
+    for (let d = disp; d > 1.5; d *= 0.55) {
+      const next = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+        const len = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / len, ny = (bx - ax) / len, o = rnd(-d, d);
+        next.push([(ax + bx) / 2 + nx * o, (ay + by) / 2 + ny * o], pts[i]);
       }
-      c.stroke();
-      if (ct > 2800) C.update = () => false;
-    } };
-    return C;
+      pts = next;
+    }
+    return pts;
   }
-  function sparks(t) {                       // 거품 붕괴 뒤: 맞은 건물에서 전기 스파크가 튀어요
+  function makeBolt(x1, y1, x2, y2) {        // 줄기 1개 + 위쪽에서 갈라지는 가지 2~4개
+    const main = boltPoints(x1, y1, x2, y2, Math.hypot(x2 - x1, y2 - y1) * 0.16), branches = [];
+    const n = 2 + Math.floor(rnd(0, 3));
+    for (let b = 0; b < n; b++) {
+      const i = Math.floor(main.length * rnd(0.15, 0.6)), [px, py] = main[i];
+      const an = Math.atan2(y2 - y1, x2 - x1) + (Math.random() < 0.5 ? -1 : 1) * rnd(0.45, 0.95), len = Math.hypot(x2 - px, y2 - py) * rnd(0.25, 0.45);
+      branches.push(boltPoints(px, py, px + Math.cos(an) * len, py + Math.sin(an) * len, len * 0.18));
+    }
+    return { main, branches };
+  }
+  function strokePath(c, pts) { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
+  function strike(x1, y1, x2, y2, power) {   // 번개 한 번: 2~3번 깜빡이고 남은 빛이 사라져요
+    const bolt = makeBolt(x1, y1, x2, y2), flashes = [[0, 70], [110, 170], [230, 330]].slice(0, power >= 1 ? 3 : 2);
+    let t = 0;
+    return { z: 7, update(dt) { t += dt; return t < 520; }, draw(c) {
+      const on = flashes.some(([a, b]) => t >= a && t < b), after = Math.max(0, 1 - (t - 330) / 190);
+      const a = on ? 1 : t > 330 ? after * 0.35 : 0.15;
+      if (on && t < 70) { c.fillStyle = `rgba(235,240,255,${0.45 * power * (1 - t / 70)})`; c.fillRect(0, 0, box.w, box.h); }   // 화면 번쩍
+      if (a <= 0.01) return;
+      c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+      c.shadowColor = 'rgba(150,185,255,.95)'; c.shadowBlur = 16;
+      for (const [w, col, part] of [[9, `rgba(120,160,255,${0.22 * a})`, 'all'], [3.4, `rgba(200,220,255,${0.75 * a})`, 'all'], [1.5, `rgba(255,255,255,${a})`, 'main']]) {
+        c.strokeStyle = col;
+        c.lineWidth = w; strokePath(c, bolt.main);
+        if (part === 'all') { c.lineWidth = w * 0.55; bolt.branches.forEach(b => strokePath(c, b)); }
+      }
+      c.restore();
+      if (on) {                               // 맞은 자리의 하얀 섬광
+        const g = c.createRadialGradient(x2, y2, 0, x2, y2, 22);
+        g.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); g.addColorStop(1, 'rgba(160,190,255,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(x2, y2, 22, 0, 7); c.fill();
+      }
+    } };
+  }
+  function impactSpark(x, y) {               // 지붕에서 튀는 불꽃: 하얗게 시작해 주황으로 식으며 떨어져요
+    const an = rnd(-Math.PI, 0), v = rnd(0.06, 0.2); let px = x, py = y, vx = Math.cos(an) * v, vy = Math.sin(an) * v, t = 0;
+    const life = rnd(350, 650);
+    return { z: 6, update(dt) { t += dt; vy += 0.0007 * dt; px += vx * dt; py += vy * dt; return t < life; }, draw(c) {
+      const k = t / life;
+      c.strokeStyle = k < 0.3 ? '#FFFFFF' : k < 0.6 ? '#FFE08A' : '#FF9A3D'; c.globalAlpha = 1 - k; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(px, py); c.lineTo(px - vx * 30, py - vy * 30); c.stroke(); c.globalAlpha = 1;
+    } };
+  }
+  function stormSky() {                      // 먹구름: 화면 위쪽에 짙은 구름 띠. glow로 구름 속을 번쩍 밝혀요
+    const puffs = Array.from({ length: 34 }, () => ({ x: rnd(-0.1, 1.1), y: rnd(0, 1), s: rnd(50, 95), v: rnd(0.004, 0.01), ph: rnd(0, 6) }));
+    const glows = [];
+    let t = 0;
+    const S = { z: 6, keep: true, update(dt) {
+      t += dt;
+      for (let i = glows.length - 1; i >= 0; i--) if ((glows[i].t += dt) > 260) glows.splice(i, 1);
+    }, base: () => box.h * 0.14, glow(fx, power) { glows.push({ x: fx, p: power, t: 0 }); }, draw(c) {
+      const k = Math.min(1, t / 700) * (W.dark > 0.2 ? 1 : W.dark / 0.2), h = box.h * 0.18;
+      if (k <= 0.01) return;
+      const g = c.createLinearGradient(0, 0, 0, h * 1.3);
+      g.addColorStop(0, `rgba(22,26,40,${0.85 * k})`); g.addColorStop(1, 'rgba(22,26,40,0)');
+      c.fillStyle = g; c.fillRect(0, 0, box.w, h * 1.3);
+      for (const p of puffs) {
+        c.globalAlpha = 0.8 * k;
+        c.drawImage(IMG.smoke, (p.x * box.w + t * p.v) % (box.w * 1.2) - box.w * 0.1 - p.s / 2, p.y * h - p.s * 0.35 + Math.sin(t / 900 + p.ph) * 3, p.s, p.s * 0.6);
+      }
+      c.globalAlpha = 1;
+      for (const gl of glows) {               // 구름 속 번쩍임
+        const a = gl.p * (1 - gl.t / 260) * k, gx = gl.x * box.w;
+        const r = c.createRadialGradient(gx, h * 0.5, 0, gx, h * 0.5, box.w * 0.45);
+        r.addColorStop(0, `rgba(210,220,255,${0.55 * a})`); r.addColorStop(1, 'rgba(160,180,255,0)');
+        c.fillStyle = r; c.fillRect(0, 0, box.w, h * 1.4);
+      }
+    } };
+    return S;
+  }
+  function sparks(t) {                       // 번개 뒤: 맞은 건물에서 전기 스파크가 튀고 옅은 연기가 올라와요
     let e = 0; const zaps = [];
     return { z: 4, keep: true, update(dt) {
       const s = spot(t); if (!s) return;
       e += dt; if (e > 380) { e = 0; zaps.push({ x: s.x + rnd(-s.w * 0.25, s.w * 0.25), y: s.ground - s.body * rnd(0.3, 0.9), t: 0, seed: rnd(0, 9) }); }
+      if (Math.random() < dt / 900) add(smoke(s.x + rnd(-4, 4), s.ground - s.body));
       for (let i = zaps.length - 1; i >= 0; i--) if ((zaps[i].t += dt) > 160) zaps.splice(i, 1);
     }, draw(c) {
       c.lineWidth = 1.4;
@@ -1088,6 +1117,7 @@ export function playAttack({ stage, card, type, name, targets }) {
     sync();
     base();
     if (kind === 'typhoon') { add(tween('dark', FINAL.typhoon.dark, 1200)); add(tween('rain', FINAL.typhoon.rain, 900)); }
+    if (kind === 'lightning') add(tween('dark', FINAL.lightning.dark, 1200));
     if (kind === 'flood') { add(tween('dark', FINAL.flood.dark, 1200)); add(tween('rain', FINAL.flood.rain, 900)); W.water = Math.max(W.water, FINAL.flood.water); }
     if (kind === 'fire') { add(tween('heat', FINAL.fire.heat, 1400)); add(tween('dark', FINAL.fire.dark, 1400)); W.burn = 1; }
     if (kind === 'quake') W.crack = 1;
@@ -1101,7 +1131,7 @@ export function playAttack({ stage, card, type, name, targets }) {
       if (!wet.has(t.id) && s && poolWet(t.id)) { wet.add(t.id); add(submerged(t, hits.includes(t))); }
     }
     const LEFT = { missile: burning, gas: infected, quake: rubble, typhoon: puddle, flood: () => null, fire: h => { ignite(h); return null; },
-                   bubble: sparks, cash: fluttering, chain: h => { bind(h, false); return null; } };
+                   lightning: sparks, cash: fluttering, chain: h => { bind(h, false); return null; } };
     for (const h of hits) { const e = LEFT[kind](h); if (e) add(e); }
   }
 
