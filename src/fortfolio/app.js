@@ -685,10 +685,12 @@ const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floo
 function newRaid(){
  const t=shuffle(RAID_NAMES.filter(n=>n!==raid?.s.t))[0],picks=shuffle(BASE.filter(c=>c!=='gk'&&STOCKS[c][1]!=='etf')).slice(0,3+Math.floor(Math.random()*4));
  const weights=r100(picks.map(()=>1+Math.random()*3)),s={id:'raid'+(++battleSession),t,hold:picks.map((c,i)=>[STOCKS[c][0],STOCKS[c][1],weights[i]])};
- return {s,holdings:learningHoldings(s),cards:shuffle(CK).slice(0,6),phase:'scout',sel:null};
+ return {s,holdings:learningHoldings(s),cards:shuffle(connectedAccount?serverCards.map(c=>c.code):CK).slice(0,6),phase:'scout',sel:null};
 }
 async function travel(){
  if(traveling)return;
+ // 실제 계정은 서버 카드 48장에서 6장을 받아요
+ if(connectedAccount&&!serverCards){try{await loadCards()}catch{toast('카드를 불러오지 못했어요');return}}
  traveling=true;
  const phone=$('.ff-phone'),box=phone.getBoundingClientRect(),wipe=document.createElement('div');
  wipe.className='raid-wipe';wipe.setAttribute('aria-hidden','true');wipe.innerHTML='<i></i>';
@@ -712,26 +714,35 @@ V.battle=()=>{const z=raid,s=z.s,by={};s.hold.forEach(h=>by[h[1]]=(by[h[1]]||0)+
  const chips=`<section class="scoutc" aria-label="상대 마을 업종 비중">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,w])=>`<span><i style="background:${secColor(k)}"></i>${SEC[k]} <b>${w}%</b></span>`).join('')}</section>`;
  let over='';
  if(z.phase==='scout')over=chips+`<div class="raid-actions">${btn('다른 마을','raidNext','flat')}${btn('전투','raidStart')}</div>`;
- if(z.phase==='pick')over=chips+hand(z.cards,z.sel,'raidUse');
+ if(z.phase==='pick')over=chips+hand(z.cards,z.sel,'raidUse',{},connectedAccount?serverCards:undefined);
  if(z.phase==='processing')over='<p class="battle-progress" role="status">카드 영향을 반영하고 있어요</p>';
  if(z.phase==='end'){const d=-z.result.villageReturnPercent,k=stars(s,d);
-  over=`<section class="ff-popsheet raid-result" aria-label="전투 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="ctr"><small class="mut">${CARD[z.card][0]} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></div>${bubble(k?'cheer':'explain',talk(s,z.card)[0])}<div class="row2">${btn('내 마을로','go:home','flat')}${btn('다음','raidNext')}</div>${note}</section>`;
+  over=`<section class="ff-popsheet raid-result" aria-label="전투 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="ctr"><small class="mut">${cardName(z.card)} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></div>${bubble(k?'cheer':'explain',z.result.details?raidLine(z):talk(s,z.card)[0])}<div class="row2">${btn('내 마을로','go:home','flat')}${btn('다음','raidNext')}</div>${note}</section>`;
   z.seen=true}
  return {header:head,street:street.markup,overlay:over,dialog:'',phase:z.phase};
 };
+function raidLine(z){
+ const w=[...z.result.details].sort((a,b)=>(a.impact_pct??0)-(b.impact_pct??0))[0],v=(w?.impact_pct??0)*100,card=serverCards?.find(c=>c.code===z.card);
+ return `${v<0?`<b>${esc(josa(w.name,'이','가'))} 가장 크게 맞았어요(${sg(v)}).</b> `:''}${esc(card?.summary??'')}`;
+}
 async function playRaid(){
  const z=raid;
  if(!z?.sel||z.phase!=='pick')return;
  z.card=z.sel;z.sel=null;z.phase='processing';
- z.result=learningResult(z.s.id,z.s,z.card,z.holdings);
  draw();
+ if(connectedAccount){
+  try{z.result=await learningServerResult(z.s.id,z.s,z.card,z.holdings)}
+  catch{if(raid===z){z.phase='pick';z.card=null;toast('카드 결과를 불러오지 못했어요');draw()}return}
+  if(raid!==z)return;
+ }else z.result=learningResult(z.s.id,z.s,z.card,z.holdings);
  const mount=mountedStreet;
  if(!mount)return;
  await mount.ready;
  if(raid!==z||mount!==mountedStreet)return;
  // 학습 한 판과 같은 공격 연출: 연출과 파손 그림 준비가 둘 다 끝나면 바꾸고, 결과 위에 연기·잔해를 남겨요
  stopFx();
- const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,name:CARD[z.card][0],targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
+ const info=connectedAccount?serverCards?.find(c=>c.code===z.card):null;
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:serverCardKey(z.card)||z.card,type:info?.category,name:info?.name??CARD[z.card]?.[0],targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
  const [reveal]=await Promise.all([mount.prepareDamage(z.result.buildings),mine.done]);
  if(raid!==z||mount!==mountedStreet||!reveal?.())return;
  z.phase='end';draw();
