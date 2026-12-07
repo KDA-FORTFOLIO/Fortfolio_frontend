@@ -32,10 +32,16 @@ async function testPage(context, seed) {
 
 const tap = (page, action) => page.locator(`#app :is(button,[role=button])[data-a="${action}"]`).tap();
 const sceneReady = (page, type) => page.locator(`.ff-street--${type}[data-ready]`).waitFor();
-const building = (page, code) => page.locator(`.ff-street [data-k="${code}"]`);
+const building = (page, code) => page.locator(`.ff-street [data-k="${code}"].ff-vt`);
 const battle = page => page.locator('.ses .ff-street');
 const ledger = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
 const canvas = async page => createHash('sha256').update(await battle(page).locator('.district-frame > canvas').first().evaluate(c => c.toDataURL())).digest('hex');
+const houseAsset = /\/house-yard-kiwoom(?:-[^/]+)?\.png$/;
+const mascotBuildAsset = /(?:^|\/)pose-build(?:-[^/]+)?\.png$/;
+const hasHouseImage = async locator => assert.match(await locator.evaluate(async img => {
+  await img.decode();
+  return img.currentSrc;
+}), houseAsset);
 const events = page => page.evaluate(() => window.cardEvents);
 const assetOf = b => new URL(b.url, base).pathname;
 const placement = ({id, level, site, depth, groundAnchor, anchorCss, scale}) => ({id, level, site, depth, groundAnchor, anchorCss, scale});
@@ -65,7 +71,106 @@ async function assertResult(page, states, frameKinds, normalImage) {
   return end;
 }
 
+async function checkHomeGestures(context, page) {
+  const home = page.locator('.ff-street--home');
+  const frame = home.locator('.district-frame');
+  const picture = frame.locator('canvas').first();
+  const resolution = () => picture.evaluate(canvas => canvas.width);
+  const originalWidth = await resolution();
+  const {x, y, width, height} = await building(page, 'ss').boundingBox();
+  const center = {x: x + width / 2, y: y + height / 2};
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: points});
+  const pair = spread => [-spread, spread].map((dx, id) => ({x: center.x + dx, y: center.y, id}));
+
+  await touch('touchStart', ...pair(20));
+  await touch('touchMove', ...pair(40));
+  await touch('touchEnd');
+  await page.waitForFunction(initial => document.querySelector('.ff-street--home canvas').width > initial, originalWidth);
+  const zoomedWidth = await resolution();
+  assert.equal(await home.locator('[aria-pressed="true"]').count(), 0);
+
+  const transform = await frame.evaluate(node => node.style.transform);
+  await touch('touchStart', {...center, id: 0});
+  await touch('touchMove', {...center, x: center.x + 18, y: center.y + 12, id: 0});
+  await touch('touchEnd');
+  assert.notEqual(await frame.evaluate(node => node.style.transform), transform);
+  assert.equal(await home.locator('[aria-pressed="true"]').count(), 0);
+
+  const zoomed = await building(page, 'ss').boundingBox();
+  await page.touchscreen.tap(zoomed.x + zoomed.width / 2, zoomed.y + zoomed.height / 2);
+  assert.deepEqual(await home.locator('[aria-pressed="true"]').evaluateAll(nodes => nodes.map(n => n.dataset.k)), ['ss']);
+  assert.equal(await resolution(), zoomedWidth);
+  const pill = home.locator('.vsel');
+  const [labelBox, frameBox] = await Promise.all([pill.boundingBox(), frame.boundingBox()]);
+  const scale = frameBox.width / await frame.evaluate(node => node.clientWidth);
+  assert.ok(Math.abs(zoomed.y - labelBox.y - labelBox.height - 6 * scale) < 1);
+  assert.ok(Math.abs(zoomed.x + zoomed.width / 2 - labelBox.x - labelBox.width / 2) < 1);
+
+  await touch('touchStart', ...pair(40));
+  await touch('touchMove', ...pair(20));
+  await touch('touchEnd');
+  await page.waitForFunction(initial => document.querySelector('.ff-street--home canvas').width === initial, originalWidth);
+  assert.equal(await building(page, 'ss').getAttribute('aria-pressed'), 'true');
+  await cdp.detach();
+  const fitted = await building(page, 'ss').boundingBox();
+  await page.touchscreen.tap(fitted.x + fitted.width / 2, fitted.y + fitted.height / 2);
+  await sceneReady(page, 'product');
+  await tap(page, 'go:home');
+  await sceneReady(page, 'home');
+}
+
 try {
+  const inApp = await browser.newContext(phone(320, 568));
+  const inAppPage = await inApp.newPage();
+  inAppPage.setDefaultTimeout(4500);
+  const gameExit = inAppPage.getByRole('button', {name: '종료', exact: true});
+  const ended = inAppPage.getByRole('heading', {name: '게임을 종료했어요'});
+  async function endGame(button = gameExit) {
+    await button.tap();
+    await ended.waitFor();
+    assert.equal(await gameExit.count(), 0);
+    assert.equal(await inAppPage.locator('.ff-street, .enter, .coach').count(), 0);
+  }
+  const reopen = () => inAppPage.getByRole('link', {name: '게임 다시 열기'}).tap();
+
+  await inAppPage.goto(base + '/?webview=1');
+  await inAppPage.getByRole('textbox', {name: '닉네임'}).waitFor();
+  assert.equal(await inAppPage.locator('.ff-host').count(), 0);
+  await endGame();
+  await reopen();
+  await inAppPage.getByRole('textbox', {name: '닉네임'}).waitFor();
+
+  await inAppPage.goto(base + '/?demo=1&webview=1');
+  await sceneReady(inAppPage, 'sample');
+  assert.equal(await inAppPage.locator('.ff-host, .ff-hero .ff-vtag, .ff-hero .foot p').count(), 0);
+  await tap(inAppPage, 'begin');
+  await inAppPage.locator('.coach').waitFor();
+  // 튜토리얼에서는 종료 대신 건너뛰기만 보여요.
+  assert.equal(await gameExit.count(), 0);
+  await inAppPage.getByRole('button', {name: '건너뛰기', exact: true}).waitFor();
+
+  await inAppPage.locator('[data-j="home"]').evaluate(button => button.click());
+  await sceneReady(inAppPage, 'home');
+  assert.equal(await inAppPage.locator('.ff-host').count(), 0);
+  const gameExitBox = await gameExit.boundingBox();
+  const alertsBox = await inAppPage.getByRole('button', {name: /^알림/}).boundingBox();
+  assert.ok(gameExitBox.y + gameExitBox.height <= alertsBox.y);
+  const homeLedger = await ledger(inAppPage);
+  await endGame();
+  assert.deepEqual(await ledger(inAppPage), homeLedger);
+  await reopen();
+  await sceneReady(inAppPage, 'home');
+
+  await inAppPage.locator('[data-j="battle"]').evaluate(button => button.click());
+  await inAppPage.getByRole('button', {name: '카드 도감', exact: true}).tap();
+  await inAppPage.locator('.battle-gallery li button').first().tap();
+  await endGame(inAppPage.getByRole('dialog').getByRole('button', {name: '종료', exact: true}));
+  await inAppPage.goto(base + '/?webview=0');
+  await endGame();
+  await inApp.close();
+  console.log('Chromium 320px: 시작 화면 문구 정리, 로그인·튜토리얼·내 마을·카드 상세의 종료 및 다시 열기 확인');
+
   for (const [width, height] of [[320, 720], [390, 844]]) {
     const context = await browser.newContext(phone(width, height));
     const {page} = await testPage(context, {
@@ -76,12 +181,21 @@ try {
     assert.equal(await page.locator('.ff-st-cash, .ff-st-plaza').count(), 0);
     assert.match(await page.locator('.mixl').innerText(), /500,000/);
     const homeSite = await building(page, 'ss').getAttribute('data-site');
+    assert.equal(await page.locator('.ff-street--home [data-zoom]').count(), 0);
     await building(page, 'ss').press('Enter');
+    assert.equal(await building(page, 'ss').getAttribute('aria-pressed'), 'true');
+    const pill = page.locator('.ff-street--home .vsel');
+    assert.equal(await pill.innerText(), '삼성전자 100% · 정보기술');
+    assert.equal(await pill.evaluate(el => parseFloat(getComputedStyle(el).height)), 22);
+    await page.locator('.ff-street--home').tap({position:{x:4,y:4}});
+    assert.equal(await pill.count(), 0);
+    await building(page, 'ss').press('Enter');
+    await pill.tap();
     await page.locator('.shop-detail .ff-street--product[data-ready]').waitFor();
     await tap(page, 'go:home');
     await sceneReady(page, 'home');
-    await page.getByRole('button', {name: '확대', exact: true}).tap();
-    await page.getByRole('button', {name: '전체 보기', exact: true}).tap();
+
+    await checkHomeGestures(context, page);
 
     await tap(page, 'go:map');
     await sceneReady(page, 'learn');
@@ -199,18 +313,41 @@ try {
   }
 
   const tutorial = await browser.newContext(phone(320, 720));
+  await tutorial.addInitScript(() => {
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+      if (image instanceof HTMLImageElement && /\/house-yard[^/]*\.png$/.test(image.src)) {
+        this.canvas.dataset.houseArt = image.src;
+      }
+      return drawImage.call(this, image, ...args);
+    };
+  });
   const {page} = await testPage(tutorial);
+  async function hasPaintedHouse(canvasSelector) {
+    const painted = page.locator(`${canvasSelector}[data-house-art]`);
+    await painted.waitFor();
+    assert.match(await painted.getAttribute('data-house-art'), houseAsset);
+  }
   await enter(page);
   await sceneReady(page, 'sample');
   await tap(page, 'begin');
-  const advance = () => page.locator('.veil').tap({position: {x: 2, y: 2}});
+  const advance = () => page.touchscreen.tap(160, 200);
   await advance();
   const tutorialTap = async action => {
     const {x, y, width, height} = await page.locator(`[data-a="${action}"]`).boundingBox();
     await page.touchscreen.tap(x + width / 2, y + height / 2);
   };
-  for (const action of ['go:trade', 'stock:gk', 'order:buy', 'fill']) await tutorialTap(action);
+  await tutorialTap('go:trade');
+  await hasHouseImage(page.locator('.bd[data-a="stock:gk"] img'));
+  assert.equal(await page.locator('.bd[data-a="stock:gk"] .sic').count(), 0);
+  await tutorialTap('stock:gk');
+  await hasPaintedHouse('.shop-detail canvas');
+  await tutorialTap('order:buy');
+  await hasPaintedHouse('.shop-detail canvas');
+  await tutorialTap('fill');
   await sceneReady(page, 'home');
+  await hasPaintedHouse('.ff-street--home canvas');
+  assert.match(await page.locator('.coach img').getAttribute('src'), mascotBuildAsset);
   await advance();
   for (const action of ['go:map', 'play:p']) await tutorialTap(action);
   await sceneReady(page, 'battle');
@@ -226,18 +363,32 @@ try {
   for (const action of ['finish', 'prac']) await tutorialTap(action);
   await sceneReady(page, 'home');
   assert.equal((await ledger(page)).cash, 10_000_000);
-  await advance();
-  await sceneReady(page, 'home');
   const {x,y,width,height} = await building(page, 'gk').boundingBox();
   await page.touchscreen.tap(x + width / 2, y + height / 2);
-  for (const action of ['order:sell', 'fill']) await tutorialTap(action);
+  await hasPaintedHouse('.shop-detail canvas');
+  await tutorialTap('order:sell');
+  await hasPaintedHouse('.shop-detail canvas');
+  await tutorialTap('fill');
   await advance();
   await tutorialTap('recapok');
   await tap(page, 'confok');
   assert.equal((await ledger(page)).cash, 10_011_000);
   assert.equal((await ledger(page)).tut, null);
+  await page.goto(base + '/prototypes/gudgun/fortfolio/index.html?webview=1&time=day');
+  await page.locator('[data-a="begin"]').waitFor();
+  await tutorialTap('begin');
+  await advance();
+  await tutorialTap('go:trade');
+  await hasHouseImage(page.locator('.bd[data-a="stock:gk"] img'));
+  await tutorialTap('stock:gk');
+  await hasPaintedHouse('.ff-vlg canvas');
+  await tutorialTap('order:buy');
+  await hasPaintedHouse('.ff-vlg canvas');
+  await tutorialTap('fill');
+  await hasPaintedHouse('.hom .ff-vlg canvas');
+  assert.match(await page.locator('.coach img').getAttribute('src'), mascotBuildAsset);
   await tutorial.close();
-  console.log('Chromium 320px: 튜토리얼 매수→연습 카드→새로고침→모의 보상→매도 완료 확인');
+  console.log('Chromium 320px: 앱과 정적 튜토리얼의 굳건주식 이미지, 연습 카드·새로고침·모의 보상·매도 확인');
 
   const etf = await browser.newContext(phone(390, 844));
   const fixture = await testPage(etf, {

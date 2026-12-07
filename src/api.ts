@@ -219,7 +219,11 @@ export const submitGameOrder = (symbol: string, side: GameOrder['side'], quantit
   })
 export const getGameTier = () => api<{ tier: string; village_value: Decimal; total_assets: Decimal }>('/tier/me')
 export const getGameCards = () => api<GameCard[]>('/cards')
-export const getVillages = () => api<{ owner_id: string; buildings: number }[]>('/villages')
+// Without q: 20 random villages. With q: nicknames containing q.
+export const getVillages = (q = '') =>
+  api<{ owner_id: string; buildings: number }[]>('/villages' + (q ? '?q=' + encodeURIComponent(q) : ''))
+// The 6 cards the server dealt for my next attack; the same until an attack uses them.
+export const getHand = () => api<GameCard[]>('/hand/me')
 export const getVillage = (id: string) => api<Portfolio>('/villages/' + encodeURIComponent(id))
 export const getReceivedAttacks = () => api<ReceivedAttack[]>('/attacks/received')
 export const getAttack = (id: string) => api<AttackResult>('/attacks/' + encodeURIComponent(id))

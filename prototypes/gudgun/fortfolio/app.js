@@ -111,9 +111,12 @@ const plot=(k,h,w)=>{const t=TILE[k],[l,y,r,b]=KiwoomStreet.BOUNDS[t][1],sw=r-l,
  return `<span class="plot" style="--c:${k==='etf'?'var(--brand)':secColor(k)};--ax:${px(171-l)};--ay:${px(518-y)};--pw:${px(284)}"><i class="bart" aria-hidden="true" style="width:${px(sw)};height:${px(sh)};background-size:${px(3420)} ${px(1908)};background-position:${px(-(t*342+l))} ${px(-(636+y))}"></i></span>`};
 const cashTag=()=>`<span class="r cash"><i aria-hidden="true">₩</i><span class="sr">현금 </span><b>${won(S.cash)}</b></span>`;
 const shopTitle=t=>`<span class="shop-title">${esc(t)}</span>`;
-const building=(act,k,name)=>`<button type="button" class="bd" data-a="${act}">${plot(k,74,100)}<span class="cap">${secTile(k)}<b>${name}</b></span></button>`;
+const building=(act,k,name,art)=>`<button type="button" class="bd" data-a="${act}">${art??plot(k,74,100)}<span class="cap">${art?'':secTile(k)}<b>${name}</b></span></button>`;
 const firm=(c,act,x)=>{const v=STOCKS[c],h=S.hold[c],t=quote(c);return `<button type="button" class="firm" data-a="${act}" ${x}><span><b>${v[0]}</b><small>${h?`${h.q}주 보유`:'아직 없어요'}</small></span><span class="pr"><b>1주 ${won(t.p)}</b><small class="${cl(t.d)}">${sg(t.r)}</small></span></button>`};
-const tradeList=()=>S.tut!=null?`<div class="shelf">${building('stock:gk','industrial','굳건주식')}</div>`:`<div class="shelf">${SK.map(k=>building('sector:'+k,k,SN[k])).join('')}</div>`;
+const tradeList=()=>{
+ const housePlot=`<span class="plot" style="--c:${secColor('industrial')}"><img class="shop-house" src="${KiwoomStreet.HOUSE_URL}" alt=""></span>`;
+ return `<div class="shelf">${S.tut!=null?building('stock:gk','industrial',STOCKS.gk[0],housePlot):SK.map(k=>building('sector:'+k,k,SN[k])).join('')}</div>`;
+};
 const mine=()=>{const hs=held(),b=bld(),c=cost(),pl=b-c;
  if(!hs.length)return `<div class="noitem">${km('build')}<b>보유 종목이 없어요</b><span class="mut">상점에서 첫 건물을 지어 보세요</span>${btn('건물 둘러보기','tv:buy')}</div>`;
  const g={};hs.forEach(h=>(g[h.s]??=[]).push(h));
@@ -148,7 +151,7 @@ const deal=k=>{const tu=S.tut!=null,on=picked(),rows=`<div class="firms" role="g
 const built=()=>{const d=R.done,first=!d.sell&&d.left===d.q;return `<div class="ff-popsheet shopsheet" role="status"><div class="say">${km(d.sell?'wait':'cheer')}<p><b class="head">${d.sell?'팔았어요':first?'건설 완료!':'증축 완료!'}</b>${d.n} ${d.q}주${d.sell?'를 팔았어요':first?'로 건물을 지었어요':'를 더 지었어요'}</p></div><div class="orows">${orow(d.sell?'받은 금액':'건설 비용',won(d.a),'tt')}${orow('1주 체결가',won(d.p))}${d.sell?orow('실현 손익',swon(d.pl),cl(d.pl)):orow('평균 매수가',won(d.avg))}${orow('보유 수량',d.left+'주')}</div><div class="row2">${btn('내 마을 보기','go:home','flat')}${btn('확인','close')}</div></div>`};
 V.stock=()=>{const c=R.c,k=c?STOCKS[c][1]:R.sec,on=picked(),h=on&&S.hold[c],own=held().filter(x=>x.s===k&&x.k!=='gk');
  // 거리의 건물 단계는 내 마을과 같은 비중 규칙을 따른다. 아직 없는 건물은 2단계로 미리 보여준다
- const street=on?[[STOCKS[c][0],k,h?h.q*S.px[c]/bld()*100:18]]:own.length?own.map(x=>[x.n,k,x.v/bld()*100]):[[SN[k],k,18]],tag=on?`${STOCKS[c][0]}${h?` ${h.q}주`:' 미리보기'}`:own.length?`보유 ${own.length}채`:'';
+ const street=on||c==='gk'?[[STOCKS[c][0],k,h?h.q*S.px[c]/bld()*100:18]]:own.length?own.map(x=>[x.n,k,x.v/bld()*100]):[[SN[k],k,18]],tag=on?`${STOCKS[c][0]}${h?` ${h.q}주`:' 미리보기'}`:own.length?`보유 ${own.length}채`:'';
  return host(shopTitle(c==='gk'?STOCKS[c][0]:SN[k]+' 건물'),R.from||'go:trade',cashTag())+`<div class="ff-stage"><div class="ff-village">${village(street)}</div>${tag?`<span class="ff-vtag">${tag}</span>`:''}${R.done?built():deal(k)}</div>`};
 V.log=()=>pg('거래 내역','go:acct',card('',S.log.length?`<div>${S.log.map(l=>ln(`${l.n} ${l.q}주`,l.t,`<b>${won(l.a)}</b>`,l.pl!=null?`<small class="${cl(l.pl)}">실현 ${swon(l.pl)}</small>`:'')).join('')}</div>`:'<span class="mut">거래 내역이 없어요</span>'));
 V.conf=()=>pg('마을 설정',R.first?'':'go:acct',card('마을 이름',`<div class="nmf"><input id="nm" maxlength="12" value="${esc(S.name)}" aria-label="마을 이름">${btn('다른 이름','rename','flat ff-btn--sm')}</div>`)+card('공개',`<div class="opts">${['전체 공개','친구 공개','비공개'].map(x=>`<button type="button" class="opt" data-a="scope:${x}" aria-pressed="${S.scope===x}">${x}</button>`).join('')}</div><span class="mut">종목과 비중만 보여요. 금액은 보이지 않아요</span>`)+card('마을 낮·밤',`<div class="opts">${Object.entries(VILLAGE_LIGHT).map(([key,label])=>`<button type="button" class="opt" data-a="vlight:${key}" aria-pressed="${villageLight===key}">${label}</button>`).join('')}</div><span class="mut">자동은 기기 시간 기준 오전 6시에 낮, 오후 6시에 밤으로 바뀌어요</span>`),btn(R.first?'마을로 가기':'저장','confok'));

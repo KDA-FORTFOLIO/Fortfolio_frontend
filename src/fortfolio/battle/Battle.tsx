@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import GameExit from '../../GameExit'
 import { I, won } from '../display'
 import { ASSETS, compare, DEFAULT_CASH, penalty, REFERENCE, SECTORS, TARGETS } from './fixtures'
 import type { BattleResult, Holding } from './fixtures'
@@ -328,6 +329,7 @@ export default function Battle({ history, record, practice = false }: {
       <div className="battle-inspect-head">
         <h2>카드 상세</h2>
         <form method="dialog"><button className="ff-btn ff-btn--flat">닫기</button></form>
+        <GameExit />
       </div>
       <CardFace id={inspected} />
       <p>{cardNote(inspected)}</p>

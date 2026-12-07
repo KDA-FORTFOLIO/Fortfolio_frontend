@@ -106,8 +106,25 @@ const SFX = {
   },
   ignite() { noise({ freq: 160, to: 1100, gain: 0.45, attack: 0.18, release: 0.45 }); },            // 화륵: 불이 붙으며 커지는 소리
   coins(n = 5) { for (let i = 0; i < n; i++) metal({ at: i * rnd(0.04, 0.09), base: rnd(1900, 2900), gain: 0.11 }); },
-  clank() { for (let i = 0; i < 4; i++) { metal({ at: i * 0.09, base: rnd(520, 760), ratios: [1, 2.4, 4.1, 6.3], gain: 0.12, release: 0.25 }); noise({ at: i * 0.09, type: 'highpass', freq: 3500, gain: 0.12, release: 0.04 }); } },
-  stamp() { tone({ freq: 160, to: 55, gain: 0.7, release: 0.3 }); noise({ freq: 1200, to: 300, gain: 0.4, release: 0.15 }); },
+  // 철컹철컹: 사슬이 감기는 0.5초 동안 '철(작은 고리들이 촤르륵)+컹(굵은 쇠고리가 부딪힘)'을 두 번, 자물쇠가 채워질 때 '철컥'
+  clank() {
+    [0, 0.27].forEach((at, n) => {
+      for (let i = 0; i < 4; i++) metal({ at: at + i * 0.022 + rnd(0, 0.008), base: rnd(1300, 2000), ratios: [1, 2.3, 3.9, 5.7], gain: 0.07, release: 0.07 });
+      const hit = at + 0.1;
+      metal({ at: hit, base: rnd(290, 360) - n * 30, ratios: [1, 2.76, 5.4, 8.93, 11.3], gain: 0.26, release: 0.55 });
+      noise({ at: hit, type: 'bandpass', freq: 2600, q: 1.4, gain: 0.3, release: 0.05 });
+      tone({ at: hit, freq: 120, to: 70, gain: 0.18, release: 0.12 });
+    });
+    noise({ at: 0.6, type: 'highpass', freq: 4200, gain: 0.32, release: 0.025 });   // 철
+    metal({ at: 0.6, base: 1500, ratios: [1, 2.6, 4.4], gain: 0.13, release: 0.09 });
+    noise({ at: 0.66, type: 'highpass', freq: 3200, gain: 0.28, release: 0.03 });   // 컥
+    metal({ at: 0.66, base: 980, ratios: [1, 2.6, 4.4], gain: 0.14, release: 0.12 });
+  },
+  // '규제' 도장: 쾅 찍히고, 그 충격에 감긴 사슬이 한 번 더 철렁거려요
+  stamp() {
+    tone({ freq: 160, to: 55, gain: 0.6, release: 0.3 }); noise({ freq: 1200, to: 300, gain: 0.35, release: 0.15 });
+    for (let i = 0; i < 6; i++) metal({ at: 0.05 + i * 0.05 + rnd(0, 0.015), base: rnd(380, 900), ratios: [1, 2.76, 5.4, 8.93], gain: 0.15 * (1 - i * 0.13), release: 0.3 });
+  },
   // 매수: 동전 두 개가 짤랑 + 맑은 띵(돈을 내고 건물을 산 느낌)
   buy() {
     metal({ base: 2350, gain: 0.24, release: 0.45 });
