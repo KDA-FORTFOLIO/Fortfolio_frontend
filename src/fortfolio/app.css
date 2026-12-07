@@ -719,3 +719,10 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet){width:332px;h
  .ff-order-growth[data-animate]>div>div:last-child .bart{animation:ff-order-grow .35s var(--ff-ease-out) both}
 }
 @keyframes ff-order-grow{from{transform:translateY(4px) scale(.88);opacity:.65}to{transform:none;opacity:1}}
+
+/* 결과 별 왼쪽의 키우마: 별은 가운데 그대로 두고, 캐릭터만 왼쪽에 살짝 들썩여요 */
+.ff .star-line{position:relative;display:flex;justify-content:center}
+.ff .star-km{position:absolute;left:-6px;bottom:-8px;width:clamp(46px,16vw,62px);pointer-events:none}
+.ff .star-km img{display:block;width:100%;height:auto;transform-origin:50% 100%}
+@media (prefers-reduced-motion:no-preference){.ff .star-km img{animation:star-km-bob 2.6s ease-in-out .5s infinite}}
+@keyframes star-km-bob{0%,100%{transform:none}30%{transform:translateY(-3px) rotate(-3deg)}60%{transform:translateY(0) rotate(2deg)}}

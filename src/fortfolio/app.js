@@ -50,7 +50,7 @@ function zoom(){
 export function startFortfolio(render, nickname) {
 let revision = 0, battleSession = 0, raid = null, traveling = false;
 const BASE=Object.keys(STOCKS); // 시제품에 넣어 둔 종목. DB에서 불러온 종목은 코드를 키로 STOCKS에 더해요
-const fresh=()=>({name:NAMES[0],scope:'전체 공개',cash:10000,hold:{},px:Object.fromEntries(BASE.map(k=>[k,STOCKS[k][2]])),done:{},log:[],atks:null,atk:null,ch:[],v:4,tut:null,began:false,real:0,market:true,presets:[],ser:null});
+const fresh=()=>({name:NAMES[0],scope:'전체 공개',cash:10000,hold:{},px:Object.fromEntries(BASE.map(k=>[k,STOCKS[k][2]])),done:{},log:[],atks:null,atk:null,ch:[],v:4,tut:null,began:false,real:0,market:true,presets:[],ser:null,seatsAt:2});
 // 이전 튜토리얼 단계 번호를 새 단계에 맞춰 이어가요.
 const tutorialV2=[0,0,1,2,3,4,5,6,7,7,8,9,10,11,12,13,14,15,16,17,18,19,19];
 // v3 → v4: 종목 선택(3)과 다른 카드 안내(12) 단계를 뺐어요.
@@ -58,7 +58,7 @@ const tutorialV3=[0,1,2,3,3,4,5,6,7,8,9,10,11,11,12,13,14,15,16,17];
 let S=fresh();
 try {
  const o=JSON.parse(localStorage.getItem(KEY)||'{}');
- S={...fresh(),...o,v:4};
+ S={...fresh(),...o,v:4,seatsAt:o.seatsAt};
  if(o.tut!=null&&o.v===2)S.tut=tutorialV3[tutorialV2[o.tut]]??null;
  else if(o.tut!=null&&o.v===3)S.tut=tutorialV3[o.tut]??null;
  else if(o.tut>=10&&o.v!==4)S={...fresh(),began:true,tut:0};
@@ -68,12 +68,19 @@ try {
 for(const c in S.meta)STOCKS[c]??=[...S.meta[c],S.px[c]??NaN,0,c];
 for(const c in S.rt)if(STOCKS[c])STOCKS[c][3]=S.rt[c];
 const save=()=>{try{
- const data=connectedAccount?{v:S.v,done:S.done,ch:S.ch,street:S.street,seats:S.seats,name:S.name,scope:S.scope}:S;
+ const data=connectedAccount?{v:S.v,done:S.done,ch:S.ch,street:S.street,seats:S.seats,seatsAt:S.seatsAt,name:S.name,scope:S.scope}:S;
  localStorage.setItem(KEY,JSON.stringify(data));
 }catch{}};
 if(connectedAccount){
  const local=S;
- S={...fresh(),done:local.done,ch:local.ch,street:local.street,seats:local.seats,name:local.name,scope:local.scope,cash:0,px:{}};
+ S={...fresh(),done:local.done,ch:local.ch,street:local.street,seats:local.seats,seatsAt:local.seatsAt,name:local.name,scope:local.scope,cash:0,px:{}};
+}
+// 예전에는 업종이 꼭 넷이면 그릴 때마다 맨 위 업종을 오른쪽 위 자리로 옮겨 그렸어요.
+// 지금은 저장된 자리를 그대로 그리니, 그렇게 보이던 마을은 보이던 자리를 한 번만 그대로 저장해 둬요.
+if(S.seatsAt!==2){
+ const seats=S.seats;
+ if(seats?.length===4&&seats.every(Boolean)&&new Set(seats).size===4)S.seats=[null,seats[1],seats[2],seats[3],seats[0]];
+ S.seatsAt=2;
 }
 let R={s:'start'},ses=null,toastMsg='',timer=0;
 const villageNameKey = 'ff-village-name:' + nickname;
@@ -622,7 +629,8 @@ const stars=(s,d)=>(s.tt||[10,15,20]).filter(v=>d>=v-1e-9).length;
 const best=()=>Object.entries(ses.used).sort((a,b)=>b[1]-a[1])[0]||[null,0];
 // 결과 별: 둥근 모서리의 두꺼운 별. 받은 별은 왼쪽에서 하나씩 굴러 들어와요(동작 줄이기 설정이면 바로 보여요).
 const STAR='<svg viewBox="0 0 48 48" aria-hidden="true"><path class="st-b" d="M24.0 7.0L29.1 19.0L42.1 20.1L32.2 28.7L35.2 41.4L24.0 34.6L12.8 41.4L15.8 28.7L5.9 20.1L18.9 19.0Z"/><path class="st-f" d="M24.0 7.0L29.1 19.0L42.1 20.1L32.2 28.7L35.2 41.4L24.0 34.6L12.8 41.4L15.8 28.7L5.9 20.1L18.9 19.0Z"/><path class="st-s" d="M15.5 21.5c2.6-.6 4.4-2.4 5.6-5.2"/></svg>';
-const starRow=(n,still)=>`<div class="stars${still?' still':''}" role="img" aria-label="별 3개 중 ${n}개">${[0,1,2].map(i=>`<i style="--n:${i}" class="${i<n?'f':''}">${STAR}</i>`).join('')}</div>`;
+// 별 왼쪽에 키우마가 서서 살짝 들썩여요(대사는 없어요). 감소된 모션에서는 멈춰 있어요.
+const starRow=(n,still)=>`<div class="star-line"><span class="star-km" aria-hidden="true">${km(n?'cheer':'worry').replace('alt="키우마"','alt=""')}</span><div class="stars${still?' still':''}" role="img" aria-label="별 3개 중 ${n}개">${[0,1,2].map(i=>`<i style="--n:${i}" class="${i<n?'f':''}">${STAR}</i>`).join('')}</div></div>`;
 const bubble=(p,t)=>`<div class="say">${km(p)}<p>${t}</p></div>`;
 function serverDeal(s){const seed=s.id==='p'?3:s.id,all=serverCards.map(c=>c.code),fav=all.filter(c=>serverCardKey(c)===s.best),cards=fav.length?[fav[seed%fav.length]]:[];
  for(let i=0;cards.length<6;i++){const c=all[(seed*7+i*11)%all.length];if(!cards.includes(c))cards.push(c)}

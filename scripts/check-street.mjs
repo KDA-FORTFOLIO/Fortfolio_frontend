@@ -115,4 +115,12 @@ const spotlight = plan(folded, stock('tech2', 'tech', 4, 3_000_000));
 assert.equal(spotlight.sprites.find(item => item.preview).level, 3, '접힌 업종의 주문도 해당 종목 평가가치를 표시');
 assert.deepEqual(worldSites(spotlight).bank, worldSites(town).bank);
 
+// 예전 저장 자리(업종 넷, 0~3번)는 그릴 때 맨 위 업종을 4번 자리로 옮겼어요. 앱이 한 번 옮겨 적은 자리로 그려도 좌표가 같아야 해요.
+const four = [...existing, extra];
+const legacySeats = four.map(item => item.zone);
+const legacy = worldSites(layout(four, 320, 240, 10, 12, .5, true, legacySeats, 1_000_000, false, undefined, false, 0, false));
+const migrated = worldSites(plan(four, undefined, [null, ...legacySeats.slice(1), legacySeats[0]]));
+assert.deepEqual(migrated, legacy, '예전 네 업종 마을은 옮겨 적은 자리로도 같은 자리·외형');
+assert.notDeepEqual(worldSites(plan(four, undefined, legacySeats)), legacy, '옮겨 적지 않으면 네 번째 업종 마을이 바뀜(옮겨 적기가 필요한 이유)');
+
 console.log(`키움 거리 확인 통과: 파손 프레임 ${frames.length}장, 아틀라스·차량·미리보기 해시, 기본 필지 ${slots}곳·확장·앵커·카메라`);
