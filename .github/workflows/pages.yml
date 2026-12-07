@@ -1,0 +1,40 @@
+# Builds the site for GitHub Pages on every push to main. Vercel keeps deploying separately.
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Pages serves the site under /<repo>/, so the build needs that base path.
+      - run: npx tsc -b && npx vite build --base=/${{ github.event.repository.name }}/
+        env:
+          VITE_API_URL: https://fortfolio-backend-ig9p.onrender.com/api/v1
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

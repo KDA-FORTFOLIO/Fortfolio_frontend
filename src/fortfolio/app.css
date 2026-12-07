@@ -406,7 +406,7 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet){width:332px;h
 .firms{display:grid;gap:5px;max-height:150px;overflow:auto;scrollbar-width:none}
 .mixline{margin:0;font-size:10.5px;color:var(--ink-muted)}.shopsheet .mixline span{white-space:nowrap}
 .shopsheet .seg button{position:relative;min-height:28px;padding:0;font-size:11.5px}.shopsheet .seg button::after{content:"";position:absolute;inset:-6px 0}
-.ff :is(.shopsheet>.ff-btn,.shopsheet .row2 .ff-btn){min-height:40px;border-radius:12px;font-size:13px;font-weight:800;transition:translate .12s var(--ff-ease-out)}.ff :is(.shopsheet>.ff-btn,.shopsheet .row2 .ff-btn):not([disabled]){margin-bottom:3px;box-shadow:0 3px 0 var(--lip-brand)}.ff :is(.shopsheet>.ff-btn,.shopsheet .row2 .ff-btn):not([disabled]):active{translate:0 2px}
+.ff :is(:is(.shopsheet,.shop-trade)>.ff-btn,.shopsheet .row2 .ff-btn){min-height:40px;border-radius:12px;font-size:13px;font-weight:800;transition:translate .12s var(--ff-ease-out)}.ff :is(:is(.shopsheet,.shop-trade)>.ff-btn,.shopsheet .row2 .ff-btn):not([disabled]){margin-bottom:3px;box-shadow:0 3px 0 var(--lip-brand)}.ff :is(:is(.shopsheet,.shop-trade)>.ff-btn,.shopsheet .row2 .ff-btn):not([disabled]):active{translate:0 2px}
 .ff .shopsheet .ff-btn--buy:not([disabled]){background:var(--brand);color:#fff}.ff .shopsheet .ff-btn.ff-btn--sell:not([disabled]){background:var(--ink);color:#fff;box-shadow:0 3px 0 #0a0e2c}.ff .shopsheet .row2 .ff-btn--flat:not([disabled]){box-shadow:0 3px 0 var(--lip)}
 .shopsheet .say{align-items:center;grid-template-columns:50px minmax(0,1fr)}.shopsheet .say img{width:64px;margin:-5px -7px}.shopsheet .say p{padding:7px 11px;font-size:11.5px}.shopsheet .say .head{display:block;font-size:15.5px}
 .orows{display:grid;gap:2px;font-size:11.5px}.orows div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.orows span{color:var(--ink-muted)}.orows .up b{color:var(--up)}.orows .down b{color:var(--down)}.orows .tt span{font-weight:700;color:var(--ink)}.orows .tt b{font-size:17px;font-weight:800}
@@ -441,17 +441,28 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet){width:332px;h
 .ff .own-b .ff-btn{position:relative;width:60px;min-height:34px;padding:0 4px;font-size:12px;white-space:nowrap}
 .ff .own-b .ff-btn::after{content:"";position:absolute;inset:-2px 0}
 .ff .own .ff-btn--buy:not([disabled]){background:var(--brand-soft);color:#a30f5f;box-shadow:none}
-html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:not([data-tall]) .shopsheet .mixline{line-height:1.3}html:not([data-tall]) .ff .ff-popsheet.shopsheet{gap:6px;padding-block:3px 8px}html:not([data-tall]) .ff .shopsheet>.ff-btn{min-height:38px}
+html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:not([data-tall]) .shopsheet .mixline{line-height:1.3}html:not([data-tall]) .ff .ff-popsheet.shopsheet{gap:6px;padding-block:3px 8px}html:not([data-tall]) .ff :is(.shopsheet,.shop-trade)>.ff-btn{min-height:38px}
 
 .ff-street--district:has(.ff-st-zoom) .district-frame{touch-action:none}
 
 .district-preview{position:relative;overflow:hidden}
 .ff .shop-detail .shopsheet{max-height:58%;overflow:auto;overscroll-behavior:contain}
-.ff .shop-detail--new .shopsheet{
- --build-panel-gap:clamp(24px,10dvh,84px);
- inset-inline:12px;bottom:var(--build-panel-gap);max-height:min(58%,calc(100% - var(--build-panel-gap) - 112px));
- border-radius:18px;box-shadow:var(--shadow-card);
-}
+/* 목록 시트: 손잡이로 상단바 바로 아래까지 펼치고, 목록만 스크롤해요 */
+.ff .shop-detail .shopsheet:not(.shop-filled){display:flex;flex-direction:column;overflow:hidden;padding-top:0}
+.ff .shop-detail .shopsheet:not(.shop-filled)::before{display:none}
+/* 펼친 시트도 아래에 붙인 채 높이만 늘려요. 끌어내릴 때 위에 매달려 줄어들지 않게요 */
+.ff .shop-detail .shopsheet.shop-up{height:calc(100% - 8px);max-height:none}
+.shop-grab{position:relative;flex:none;height:20px;margin:0 -12px -3px;border:0;background:none;cursor:grab;touch-action:none}
+.shop-grab::before{content:"";position:absolute;left:50%;top:8px;width:42px;height:4px;margin-left:-21px;border-radius:2px;background:var(--v-side,var(--line))}
+.shop-grab::after{content:"";position:absolute;inset:-6px 0 0}
+.shop-detail .firms{position:relative;flex:1 1 auto;align-content:start;min-height:0;max-height:none;overscroll-behavior:contain}
+/* 고른 종목과 매매 창을 한 칸으로 이어요 */
+.ff .firm-pick{border:1.5px solid var(--brand);border-radius:12px;background:var(--brand-soft)}
+.ff .firm-pick>.firm[aria-pressed]{border-color:transparent;background:transparent}
+.shop-trade{display:grid;gap:7px;padding:0 10px 10px}
+.shop-trade.unfold{overflow:hidden;animation:shop-unfold .26s var(--ff-ease-out) both}
+@keyframes shop-unfold{from{max-height:0;opacity:0}to{max-height:520px;opacity:1}}
+@media (prefers-reduced-motion:reduce){.shop-trade.unfold{animation:none}}
 .shop-detail .shop-chart{font-size:12px}
 .shop-chart summary{cursor:pointer}
 .shop-chart .cht{max-height:135px}
