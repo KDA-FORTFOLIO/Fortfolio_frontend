@@ -90,6 +90,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         home: controls ? [header.offsetTop + header.querySelector('h1').offsetHeight + 8, height - controls.offsetTop + 8] : [10, Math.min(height * .55, 225)],
         self: [10, Math.min(height * .55, 225)],
         sample: [10, Math.min(height * .39, 240)],
+        launch: [height * .14, height * .24],
         learn: [10, Math.min(height * .46, 232)],
         battle: [54, Math.min(height * .46, 252)],
         scout: [8, 10],

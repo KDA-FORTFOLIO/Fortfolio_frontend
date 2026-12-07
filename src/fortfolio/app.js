@@ -244,7 +244,10 @@ function streetMarkup(input){
  street=districtStreet(input);
  return street.markup;
 }
-V.start=()=>host(brand,'')+`<div class="ff-stage ff-hero"><div class="ff-village" aria-hidden="true">${streetMarkup({holdings:exampleHoldings,cash:0,layout:'sample'})}</div><div class="foot"><h2>위기를 공략하며<br>내 마을을 키워요</h2>${btn('시작하기','begin')}</div></div>`;
+V.start=()=>host(brand,'')+`<div class="ff-stage ff-launch">
+ <div class="ff-village" aria-hidden="true">${streetMarkup({holdings:exampleHoldings,cash:0,layout:'launch'})}</div>
+ <div class="ff-launch-copy"><h2>위기를 공략하며<br>내 마을을 키워요</h2>${btn('시작하기','begin')}</div>
+ </div>`;
 // 보유·현금과 별도로 업종 자리 순서를 저장해요.
 function villagePlan(positions,hit){
   const holdings=Object.entries(positions).map(([id,h])=>{
