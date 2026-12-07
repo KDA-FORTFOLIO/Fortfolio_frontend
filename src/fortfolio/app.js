@@ -4,7 +4,7 @@ import { I, ic, won, swon, r1, sg, cl, esc, r100 } from './display.ts';
 import { learningHoldings, learningResult } from './learning.js';
 import { exampleHoldings } from './street/sample.js';
 import { ZONES } from './street/layout.js';
-import {approvedAtlas, approvedBounds, districtStreet} from './street/district.js';
+import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
 import { ApiError, advanceTutorial, getAttack, getChart, getGameCards, getGameCash, getGameTier, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getStocks, getTutorial, logout, playTutorial, submitGameOrder } from '../api';
 import { serverCardKey } from './battle/art';
 import { tutorialCheckpoint, tutorialVillage } from './tutorial.js';
@@ -213,7 +213,8 @@ const tier=()=>account?({bronze:'브론즈',silver:'실버',gold:'골드',platin
 const myHold=()=>{const b=bld();return held().map(h=>[h.n,h.s,h.v/b*100])};
 // ── 부품
 const btn=(t,a,p='pri',x='')=>`<button type="button" class="ff-btn ff-btn--${p}" data-a="${a}" ${x}>${t}</button>`;
-const host=(t,back,r='',backLabel='뒤로')=>`<div class="ff-host">${back?`<button type="button" class="bk" data-a="${back}" aria-label="${backLabel}">${ic(I.back,16)}</button>`:''}${t}${r}</div>`;
+const host=(t,back,r='',backLabel='뒤로')=>t||back||r?`<div class="ff-host">${back?`<button type="button" class="bk" data-a="${back}" aria-label="${backLabel}">${ic(I.back,16)}</button>`:''}${t}${r}</div>`:'';
+const brand=webview?'':'FortFolio';
 const pg=(t,back,b,f='',cls='')=>host(t,back)+`<div class="pg ${cls}">${b}</div>`+(f?`<div class="pf">${f}</div>`:'');
 const st=(t,back,v,inn,cls='')=>host(t,back)+`<div class="ff-stage ${cls}"><div class="ff-village">${v}</div>${inn}</div>`;
 const pop=(b,close='close',x='')=>`<div class="scrim" data-a="${close}"></div><div class="ff-popsheet ${x}" role="dialog" aria-modal="true">${b}</div>`;
@@ -235,7 +236,7 @@ function streetMarkup(input){
  street=districtStreet(input);
  return street.markup;
 }
-V.start=()=>host('FortFolio','')+`<div class="ff-stage ff-hero"><div class="ff-village">${streetMarkup({holdings:exampleHoldings,cash:0,layout:'sample'})}<span class="ff-vtag">예시 마을</span></div><div class="foot"><h2>위기를 공략하며<br>내 마을을 키워요</h2>${!connectedAccount?'<p>상점에서 건물을 짓고 다른 마을에 도전해요.</p>':''}${btn('시작하기','begin')}</div></div>`;
+V.start=()=>host(brand,'')+`<div class="ff-stage ff-hero"><div class="ff-village" aria-hidden="true">${streetMarkup({holdings:exampleHoldings,cash:0,layout:'sample'})}</div><div class="foot"><h2>위기를 공략하며<br>내 마을을 키워요</h2>${btn('시작하기','begin')}</div></div>`;
 // 보유·현금과 별도로 업종 자리 순서를 저장해요.
 function villagePlan(positions,hit){
   const holdings=Object.entries(positions).map(([id,h])=>{
@@ -321,7 +322,7 @@ const shopArt=(sector,height=96,width=120)=>{
  return `<span class="plot" style="--c:${sector==='etf'?'var(--brand)':secColor(sector)};--ax:${px(171-left)};--ay:${px(518-top)};--pw:${px(284)}"><i class="bart" aria-hidden="true" style="width:${px(w)};height:${px(h)};background-image:url(${approvedAtlas});background-size:${px(3420)} ${px(1908)};background-position:${px(-(column*342+left))} ${px(-(636+top))}"></i></span>`;
 };
 const cashTag=()=>`<span class="r cash" aria-label="현금 ${won(S.cash)}"><i aria-hidden="true">₩</i><b>${won(S.cash)}</b></span>`;
-const shopTile=(sector,action,name)=>`<button type="button" class="bd" data-a="${action}">${shopArt(sector,74,100)}<span class="cap">${shopIcon(sector)}<b>${esc(name)}</b></span></button>`;
+const shopTile=(sector,action,name,art)=>`<button type="button" class="bd" data-a="${action}">${art??shopArt(sector,74,100)}<span class="cap">${art?'':shopIcon(sector)}<b>${esc(name)}</b></span></button>`;
 function shopFirm(c){
  const [name]=STOCKS[c],h=S.hold[c],p=S.px[c],ready=p>0&&(!connectedAccount||live.has(c));
  const change=ready?(c==='gk'?exampleRate():STOCKS[c][3]):0;
@@ -368,7 +369,8 @@ function shopFirms(){
  return groupControls+`<div class="firms" role="group" aria-label="회사 선택">${codes.map(shopFirm).join('')}${empty}${footer}</div>`;
 }
 function shopCatalog(){
- const tiles=S.tut!=null?shopTile('industrial','stock:gk','굳건주식'):SHOP_SECTORS.filter(k=>!connectedAccount||CODE[k]).map(k=>shopTile(k,'kind:'+k,shopSectors[k])).join('');
+ const housePlot=`<span class="plot" style="--c:${secColor('industrial')}"><img class="shop-house" src="${tutorialHouse}" alt=""></span>`;
+ const tiles=S.tut!=null?shopTile('industrial','stock:gk',STOCKS.gk[0],housePlot):SHOP_SECTORS.filter(k=>!connectedAccount||CODE[k]).map(k=>shopTile(k,'kind:'+k,shopSectors[k])).join('');
  return `<div class="shelf">${tiles}</div>`;
 }
 function shopHoldings(){
@@ -579,7 +581,7 @@ const TUT=[
 ['ses','[data-a="pick:chip"]','반도체 카드를 써 봐요!','battle'],
 ['ses','[data-a="use"]'],
 ['ses','.dmgb','피해율 10% 이상이면<br>승리예요!','cheer',1],
-['ses','[data-a="again"]','다른 카드도 마음껏<br>써 볼 수 있어요.','explain',1],
+['ses','[data-a="again"]'],
 ['ses','[data-a="finish"]'],
 ['ses','[data-a="prac"]'],
 ['home','.ff-vt[data-k="gk"]','굳건주식이 10% 올랐어요!<br>팔아 볼까요?','surprise'],
@@ -696,7 +698,7 @@ function draw() {
 
  street=undefined;
  const shell={revision:++revision,webview,toast:toastMsg};
- if(connectedAccount&&R.s==='start'&&(accountBusy||accountError))render({...shell,kind:'markup',markup:pg('FortFolio','',card('',accountError?'계좌를 불러오지 못했어요':'계좌를 불러오는 중이에요'),accountError?btn('다시 시도','begin'):'')});
+ if(connectedAccount&&R.s==='start'&&(accountBusy||accountError))render({...shell,kind:'markup',markup:pg(brand,'',card('',accountError?'계좌를 불러오지 못했어요':'계좌를 불러오는 중이에요'),accountError?btn('다시 시도','begin'):'')});
  else if(home)render({...shell,kind:'home',home:homeScreen()});
  else if(battle)render({...shell,kind:'duel',practice:R.s==='practice',onSettled:async()=>{try{await loadAccount()}catch{account=null}}});
  else if(R.s==='ses')render({...shell,kind:'battle',battle:V.ses()});
