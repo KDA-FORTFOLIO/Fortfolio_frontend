@@ -375,7 +375,7 @@ html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transfo
 .ff-st-unplaced{position:absolute;left:10px;right:10px;top:60px;z-index:2;margin:0;padding:8px 12px;background:#fff;border-radius:12px}
 .ff-st-unplaced button{background:none;border:0;text-decoration:underline;font:inherit;cursor:pointer}
 .ses .battle-progress{position:absolute;bottom:12px;left:12px;right:12px;z-index:3;margin:0;padding:12px;border-radius:12px;background:var(--surface);text-align:center}
-.ff .ses .res{max-height:min(46%,252px)}
+.ff .ses .res{max-height:min(78%,420px);left:16px;right:16px;gap:12px;padding:16px 16px 14px;overflow:auto}.ff .ses .res.pop-in{animation:resin .22s cubic-bezier(.2,.8,.2,1) both}@keyframes resin{from{opacity:0;transform:translateY(-46%) scale(.94)}}@media(prefers-reduced-motion:reduce){.ff .ses .res.pop-in{animation:none}}
 
 .ff-battle-part{display:contents}
 
@@ -540,3 +540,10 @@ html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:no
 .ff-street .vmembers::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16px;pointer-events:none;opacity:0;transition:opacity .15s;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23596079' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 5l4.5 4.5L11.5 5'/%3E%3C/svg%3E") center 2px/14px no-repeat}
 .ff-street .vmembers[data-more]::after{opacity:1}
 @media (prefers-reduced-motion:reduce){.ff-street .vmembers::after{transition:none}}
+
+.ff .ses .endp{gap:14px;text-align:center}.endk{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line);padding:12px 0}.endk span{display:grid;gap:3px;justify-items:center;align-content:center}.endk span+span{border-left:1px solid var(--line)}.endk small{font-size:11px;color:var(--ink-muted)}.endk b{font-size:14px;font-weight:700;color:var(--ink)}.endk b.big{font-size:26px}.endp .say{text-align:left}
+.endp .expl{display:grid;gap:4px;text-align:left}.endp .expl .say{grid-template-columns:56px minmax(0,1fr);gap:6px;align-items:center}.endp .expl .say img{width:60px;margin:-4px -2px -4px -4px}.endp .detb{all:unset;cursor:pointer;justify-self:end;display:inline-flex;align-items:center;gap:5px;line-height:1;font-size:12px;font-weight:700;color:var(--brand);padding:4px 2px}.endp .detb:focus-visible{outline:2px solid var(--focus);border-radius:6px}.endp .detb i{width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateX(-1px) rotate(-45deg)}
+.why{display:grid;gap:6px;text-align:left}.why ul{margin:0;padding:0;list-style:none;display:grid;gap:7px}.why li{display:grid;gap:1px;font-size:12px;padding:7px 9px;border-radius:10px;border:1px solid var(--line);background:var(--surface)}.why li>span{color:var(--ink-muted)}.why li b.down{color:var(--down)}.why li b.up{color:var(--up)}.why li small{font-size:11px;color:var(--ink-muted);line-height:1.45}
+.ff .ses .detp{z-index:7;gap:10px;text-align:left}.detp .popt{text-align:center}.detp .why ul{max-height:46vh;overflow:auto}.detp .mut{margin:0;text-align:center}
+.ff .ses .detp-scrim{z-index:6}
+.stars.still i.f{animation:none}

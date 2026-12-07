@@ -555,7 +555,7 @@ function slide(id,from=0){
 // ── 학습 한 판: 마을 하나에서 카드를 마음껏 써 보고, 가장 센 피해로 별을 받는다
 const dmgOf=(s,f)=>-total(f,s.hold),stars=(s,d)=>(s.tt||[10,15,20]).filter(v=>d>=v-1e-9).length;
 const best=()=>Object.entries(ses.used).sort((a,b)=>b[1]-a[1])[0]||[null,0];
-const starRow=n=>`<div class="stars" aria-label="별 ${n}개">${[0,1,2].map(i=>`<i style="--n:${i}" class="${i<n?'f':''}">★</i>`).join('')}</div>`;
+const starRow=(n,still)=>`<div class="stars${still?' still':''}" aria-label="별 ${n}개">${[0,1,2].map(i=>`<i style="--n:${i}" class="${i<n?'f':''}">★</i>`).join('')}</div>`;
 const josa=(w,a,b)=>w+((w.charCodeAt(w.length-1)-0xAC00)%28?a:b);
 const bubble=(p,t)=>`<div class="say">${km(p)}<p>${t}</p></div>`;
 // 키우마 해설: 업종별 영향(IMP)과 이유(WHY)로 만든다
@@ -573,8 +573,11 @@ function startSes(id,resuming=false){const s=id==='p'?PRACTICE:STAGES.find(x=>x.
  if(resuming)R={s:'ses'};
  else nav({s:'ses'});
 }
+function whyItems(s,f){const w={};s.hold.forEach(h=>Object.entries(mixOf(h[0],h[1])).forEach(([k,p])=>w[k]=(w[k]||0)+h[2]*p/100));
+ const rows=Object.keys(w).filter(k=>w[k]>=1).map(k=>{const v=IMP[f][K.indexOf(k)]||0;return {k,v,w:w[k],c:w[k]*v/100}}).sort((a,b)=>a.c-b.c);
+ return `${rows.map(r=>`<li><b>${SEC[r.k]}</b> <span>비중 ${Math.round(r.w)}% × 영향 ${sg(r.v)} = <b class="${r.c<0?'down':r.c>0?'up':''}">${sg(r.c)}</b></span><small>${reason(f,r.k,r.v)}.</small></li>`).join('')}`}
 V.ses=()=>{if(ses.server)return livePractice();const z=ses,s=z.s,ph=z.phase,n=stars(s,best()[1]),tried=Object.keys(z.used).length,hasMore=tried<z.cards.length,by={};s.hold.forEach(h=>by[h[1]]=(by[h[1]]||0)+h[2]);
- const head=host(s.t,'quit',`<span class="r">${tried?starTxt(n):''}${ph==='pick'&&tried&&S.tut==null?'<button type="button" class="ff-hostbtn" data-a="finish">끝내기</button>':''}</span>`);
+ const head=host(s.t,'quit',`<span class="r">${ph==='pick'&&tried&&S.tut==null?'<button type="button" class="ff-hostbtn" data-a="finish">끝내기</button>':''}</span>`);
  if(!z.street){
   const changes=new Map(z.result?.buildings.map(b=>[b.id,b.returnPercent]));
   z.street=districtStreet({holdings:z.holdings.map(h=>({...h,change:changes.get(h.id)})),cash:0,layout:'battle'});
@@ -583,8 +586,12 @@ V.ses=()=>{if(ses.server)return livePractice();const z=ses,s=z.s,ph=z.phase,n=st
  let over='';
  if(ph==='pick')over=`<section class="scoutc" aria-label="상대 마을 업종 비중">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,w])=>`<span><i style="background:${secColor(k)}"></i>${SEC[k]} <b>${w}%</b></span>`).join('')}</section>`+hand(z.cards,z.sel,'use',z.used);
  if(ph==='processing')over='<p class="battle-progress" role="status">카드 영향을 반영하고 있어요</p>';
- if(ph==='show'){const d=-z.result.villageReturnPercent,x=dmg(-d),k=stars(s,d);over=`<div class="ff-popsheet res" aria-label="카드 결과"><div class="dmgb"><span><small>${CARD[z.card][0]} · ${x[0]}</small><b class="big ${x[2]}">${x[1]}</b></span>${starRow(k)}</div>${bubble('explain',talk(s,z.card).join('<br>'))}<div class="row2">${hasMore?btn('다른 카드','again',n===3?'flat':'pri'):''}${btn(n===3?'끝내고 별 셋 받기':'끝내기','finish',n===3?'pri':'flat')}</div>${note}</div>`}
- if(ph==='end'){const [c,d]=best(),first=S.done[s.id]==null,tt=s.tt||[10,15,20];over=pop(`${starRow(n)}<h3 class="popt ctr">${n?'승리!':'마을이 버텼어요'}</h3>${kv([['최고 피해율',dmg(-Math.max(0,d))[1]],n?['보상',connectedAccount?'학습 별 기록':first?won(s.id==='p'?1e7:REWARD):'처음 한 번만']:['별 1개 기준',tt[0]+'%']])}${bubble(n?'cheer':'sad',n?`${CARD[c][0]} 카드가 제일 아팠어요.`:'다른 카드는 어떨까요?')}<div class="row2">${s.id==='p'?btn('보상 받기','prac'):n?btn(first&&!connectedAccount?'보상 받기':'학습으로','claim'):btn('더 해 보기',hasMore?'again':'restartStage','flat')+btn('학습으로','claim')}</div>${note}`,'again')}
+ if(ph==='show'||ph==='end'){const live=ph==='show',[c,d]=live?[z.card,-z.result.villageReturnPercent]:best(),first=S.done[s.id]==null,tt=s.tt||[10,15,20],k=live?stars(s,d):n,win=live?n:k;
+  const body=`<div class="expl">${bubble(k?'cheer':'sad',k?`${CARD[c][0]} 카드가 제일 아팠어요.`:'다른 카드는 어떨까요?')}<button type="button" class="detb" data-a="detail" aria-haspopup="dialog">자세히 보기<i aria-hidden="true"></i></button></div>`;
+  const dp=z.detail?`<div class="scrim detp-scrim" data-a="detail"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-label="자세한 설명"><h3 class="popt">${CARD[c][0]} 카드가 준 영향</h3><div class="why"><ul>${whyItems(s,c)}</ul></div><p class="mut">마을 피해 = 업종 비중 × 카드의 업종별 영향.<br>위 수치를 모두 더한 값이에요.</p>${btn('닫기','detail')}</section>`:'';
+  const more=hasMore?btn('다른 카드','again','flat'):'';
+  const foot=live?`${hasMore?btn('다른 카드','again',n===3?'flat':'pri'):''}${btn(n===3?'끝내고 별 셋 받기':'끝내기','finish',n===3?'pri':'flat')}`:s.id==='p'?btn('보상 받기','prac'):k?more+btn(first&&!connectedAccount?'보상 받기':'학습으로','claim'):(hasMore?btn('더 해 보기','again','flat'):btn('더 해 보기','restartStage','flat'))+btn('학습으로','claim');
+  over=`<div class="scrim"></div><section class="ff-pop res endp${z.seen?'':' pop-in'}" role="dialog" aria-modal="true" aria-label="학습 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="endk"><span><small>${CARD[c][0]} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></span><span><small>${k?'보상':'별 1개 기준'}</small><b>${k?(connectedAccount?'학습 별 기록':first?won(s.id==='p'?1e7:REWARD):'처음 한 번만'):tt[0]+'%'}</b></span></div>${body}<div class="row2">${foot}</div>${note}</section>${dp}`;z.seen=true}
  const quit=R.quit?pop(`<h3 class="popt">그만할까요?</h3><span class="mut">이번 판의 별이 사라져요</span><div class="row2">${btn('나가기','go:map','flat')}${btn('계속하기','close')}</div>`):'';
  return {header:head,street:street.markup,overlay:over,dialog:quit,phase:ph};
 };
@@ -873,8 +880,8 @@ rename:()=>{S.name=NAMES[(NAMES.indexOf(S.name)+1)%NAMES.length];draw()},scope:x
 pick:c=>{if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=9;}else return;draw()},selfuse:()=>{R.hit=1;draw();const run=R;clearTimeout(timer);timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f:run.f})},2000)},
 node:id=>{if(R.s==='map'&&S.tut==null)slide(id)},step:d=>{const s=STAGES[STAGES.indexOf(sel())+ +d];if(s)slide(s.id)},play:id=>{if(R.s==='map'&&String(sel().id)===id&&(id==='p'||open(+id))){if(guidedServer())startLivePractice();else startSes(id)}},quit:()=>{if(S.tut!=null)return;if(ses.phase!=='processing'&&!Object.keys(ses.used).length)return A.go('map');R.quit=1;draw();$('[data-a="close"].ff-btn')?.focus()},
 use:playCard,tutorialUse:playLivePractice,
-restartStage:()=>{if(ses?.phase==='end')startSes(ses.s.id)},
-again:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;if(Object.keys(ses.used).length>=ses.cards.length)return;mountedStreet?.resetDamage();Object.assign(ses,{phase:'pick',card:null,result:null,line:ses.s.tip});draw();$('[data-a^="pick:"]')?.focus()},
+detail:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;ses.detail=!ses.detail;draw();$('.ses [data-a="detail"]')?.focus()},restartStage:()=>{if(ses?.phase==='end')startSes(ses.s.id)},
+again:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;if(Object.keys(ses.used).length>=ses.cards.length)return;mountedStreet?.resetDamage();Object.assign(ses,{phase:'pick',detail:false,seen:false,card:null,result:null,line:ses.s.tip});draw();$('[data-a^="pick:"]')?.focus()},
 finish:()=>{if(ses?.server&&ses.phase==='show'){ses.phase='end';draw();return}if(!ses||!['pick','show'].includes(ses.phase)||!Object.keys(ses.used).length||R.quit)return;ses.phase='end';draw();$('.ses [data-a="claim"],.ses [data-a="prac"],.ses .ff-popsheet [data-a="again"]')?.focus()},
 claim:()=>{if(ses?.phase!=='end'||R.quit)return;const s=ses.s,n=stars(s,best()[1]),f=S.done[s.id]==null,b=tier();if(n){S.done[s.id]=Math.max(S.done[s.id]||0,n);if(f&&!connectedAccount){S.cash+=REWARD;tick()}}ses=null;nav({s:'map',m:s.id});if(f&&n&&!connectedAccount)toast('보상을 받았어요',tier()!==b?`${tier()} 티어!`:'+'+won(REWARD))},
 prac:()=>{if(ses?.server&&ses.phase==='end'){ses=null;return nav({s:'home'})}if(ses?.s!==PRACTICE||ses.phase!=='end')return;S.cash+=1e7;S.px.gk=11000;ses=null;nav({s:'home'})},skipTutorial:()=>{if(connectedAccount)return;const m=S.market;S=fresh();S.market=m;S.began=true;S.cash=1e7;ses=null;clearTimeout(timer);save();nav({s:'home'})},
@@ -902,8 +909,8 @@ function revealCard(z){
  const reveal=z.reveal;
  z.reveal=null;
  if(!reveal())return;
- z.phase='show';
  z.used[z.card]=-z.result.villageReturnPercent;
+ z.phase=S.tut==null?'end':'show';
  if(S.tut!=null){S.tut++;save()}
  draw();
  emitCard('result',z);
