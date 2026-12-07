@@ -361,7 +361,7 @@ html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:no
 .ff-street .vmembers .own-i{grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:baseline;min-height:30px;text-align:left}.ff-street .vmembers .own-i b{font-size:12px;font-weight:600}.ff-street .vmembers .own-i .own-w{grid-column:1/-1;text-align:left}.ff-street .vmembers .own-i .up{color:var(--up)}.ff-street .vmembers .own-i .down{color:var(--down)}
 /* 더 짓기·팔기: 같은 크기의 한 쌍. 더 짓기는 브랜드색으로 채우고 팔기는 테두리만 둬서 주 행동이 먼저 보여요. */
 .ff-street .vmembers .own-b{display:grid;grid-template-columns:repeat(2,50px);gap:4px}
-.ff .vmembers .own-b .ff-btn{position:relative;min-height:28px;height:28px;padding:0;border-radius:8px;font-size:11px;font-weight:700;letter-spacing:0;white-space:nowrap;box-shadow:none}
+.ff .vmembers .own-b .ff-btn{position:relative;width:auto;min-width:0;min-height:28px;height:28px;padding:0;border-radius:8px;font-size:11px;font-weight:700;letter-spacing:0;white-space:nowrap;box-shadow:none}
 .ff .vmembers .own-b .ff-btn::after{content:"";position:absolute;inset:-8px -2px}
 .ff .vmembers .own-b .ff-btn--buy:not([disabled]){background:var(--brand);color:var(--on-brand)}
 .ff .vmembers .own-b .ff-btn--flat{background:var(--surface-sunken);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
