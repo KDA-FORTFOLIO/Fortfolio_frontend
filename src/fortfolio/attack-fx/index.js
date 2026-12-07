@@ -20,13 +20,13 @@ const ART = {
 export const TYPE_FX = {
   crisis: 'quake',      // 금융위기 → 지진 (시장 전체가 흔들림)
   rate: 'flood',        // 금리 급등 → 홍수 (금리가 차오름)
-  cycle: 'missile',     // 산업 사이클(AI·IT·D램) → 미사일 (한 업종을 정확히 때림)
+  cycle: 'bubble',      // 산업 사이클(AI·IT·D램) → 거품 붕괴 (부풀던 거품이 터지고 그래프가 곤두박질)
   trade: 'typhoon',     // 관세·무역 → 태풍 (바다 건너에서 몰려옴)
   war: 'missile',       // 전쟁·지정학 → 미사일
   pandemic: 'gas',      // 팬데믹 → 초록 가스
   oil: 'fire',          // 유가 급등 → 산불·폭염 (기름과 불)
-  fx: 'typhoon',        // 환율·외환 → 태풍 (임시. 전용 연출이 생기면 바꿔요)
-  regulation: 'quake',  // 규제 → 지진 (임시. 전용 연출이 생기면 바꿔요)
+  fx: 'cash',           // 환율·외환 → 지폐 폭풍 (원화가 바람에 휩쓸려 날아감)
+  regulation: 'chain',  // 규제 → 쇠사슬과 도장 (건물이 묶이고 '규제' 도장이 찍힘)
 };
 // 문서·서버가 쓰는 유형 이름 → 위 유형 키
 const TYPE_NAME = {
@@ -63,12 +63,16 @@ export function cardType({ card = '', type, name = '' } = {}) {
   const text = `${name} ${card}`;
   return TYPE_WORDS.find(([, re]) => re.test(text))?.[0] || null;
 }
-/** 카드 → 연출 이름(missile, gas, quake, typhoon, flood, fire) */
+export const EFFECTS = ['missile', 'gas', 'quake', 'typhoon', 'flood', 'fire', 'bubble', 'cash', 'chain'];
+// 개발 서버에서만: 주소에 ?fx=bubble 처럼 붙이면 어떤 카드를 써도 그 연출이 나와요(미리보기용). 배포 빌드에서는 무시해요
+const DEV_FX = import.meta.env?.DEV ? new URLSearchParams(location.search).get('fx') : null;
+/** 카드 → 연출 이름(EFFECTS 중 하나) */
 export function effectFor({ card = '', type, name } = {}) {
+  if (DEV_FX && EFFECTS.includes(DEV_FX)) return DEV_FX;
   return CARD_FX[card] || TYPE_FX[cardType({ card, type, name })] || 'missile';
 }
 
-const TIMING = { alert: 650, flight: 900, stagger: 180, spread: 2200, settle: 300, quake: 2400, crack: 1700, pass: 2600, rise: 1500, burn: 2400 };
+const TIMING = { alert: 650, flight: 900, stagger: 180, spread: 2200, settle: 300, quake: 2400, crack: 1700, pass: 2600, rise: 1500, burn: 2400, inflate: 1100, storm: 2200, chain: 520 };
 export const HIT_LOSS = 5;                                   // 파손 그림이 시작되는 손실률(%)과 같아요
 
 // ── 그림 준비: 한 번만 받아요
@@ -115,6 +119,11 @@ function tint(image, color) {
 loadArt();
 
 const rnd = (a, b) => a + Math.random() * (b - a);
+// 둥근 사각형 경로. 오래된 웹뷰에는 ctx.roundRect가 없어서 직접 그려요
+function rrect(c, x, y, w, h, r) {
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -256,7 +265,7 @@ export function playAttack({ stage, card, type, name, targets }) {
     finish();
   }
 
-  const ATTACK = { missile: missileAttack, gas: gasAttack, quake: quakeAttack, typhoon: typhoonAttack, flood: floodAttack, fire: fireAttack };
+  const ATTACK = { missile: missileAttack, gas: gasAttack, quake: quakeAttack, typhoon: typhoonAttack, flood: floodAttack, fire: fireAttack, bubble: bubbleAttack, cash: cashAttack, chain: chainAttack };
   async function run() {
     await loadArt();
     if (stopped) return;
@@ -828,6 +837,249 @@ export function playAttack({ stage, card, type, name, targets }) {
     } };
   }
 
+  // 표적: 크게 내린 건물. 없으면 가장 많이 내린 건물 하나에 약하게
+  const aimsOf = () => hits.length ? hits : targets.slice().sort((a, b) => b.loss - a.loss).slice(0, 1);
+
+  // ── 산업 사이클 → 거품 붕괴: 건물 위로 반짝이는 거품이 부풀고 주가 그래프가 치솟다가, 거품이 차례로 터지며 그래프가 곤두박질쳐요
+  async function bubbleAttack() {
+    const a = town(), aims = aimsOf();
+    add(vignette('80,170,230', TIMING.alert));
+    const chart = add(priceChart(a));
+    const bubbles = aims.map(t => add(bubble(t)));
+    await wait(TIMING.inflate);
+    if (muted) return;
+    for (let i = 0; i < bubbles.length; i++) {
+      if (muted) return;
+      const b = bubbles[i], s = spot(b.t);
+      b.popped = true;
+      if (s) {
+        add(popRing(b.cx, b.cy, b.r));
+        for (let k = 0; k < 14; k++) add(droplet(b.cx, b.cy, b.r));
+        for (let k = 0; k < 8; k++) add(chipShard(b.cx, b.cy, s.ground));
+        shake(hits.length ? 260 : 160, hits.length ? 4 : 2);
+      }
+      if (i === 0) chart.crash = true;
+      await wait(220);
+    }
+    await wait(TIMING.settle + 200);
+  }
+  function bubble(t) {                       // 거품: 투명한 막 + 무지갯빛 테두리 + 하이라이트. 부풀며 출렁여요
+    let time = 0;
+    const B = { t, z: 5, popped: false, cx: 0, cy: 0, r: 0, update(dt) { time += dt; return !B.popped; }, draw(c) {
+      const s = spot(t); if (!s) return;
+      const k = Math.min(1, time / TIMING.inflate), ease = 1 - (1 - k) ** 3;
+      B.r = s.w * (0.18 + 0.32 * ease) * (1 + Math.sin(time / 120) * 0.04); B.cx = s.x; B.cy = s.ground - s.body * 0.95 - B.r * 0.2;
+      const rx = B.r * (1 + Math.sin(time / 90) * 0.05), ry = B.r * (1 - Math.sin(time / 90) * 0.05);
+      const g = c.createRadialGradient(B.cx - rx * 0.3, B.cy - ry * 0.35, rx * 0.1, B.cx, B.cy, rx);
+      g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(0.7, 'rgba(170,225,255,.14)'); g.addColorStop(1, 'rgba(150,120,255,.28)');
+      c.fillStyle = g; c.beginPath(); c.ellipse(B.cx, B.cy, rx, ry, 0, 0, 7); c.fill();
+      c.strokeStyle = `hsla(${(time / 8) % 360},80%,75%,.75)`; c.lineWidth = 1.6; c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 2; c.beginPath(); c.ellipse(B.cx - rx * 0.35, B.cy - ry * 0.4, rx * 0.35, ry * 0.18, -0.6, 3.6, 5.4); c.stroke();
+    } };
+    return B;
+  }
+  function popRing(x, y, r) {
+    let t = 0;
+    return { z: 6, update(dt) { t += dt; return t < 320; }, draw(c) {
+      const k = t / 320; c.strokeStyle = `rgba(230,245,255,${0.9 * (1 - k)})`; c.lineWidth = 3 * (1 - k) + 0.5;
+      c.beginPath(); c.arc(x, y, r * (1 + k * 0.8), 0, 7); c.stroke();
+    } };
+  }
+  function droplet(x, y, r) {                // 거품이 터지며 튀는 물방울
+    const an = rnd(0, 6.28), v = rnd(0.08, 0.18); let t = 0, px = x + Math.cos(an) * r, py = y + Math.sin(an) * r, vx = Math.cos(an) * v, vy = Math.sin(an) * v - 0.05;
+    return { z: 6, update(dt) { t += dt; vy += 0.0005 * dt; px += vx * dt; py += vy * dt; return t < 600; }, draw(c) {
+      c.fillStyle = `rgba(200,235,255,${1 - t / 600})`; c.beginPath(); c.arc(px, py, 1.6, 0, 7); c.fill();
+    } };
+  }
+  function chipShard(x, y, gy) {             // 칩 조각: 초록 기판에 금색 다리, 떨어져 한 번 튕겨요
+    let vx = rnd(-0.09, 0.09), vy = rnd(-0.16, -0.05), px = x + rnd(-6, 6), py = y, t = 0, bounced = false;
+    const s = rnd(3, 5), rot = rnd(0, 3), spin = rnd(-0.01, 0.01);
+    return { z: 5, update(dt) {
+      t += dt; vy += 0.0009 * dt; px += vx * dt; py += vy * dt;
+      if (py > gy) { if (bounced) return false; bounced = true; py = gy; vy *= -0.3; vx *= 0.5; }
+      return t < 2000;
+    }, draw(c) {
+      c.save(); c.translate(px, py); c.rotate(rot + t * spin);
+      c.fillStyle = '#E8B84A'; for (const d of [-1, 0, 1]) { c.fillRect(-s / 2 - 1, d * s * 0.3 - 0.4, s + 2, 0.8); }
+      c.fillStyle = '#2F6B4F'; c.fillRect(-s / 2, -s / 2, s, s); c.restore();
+    } };
+  }
+  function priceChart(a) {                   // 마을 위 주가 그래프: 들쑥날쑥 오르다가(초록) 거품이 터지면 곤두박질(빨강)
+    const n = 24, x0 = a.x0 + 10, x1 = a.x1 - 10, base = Math.max(30, a.y0 - 10), pts = [];
+    let y = 0; for (let i = 0; i < n; i++) { y += rnd(-3, 7); pts.push(y); }
+    let t = 0, ct = 0;
+    const C = { z: 4, crash: false, update(dt) { t += dt; if (C.crash) ct += dt; return !muted || C.keep; }, draw(c) {
+      const shown = Math.min(n, Math.floor(t / TIMING.inflate * n) + 1), drop = Math.min(1, ct / 500) ** 1.5;
+      const top = pts[n - 1] || 1, scale = 46 / Math.max(1, top);
+      c.lineWidth = 2.4; c.lineJoin = 'round'; c.strokeStyle = C.crash ? `rgba(229,72,77,${0.95 - ct / 3000})` : 'rgba(40,200,120,.95)';
+      c.beginPath();
+      for (let i = 0; i < shown; i++) {
+        const px = x0 + (x1 - x0) * i / (n - 1), py = base - pts[i] * scale + (C.crash ? drop * (i / n) * 70 : 0);
+        if (i) c.lineTo(px, py); else c.moveTo(px, py);
+      }
+      c.stroke();
+      if (ct > 2800) C.update = () => false;
+    } };
+    return C;
+  }
+  function sparks(t) {                       // 거품 붕괴 뒤: 맞은 건물에서 전기 스파크가 튀어요
+    let e = 0; const zaps = [];
+    return { z: 4, keep: true, update(dt) {
+      const s = spot(t); if (!s) return;
+      e += dt; if (e > 380) { e = 0; zaps.push({ x: s.x + rnd(-s.w * 0.25, s.w * 0.25), y: s.ground - s.body * rnd(0.3, 0.9), t: 0, seed: rnd(0, 9) }); }
+      for (let i = zaps.length - 1; i >= 0; i--) if ((zaps[i].t += dt) > 160) zaps.splice(i, 1);
+    }, draw(c) {
+      c.lineWidth = 1.4;
+      for (const z of zaps) {
+        c.strokeStyle = `rgba(150,220,255,${1 - z.t / 160})`; c.beginPath(); c.moveTo(z.x, z.y);
+        for (let k = 1; k <= 4; k++) c.lineTo(z.x + Math.sin(z.seed + k * 2.1) * 5, z.y + k * 3);
+        c.stroke();
+      }
+    } };
+  }
+
+  // ── 환율·외환 → 지폐 폭풍: 원/달러 숫자가 치솟고, 지폐와 동전이 휩쓸며 맞은 건물에서 지폐가 뜯겨 날아가요
+  async function cashAttack() {
+    const a = town(), aims = aimsOf();
+    add(vignette('70,160,90', TIMING.alert));
+    add(ticker());
+    await wait(TIMING.alert);
+    if (muted) return;
+    const struck = new Set();
+    await new Promise(resolve => {
+      let t = 0, acc = 0;
+      add({ update(dt) {
+        if (muted) { resolve(); return false; }
+        t += dt; acc += dt;
+        while (acc > 28) { acc -= 28; add(Math.random() < 0.78 ? banknote(rnd(a.y0 - 20, a.y1 + 10)) : coin(-10, rnd(a.y0, a.y1), rnd(a.g0, a.g1 + 20))); }
+        const front = -40 + (box.w + 80) * Math.min(1, t / (TIMING.storm * 0.8));
+        for (const h of aims) {
+          const s = spot(h);
+          if (!s || struck.has(h.id) || front < s.x) continue;
+          struck.add(h.id); shake(220, 3);
+          for (let k = 0; k < 18; k++) add(banknote(s.ground - s.body * rnd(0.2, 0.9), s.x + rnd(-8, 8)));
+          for (let k = 0; k < 5; k++) add(coin(s.x, s.ground - s.body * 0.5, s.ground + rnd(0, 8)));
+        }
+        if (t >= TIMING.storm) { resolve(); return false; }
+      }, draw() {} });
+    });
+    await wait(TIMING.settle);
+  }
+  function drawNote(c, x, y, rot, flip, k = 1) {   // 지폐: 연두 종이, 짙은 테두리, 가운데 원
+    c.save(); c.translate(x, y); c.rotate(rot); c.scale(k, flip * k);
+    c.fillStyle = '#8CC08A'; c.fillRect(-8, -4, 16, 8);
+    c.strokeStyle = '#3E6B3D'; c.lineWidth = 0.8; c.strokeRect(-7, -3, 14, 6);
+    c.fillStyle = '#5E9A5C'; c.beginPath(); c.arc(0, 0, 2, 0, 7); c.fill(); c.restore();
+  }
+  function banknote(y, fromX) {              // 바람에 날리는 지폐: 펄럭이며(뒤집히며) 오른쪽으로 휩쓸려 가요
+    let t = 0; const vx = rnd(0.12, 0.26), ph = rnd(0, 6), sway = rnd(6, 16), life = 2600;
+    let x = fromX ?? rnd(-60, -10);
+    return { z: 5, update(dt) { t += dt; x += vx * dt; return t < life && x < box.w + 30; }, draw(c) {
+      const yy = y + Math.sin(t / 180 + ph) * sway - t * 0.01;
+      drawNote(c, x, yy, Math.sin(t / 140 + ph) * 0.8, Math.cos(t / 90 + ph), 1.1);
+    } };
+  }
+  function coin(x0, y0, gy) {                // 동전: 튀어나와 굴러가며 반짝여요
+    let px = x0, py = y0, vx = rnd(0.04, 0.14), vy = rnd(-0.15, -0.05), t = 0, bounces = 0;
+    return { z: 5, update(dt) {
+      t += dt; vy += 0.0009 * dt; px += vx * dt; py += vy * dt;
+      if (py > gy) { if (++bounces > 2) return false; py = gy; vy *= -0.4; }
+      return t < 2400;
+    }, draw(c) {
+      const w = Math.abs(Math.cos(t / 60)) * 3.4 + 0.6;
+      c.fillStyle = '#E8B84A'; c.strokeStyle = '#A9781E'; c.lineWidth = 0.8;
+      c.beginPath(); c.ellipse(px, py, w, 3.4, 0, 0, 7); c.fill(); c.stroke();
+    } };
+  }
+  function ticker() {                        // 화면 위 환율판: 원/달러 숫자가 빨갛게 치솟아요
+    let t = 0; const from = 1320, to = 1520;
+    return { z: 7, update(dt) { t += dt; return t < TIMING.alert + TIMING.storm; }, draw(c) {
+      const k = Math.min(1, t / (TIMING.alert + TIMING.storm * 0.6)), v = Math.round(from + (to - from) * (1 - (1 - k) ** 2));
+      const a = Math.min(1, t / 200, (TIMING.alert + TIMING.storm - t) / 300);
+      c.save(); c.globalAlpha = a;
+      const w = 168, h = 34, x = box.w / 2 - w / 2, y = 56;
+      c.fillStyle = 'rgba(20,26,44,.85)'; c.beginPath(); rrect(c, x, y, w, h, 10); c.fill();
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#C9D1E0'; c.font = '600 11px Pretendard, "Malgun Gothic", sans-serif'; c.fillText('원/달러', x + 34, y + h / 2);
+      c.fillStyle = '#FF6B6B'; c.font = '800 17px Pretendard, "Malgun Gothic", sans-serif'; c.fillText(`▲ ${v.toLocaleString('ko-KR')}`, x + 108, y + h / 2 + 1);
+      c.restore();
+    } };
+  }
+  function fluttering(t) {                   // 지폐 폭풍 뒤: 맞은 건물에서 지폐가 이따금 날려 가고 앞에 동전이 남아요
+    let e = 0, coins = null;
+    return { z: 4, keep: true, update(dt) {
+      const s = spot(t); if (!s) return;
+      coins ??= Array.from({ length: 4 }, () => [rnd(-0.3, 0.3), rnd(0.04, 0.16)]);
+      e += dt; if (e > 520) { e = 0; add(banknote(s.ground - s.body * rnd(0.3, 0.8), s.x)); }
+    }, draw(c) {
+      const s = spot(t); if (!s || !coins) return;
+      c.fillStyle = '#E8B84A'; c.strokeStyle = '#A9781E'; c.lineWidth = 0.8;
+      for (const [dx, dy] of coins) { c.beginPath(); c.ellipse(s.x + dx * s.w, s.ground + dy * s.w, 3, 1.6, 0, 0, 7); c.fill(); c.stroke(); }
+    } };
+  }
+
+  // ── 규제 → 쇠사슬과 도장: 맞은 건물에 쇠사슬이 X자로 감기고 자물쇠가 채워진 뒤, 빨간 '규제' 도장이 쾅 찍혀요
+  const bound = new Set();
+  async function chainAttack() {
+    const aims = aimsOf();
+    add(vignette('200,40,50', TIMING.alert));
+    await wait(TIMING.alert * 0.6);
+    for (const h of aims) {
+      if (muted) return;
+      bind(h, true);
+      await wait(TIMING.chain + 300);
+    }
+    await wait(TIMING.settle + 200);
+  }
+  function bind(h, animate) {                // 사슬·자물쇠·도장을 건물에 남겨요(keep)
+    if (bound.has(h.id)) return;
+    bound.add(h.id);
+    let time = animate ? 0 : 99999, stamped = !animate;
+    add({ z: 5, keep: true, update(dt) {
+      time += dt;
+      if (!stamped && time > TIMING.chain + 120) { stamped = true; shake(240, 5); const s = spot(h); if (s) add(stampRing(s.x, s.ground - s.body * 0.28, s.w)); }
+    }, draw(c) {
+      const s = spot(h); if (!s) return;
+      const k = Math.min(1, time / TIMING.chain), top = s.ground - s.body * 0.85, bot = s.ground - s.body * 0.12, hw = s.w * 0.36;
+      chainLine(c, s.x - hw, top, s.x + hw, bot, k);
+      chainLine(c, s.x + hw, top, s.x - hw, bot, k);
+      if (k >= 1) padlock(c, s.x, (top + bot) / 2, Math.min(1, (time - TIMING.chain) / 120));
+      const st = time - TIMING.chain - 120;
+      if (st > -60) stamp(c, s.x, s.ground - s.body * 0.28, s.w, st);   // 자물쇠보다 조금 아래
+    } });
+  }
+  function chainLine(c, x1, y1, x2, y2, k) { // 사슬: 고리를 번갈아 눕히고 세워 그려요
+    const len = Math.hypot(x2 - x1, y2 - y1), n = Math.max(4, Math.floor(len / 5)), an = Math.atan2(y2 - y1, x2 - x1);
+    for (let i = 0; i < n * k; i++) {
+      const f = (i + 0.5) / n, x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f;
+      c.save(); c.translate(x, y); c.rotate(an);
+      c.strokeStyle = '#3F4652'; c.lineWidth = 2.6; c.beginPath();
+      if (i % 2) c.ellipse(0, 0, 3.2, 1.3, 0, 0, 7); else c.ellipse(0, 0, 3.2, 2.2, 0, 0, 7);
+      c.stroke(); c.strokeStyle = '#B8C0CC'; c.lineWidth = 1.2; c.stroke(); c.restore();
+    }
+  }
+  function padlock(c, x, y, k) {
+    c.save(); c.translate(x, y); c.scale(k, k);
+    c.strokeStyle = '#6B7280'; c.lineWidth = 2.2; c.beginPath(); c.arc(0, -4, 3.6, Math.PI, 0); c.stroke();
+    c.fillStyle = '#E3A72F'; c.strokeStyle = '#8A5F14'; c.lineWidth = 1; c.beginPath(); rrect(c, -5, -4, 10, 9, 2); c.fill(); c.stroke();
+    c.fillStyle = '#5B3C08'; c.fillRect(-0.8, -1, 1.6, 3.5); c.restore();
+  }
+  function stamp(c, x, y, w, st) {           // '규제' 도장: 크게 내려와 쾅 찍히고, 빨간 자국으로 남아요
+    const k = st < 0 ? 1 + (-st / 60) * 1.4 : 1, a = st < 0 ? 0.5 : 0.92, sw = Math.max(34, w * 0.62), sh = sw * 0.46;
+    c.save(); c.translate(x, y); c.rotate(-0.2); c.scale(k, k); c.globalAlpha = a;
+    c.strokeStyle = '#D7263D'; c.lineWidth = 2.4; c.beginPath(); rrect(c, -sw / 2, -sh / 2, sw, sh, 4); c.stroke();
+    c.lineWidth = 1; c.beginPath(); rrect(c, -sw / 2 + 3, -sh / 2 + 3, sw - 6, sh - 6, 3); c.stroke();
+    c.fillStyle = '#D7263D'; c.font = `900 ${Math.round(sh * 0.55)}px Pretendard, "Malgun Gothic", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('규제', 0, 1); c.restore();
+  }
+  function stampRing(x, y, w) {
+    let t = 0;
+    return { z: 6, update(dt) { t += dt; return t < 300; }, draw(c) {
+      const k = t / 300; c.strokeStyle = `rgba(215,38,61,${0.6 * (1 - k)})`; c.lineWidth = 2;
+      c.beginPath(); c.ellipse(x, y, w * (0.4 + k * 0.5), w * (0.2 + k * 0.25), 0, 0, 7); c.stroke();
+    } };
+  }
+
   // 다시 그린 뒤: 연출마다 피해 건물에 남는 것
   function aftermath() {
     if (stopped || reduced()) return;
@@ -848,7 +1100,8 @@ export function playAttack({ stage, card, type, name, targets }) {
       const s = spot(t);
       if (!wet.has(t.id) && s && poolWet(t.id)) { wet.add(t.id); add(submerged(t, hits.includes(t))); }
     }
-    const LEFT = { missile: burning, gas: infected, quake: rubble, typhoon: puddle, flood: () => null, fire: h => { ignite(h); return null; } };
+    const LEFT = { missile: burning, gas: infected, quake: rubble, typhoon: puddle, flood: () => null, fire: h => { ignite(h); return null; },
+                   bubble: sparks, cash: fluttering, chain: h => { bind(h, false); return null; } };
     for (const h of hits) { const e = LEFT[kind](h); if (e) add(e); }
   }
 
