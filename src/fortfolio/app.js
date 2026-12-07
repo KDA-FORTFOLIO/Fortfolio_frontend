@@ -726,9 +726,16 @@ async function playRaid(){
  z.result=learningResult(z.s.id,z.s,z.card,z.holdings);
  draw();
  const mount=mountedStreet;
- const reveal=await mount?.prepareDamage(z.result.buildings);
+ if(!mount)return;
+ await mount.ready;
+ if(raid!==z||mount!==mountedStreet)return;
+ // 학습 한 판과 같은 공격 연출: 연출과 파손 그림 준비가 둘 다 끝나면 바꾸고, 결과 위에 연기·잔해를 남겨요
+ stopFx();
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,name:CARD[z.card][0],targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
+ const [reveal]=await Promise.all([mount.prepareDamage(z.result.buildings),mine.done]);
  if(raid!==z||mount!==mountedStreet||!reveal?.())return;
  z.phase='end';draw();
+ if(fx===mine)mine.aftermath();
  $('[data-a="raidNext"]')?.focus({preventScroll:true});
 }
 // ── 튜토리얼: 화면, 눌러야 할 곳, 말(없으면 말풍선 없음), 키우마 자세, 아무 데나 눌러 넘기기(1)
@@ -852,7 +859,7 @@ function mountStreet(){
 }
 function draw() {
  attack();
- const fxScreen = (R.s === 'self' && (R.fx || R.hit)) || (R.s === 'ses' && ['processing', 'show'].includes(ses?.phase));
+ const fxScreen = (R.s === 'self' && (R.fx || R.hit)) || (R.s === 'ses' && ['processing', 'show'].includes(ses?.phase)) || (R.s === 'battle' && ['processing', 'end'].includes(raid?.phase));
  if (!fxScreen) stopFx();   // 연출 중인 화면(스트레스 테스트·학습 한 판)을 떠나거나 다른 카드로 돌아가면 연출을 지워요
  const previousHand=$('.battle-hand-row'), handScroll=previousHand?.scrollLeft, activeCard=previousHand?.contains(document.activeElement)?document.activeElement.dataset.card:null;
  const previousPageScroll = $('.pg')?.scrollTop;
