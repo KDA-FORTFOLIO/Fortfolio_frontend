@@ -5,7 +5,8 @@ import {
 } from '../../api'
 import { sg, won } from '../display.ts'
 import DistrictPreview from '../street/DistrictPreview'
-import { serverCardArt } from './art'
+import { serverCardArt, serverCardKey } from './art'
+import { playBattleCards } from './attackFx'
 
 const sectors: Record<string, string> = {
   '10': 'energy', '20': 'materials', '30': 'industrial', '40': 'mobility', '50': 'it',
@@ -84,6 +85,9 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
   const [result, setResult] = useState<AttackResult>()
   const [error, setError] = useState('')
   const busy = useRef(false)
+  const fx = useRef<ReturnType<typeof playBattleCards>>(undefined)
+  const stopFx = () => { fx.current?.stop(); fx.current = undefined }
+  useEffect(() => stopFx, [])
   const [pending, setPending] = useState(true)
 
   async function run(work: () => Promise<void>, failure: string) {
@@ -139,12 +143,21 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
         {choosing && !result && <button type="button" className="ff-btn ff-btn--pri" disabled={!selected || pending} onClick={() => {
           void run(async () => {
             const outcome = await submitAttack(target.owner_id, selected)
-            setResult(outcome)
+            // 공격 연출이 끝난 뒤 결과(건물 피해·보상)를 보여 줘요
+            const card = cards.find(item => item.code === selected)
+            const stage = () => document.querySelector<HTMLElement>('.server-scout-street')
+            stage()?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+            stopFx()
+            fx.current = playBattleCards(stage, [{
+              card: serverCardKey(selected) ?? selected, type: card?.category, name: card?.name,
+              targets: outcome.card_results[0]?.impact_details.map(row => ({ id: row.symbol, loss: -row.impact_pct * 100 })) ?? [],
+            }], () => setResult(outcome))
+            await fx.current.done
             await onSettled()
           }, '공격 결과를 확인하지 못했어요. 다시 공격하면 별개의 공격으로 처리될 수 있어요.')
         }}>선택한 카드로 공격</button>}
         <button type="button" className="ff-btn ff-btn--flat" disabled={pending} onClick={() => {
-          setTarget(undefined); setChoosing(false); setResult(undefined); setSelected(''); setError('')
+          stopFx(); setTarget(undefined); setChoosing(false); setResult(undefined); setSelected(''); setError('')
         }}>상대 목록</button>
       </> : opponents ? opponents.length ? opponents.map(opponent =>
         <button type="button" className="ff-btn ff-btn--flat" key={opponent.owner_id} disabled={pending} onClick={() => {

@@ -164,3 +164,11 @@ details.battle-panel[open] { padding-bottom: 12px; }
 }
 
 .server-scout-street{position:relative;min-height:230px;overflow:hidden;border-radius:14px}
+
+/* 공격 연출: 맞는 동안 마을을 크게 보여 주고, 끝나면 원래 크기로 줄여요 */
+.battle-summary .battle-scout-art { transition: height .45s var(--ff-ease-out, ease-out); }
+.battle-summary.is-attacking .battle-scout-art { height: min(56vh, 360px); }
+.battle-summary.is-attacking > div + div { padding-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .battle-summary .battle-scout-art { transition: none; } }
+/* 결과가 길어 스크롤이 생기면 overflow:hidden 칸이 격자에서 2px로 접혀 마을이 안 보였어요. clip은 스크롤 칸이 아니라 접히지 않아요 */
+.battle-page > .battle-scout { overflow: clip; }

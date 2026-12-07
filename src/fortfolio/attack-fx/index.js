@@ -59,10 +59,17 @@ export const CARD_FX = {
 };
 /** 카드 → 유형 키. type은 서버 유형(한글 이름 또는 키), 없으면 이름·코드로 추정해요 */
 export function cardType({ card = '', type, name = '' } = {}) {
-  if (type) return TYPE_FX[type] ? type : TYPE_NAME[String(type).trim()] || null;
+  const t = type == null ? '' : String(type).trim();
+  if (TYPE_FX[t]) return t;
+  if (TYPE_NAME[t]) return TYPE_NAME[t];
   const text = `${name} ${card}`;
-  return TYPE_WORDS.find(([, re]) => re.test(text))?.[0] || null;
+  return TYPE_WORDS.find(([, re]) => re.test(text))?.[0] || PRACTICE_TYPE[t] || null;
 }
+// 모의 연습(battle/rules.ts) 27장의 옛 유형 이름. 이름으로 못 정할 때만 써요
+const PRACTICE_TYPE = {
+  '복합 위기': 'crisis', '한국 시장 하락': 'crisis', '원/달러 상승': 'fx', '금리 상승': 'rate', '금리 하락': 'rate',
+  '나스닥 하락': 'cycle', '대형주 하락': 'cycle', '사건 고유': 'regulation', '유가 하락': 'oil', '유가 상승': 'oil',
+};
 export const EFFECTS = ['missile', 'gas', 'quake', 'typhoon', 'flood', 'fire', 'lightning', 'cash', 'chain'];
 // 개발 서버에서만: 주소에 ?fx=lightning 처럼 붙이면 어떤 카드를 써도 그 연출이 나와요(미리보기용). 배포 빌드에서는 무시해요
 const DEV_FX = import.meta.env?.DEV ? new URLSearchParams(location.search).get('fx') : null;
@@ -167,7 +174,23 @@ export function playAttack({ stage, card, type, name, targets }) {
       canvas.height = ground.height = Math.round(r.height * dpr);
     }
     ctx.setTransform(canvas.width / box.w, 0, 0, canvas.height / box.h, 0, 0);
+    clip(el, r);
     return true;
+  }
+  // 마을이 스크롤 칸(전투 결과 등) 안에 있으면, 칸 밖으로 밀려난 부분은 연출도 잘라요. 머리글 위로 연기가 번지지 않게
+  let scroller;
+  function clip(el, r) {
+    if (scroller === undefined) {
+      scroller = null;
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) { scroller = p; break; }
+      }
+    }
+    if (!scroller) return;
+    const s = scroller.getBoundingClientRect();
+    const t = Math.max(0, s.top - r.top), b = Math.max(0, r.bottom - s.bottom);
+    const value = t || b ? `inset(${t}px 0 ${b}px 0)` : '';
+    if (layer.style.clipPath !== value) layer.style.clipPath = value;
   }
   // 건물 위치: 버튼 상자는 342×636 그림 칸이에요. 지면 앵커는 (171, 518)
   const LEVEL_H = { 1: 0.75, 2: 1.05, 3: 1.5 };              // 건물 몸체 높이(칸 너비 배수). 땅 그림을 지울 때 써요

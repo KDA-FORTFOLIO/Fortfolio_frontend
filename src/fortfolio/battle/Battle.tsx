@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { I, won } from '../display'
 import { ASSETS, compare, DEFAULT_CASH, penalty, REFERENCE, SECTORS, TARGETS } from './fixtures'
 import type { BattleResult, Holding } from './fixtures'
@@ -8,6 +8,7 @@ import { CardFace } from './CardFace'
 import { cardLabel, cardNote } from './cardDetails'
 import Hand from './Hand'
 import DistrictPreview from '../street/DistrictPreview'
+import { playBattleCards } from './attackFx'
 import './battle.css'
 
 const qa = new URLSearchParams(location.search).get('battleQA') === '1'
@@ -46,9 +47,22 @@ function DetailTable({ rows, item }: { rows: { name: string; values: number[] }[
   </table>
 }
 
-function Result({ result }: { result: BattleResult }) {
+function Result({ result, animate, played }: { result: BattleResult; animate: boolean; played: () => void }) {
   const { target, cards, gap, targetScore, reference, examplePair } = result
   const [settlement, showSettlement] = useState(false)
+  // 공격 연출: 0 = 맞기 전, 1 = 첫 장 반영, 2 = 누적 반영. 기록에서 다시 볼 때는 바로 2
+  const [shown, setShown] = useState(animate && targetScore ? 0 : 2)
+  useEffect(() => {
+    if (!animate || !targetScore) return
+    played()
+    const fx = playBattleCards(() => document.querySelector<HTMLElement>('.battle-summary .battle-scout-art'),
+      cards.map((id, i) => ({
+        type: CARDS[id].type, name: CARDS[id].name,
+        targets: targetScore.detail.map(row => ({ id: row.name, loss: -row.values[i] })),
+      })), i => setShown(i + 1))
+    return () => fx.stop()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- 결과 화면이 열릴 때 한 번만 재생해요
+  const attacking = shown < 2
   const example = examplePair && !!target.example
   const amount = gap === null ? 0 : penalty(gap)
   const cash = target.cash ?? DEFAULT_CASH
@@ -59,16 +73,20 @@ function Result({ result }: { result: BattleResult }) {
     return { name: sector.name, values: [first, (total - first) / (1 + first / 100), total] }
   })
   return <>
-    <section className="battle-panel battle-scout battle-summary">
+    <section className={`battle-panel battle-scout battle-summary${attacking ? ' is-attacking' : ''}`}>
       <DistrictPreview className="battle-scout-art" holdings={previewHoldings(target.holdings,
-        new Map(targetScore?.detail.map(row => [row.name, row.values[2]])))} />
-      <div>
+        shown ? new Map(targetScore?.detail.map(row => [row.name, row.values[shown === 1 ? 0 : 2]])) : undefined)} />
+      {attacking ? <div aria-live="polite">
+        <p>{target.name} 마을 공격 중 · {shown + 1}/{cards.length}</p>
+        <h1>{CARDS[cards[shown]].name}</h1>
+      </div> : <div>
         <p>{target.name} · {example ? '모의 결과 · 기준 예시' : '모의 결과 · 샘플'}</p>
         <h1>{label(result)}</h1>
         {!targetScore && <p>{target.holdings.length}종목</p>}
         {gap !== null && <p><strong>{signed(gap, '%p')}</strong> {gap > 0 ? '기준선보다 더 피해' : gap < 0 ? '기준선보다 덜 피해' : '기준선과 같은 피해'}</p>}
-      </div>
+      </div>}
     </section>
+    {!attacking && <>
     <section className="battle-panel">
       <h2>시뮬레이션 피해</h2>
       <ol className="battle-pair" aria-label="적용한 카드 순서">{cards.map(id =>
@@ -110,6 +128,7 @@ function Result({ result }: { result: BattleResult }) {
       </>}
       <p className="battle-muted">패널티 규칙은 아직 확정되지 않았어요.</p>
     </section>
+    </>}
   </>
 }
 
@@ -135,6 +154,7 @@ export default function Battle({ history, record, practice = false }: {
   const [result, setResult] = useState<BattleResult>()
   const [liveResult, setLiveResult] = useState<BattleResult>()
   const submitted = useRef(false)
+  const [fresh, setFresh] = useState<BattleResult>()   // 방금 낸 결과만 공격 연출을 보여 줘요
   const page = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const target = TARGETS[targetIndex]
@@ -175,6 +195,7 @@ export default function Battle({ history, record, practice = false }: {
     submitted.current = true
     setResultFromHistory(false)
     setResult(next)
+    setFresh(next)
     setLiveResult(next)
     record(next)
     navigate('result')
@@ -278,7 +299,8 @@ export default function Battle({ history, record, practice = false }: {
         )}</ul>
       </>}
       {screen === 'result' && result && <>
-        <Result key={history.indexOf(result)} result={result} />
+        <Result key={history.indexOf(result)} result={result} animate={!resultFromHistory && result === fresh}
+          played={() => setFresh(undefined)} />
         <button className="ff-btn ff-btn--pri battle-replay"
           onClick={() => resultFromHistory ? navigate('history') : scout()}>
           {resultFromHistory ? '전투 기록으로 돌아가기' : '상대 다시 고르기'}
