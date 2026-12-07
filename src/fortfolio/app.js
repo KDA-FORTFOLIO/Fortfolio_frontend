@@ -429,7 +429,7 @@ V.trade=()=>shopWindow('건물 상점',S.tut==null?'go:home':undefined,sectorHea
 V.stock=()=>{
  if(R.o||R.done)return V.order();
  if(R.c==='gk'&&S.tut!=null){
-  return shopWindow('건물 상점',undefined,sectorHead(STOCKS.gk[0])+`<div class="ff-market-scroll">${ownedQty('gk')}주 보유 ${btn('매도','order:sell','sell')}</div>`,{kind:'firms'});
+  return shopWindow('건물 상점',undefined,sectorHead(STOCKS.gk[0])+`<div class="ff-market-scroll"><div class="ff-shop-list"><article class="ff-shop-firm"><div class="ff-firm-main"><div><b>${esc(STOCKS.gk[0])}</b><small>${num(ownedQty('gk'))}주 보유</small></div><span>${won(S.px.gk)} / 주</span></div><div class="row2">${btn('매도','order:sell','sell')}</div></article></div></div>`,{kind:'firms'});
  }
  return shopWindow('건물 상점','go:trade',sectorHead(shopSectors[R.k])+`<div class="ff-market-scroll">${shopFirms()}</div>`,{kind:'firms'});
 };

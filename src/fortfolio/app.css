@@ -396,7 +396,9 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet){width:332px;h
 .district-preview{position:relative;overflow:hidden}
 .tutorial-footer{position:relative;z-index:24;flex:none;display:flex;justify-content:flex-end;padding:2px 10px;background:var(--surface)}
 .tutorial-exit{min-height:36px;padding:0 9px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink);font-size:11px}
-.tutorial-skip{position:absolute;z-index:23;top:8px;right:10px;min-height:32px;padding:0 12px;border:0;border-radius:var(--radius-pill);background:rgba(12,16,34,.55);color:#fff;font:700 12px/1 var(--font-sans);backdrop-filter:blur(6px);cursor:pointer}
+.tutorial-skip{position:absolute;z-index:23;top:8px;right:10px;min-height:32px;padding:0 12px;border:0;border-radius:var(--radius-pill);background:rgba(12,16,34,.72);color:#fff;font:700 12px/1 var(--font-sans);cursor:pointer}
+/* 위쪽 바 오른쪽에 도구(메뉴·현금)가 있으면 건너뛰기는 그 아래로 내려 겹치지 않게 해요 */
+.ff-phone:has(.ff-hud-tools,.ff-home-tools) .tutorial-skip{top:64px}
 .tutorial-error{position:absolute;z-index:25;top:18%;inset-inline:12px;display:grid;gap:10px;padding:12px;border-radius:var(--radius-md);background:var(--surface);box-shadow:var(--shadow-hud)}
 
 .ff .ff-stage:has(.tutorial-holding) .ff-vt[data-k="gk"]{pointer-events:auto}
