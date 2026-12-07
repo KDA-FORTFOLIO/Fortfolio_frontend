@@ -76,10 +76,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // 예) __ffProgress.rank('브론즈', '실버')   __ffProgress.building('ss', 'up')
 if (import.meta.env?.DEV) {
   const stage = () => document.querySelector('.ff-stage');
+  const buildingName = (stage, id) => { const el = stage()?.querySelector(`.ff-vt[data-k="${CSS.escape(id)}"]`); return el?.dataset.v || el?.getAttribute('aria-label') || id; };
   window.__ffProgress = {
     rank: (from, to) => play(stage, [{ kind: 'rank', up: rankOf(to) > rankOf(from), from, to }]),
     building: (id, dir = 'up', level = dir === 'down' ? 1 : 3) => play(stage, [{ kind: 'building', id, dir, level,
-      name: stage()?.querySelector(`.ff-vt[data-k="${CSS.escape(id)}"]`)?.dataset.v || id }]),
+      name: buildingName(stage, id) }]),
     play: events => play(stage, events),
   };
 }
@@ -292,12 +293,14 @@ function streetFx(stage, events) {
     for (const tag of tagEls) {
       if (tag.hidden) continue;
       const w = tag.offsetWidth, h = tag.offsetHeight;
-      let x = parseFloat(tag.style.left) - w / 2, y = parseFloat(tag.style.top) - h;
+      const x = Math.min(Math.max(4, parseFloat(tag.style.left) - w / 2), box.w - w - 4);   // 화면 밖으로 나가지 않게
+      let y = Math.max(6, parseFloat(tag.style.top) - h);
       for (let guard = 0; guard < 6; guard++) {
         const hit = placed.find(p => x < p.x + p.w + 4 && x + w + 4 > p.x && y < p.y + p.h + 4 && y + h + 4 > p.y);
         if (!hit) break;
-        y = hit.y - h - 6;
+        y = hit.y - h - 6 >= 6 ? hit.y - h - 6 : hit.y + hit.h + 8;   // 위에 자리가 없으면 아래로
       }
+      tag.style.left = `${x + w / 2}px`;
       tag.style.top = `${y + h}px`;
       placed.push({ x, y, w, h });
     }
