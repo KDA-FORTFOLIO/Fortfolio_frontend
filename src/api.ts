@@ -168,11 +168,22 @@ export interface GameCard {
   commentary: string
   event_type: 'acute' | 'chronic'
   context: Record<string, number> // kospi_change_pct: 그 사건 때 코스피 변화(%)
+  // 8라운드 방식(팀공유_8라운드방식_설명.md)에서 오기로 한 필드. 아직 서버가 보내지 않으면 화면에서 빠져요
+  category?: string                 // 유형: 금융위기, 금리 급등, 산업 사이클, 관세·무역, 전쟁·지정학, 팬데믹, 유가 급등, 환율·외환, 규제
+  grade?: 'official' | 'caution' | 'reference' | '정식' | '주의' | '참고'
+  grade_reason?: string             // 주의 카드의 사유 (예: 구간이 짧음)
+  start_date?: string               // 위기 구간 YYYY-MM-DD
+  end_date?: string
 }
 export interface AttackDetails {
   card_code: string
   card_name: string
-  impact_details: { symbol: string; name: string; impact_pct: number; reason: string }[]
+  impact_details: {
+    symbol: string; name: string; impact_pct: number; reason: string
+    // 세 몫: contrib_market + contrib_sector + contrib_stock = impact_pct (같은 비율 단위). 신뢰 등급 A~D
+    contrib_market?: number; contrib_sector?: number; contrib_stock?: number; confidence?: 'A' | 'B' | 'C' | 'D'
+  }[]
+  baseline_pct?: number             // 같은 카드의 평균 마을 피해(기준선). "평균보다 얼마나 더 맞았나" 표시용
 }
 export interface AttackResult {
   id: string

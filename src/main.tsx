@@ -6,6 +6,7 @@ import { startFortfolio } from './fortfolio/app.js'
 import './fortfolio/styles/tokens.css'
 import './fortfolio/styles/bundle.css'
 import './fortfolio/app.css'
+import './fortfolio/kiuma.css'
 
 const root = createRoot(document.getElementById('root')!)
 
