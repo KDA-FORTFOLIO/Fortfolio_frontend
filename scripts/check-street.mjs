@@ -83,7 +83,36 @@ for (const [width, safeHeight] of [[320, 288], [390, 564]]) {
   }
 }
 
-assert.deepEqual([499_999, 500_000, 2_000_000].map(levelFor), [1, 2, 3]);
+assert.deepEqual([499_999, 500_000, 2_999_999, 3_000_000].map(levelFor), [1, 2, 2, 3]);
 assert.deepEqual([undefined, -10, 4.9, 5, 15, 25, 80].map(damageState), ['normal', 'normal', 'normal', 'minor', 'moderate', 'severe', 'severe']);
+
+// Check the same world layout used by the app's canvas, without loading image assets.
+globalThis.Image = class {};
+globalThis.document = {createElement: () => ({getContext: () => ({})})};
+await import('../prototypes/gudgun/fortfolio/street/scene.js');
+const {layout} = globalThis.KiwoomStreet;
+const stock = (id, zone, atlas, value) => ({id, name:id, zone, atlas, value, weight:1, level:levelFor(value)});
+const existing = [stock('tech', 'tech', 4, 499_999), stock('bank', 'finance', 5, 500_000), stock('chem', 'energy', 0, 3_000_000)];
+const extra = stock('car', 'mobility', 3, 2_999_999);
+const seats = existing.map(item => item.zone);
+const plan = (stocks, projection, order=seats) => layout(stocks, 320, 240, 10, 12, .5, true, order, 1_000_000, false, projection, false, 0, true);
+const worldSites = ({sprites}, omit) => Object.fromEntries(sprites.filter(item => item.id !== omit)
+  .map(({id, block, slot, u, v, size, level}) => [id, {block, slot, u, v, size, level}]));
+const normal = worldSites(plan(existing));
+const newPreview = plan(existing, extra);
+assert.deepEqual(worldSites(newPreview, extra.id), normal, '새 업종 미리보기의 기존 건물 자리와 외형');
+assert.deepEqual(worldSites(plan([...existing, extra], undefined, [...seats, extra.zone]), extra.id), normal, '네 번째 업종을 추가한 실제 마을의 기존 건물 자리와 외형');
+const upsized = plan(existing, stock('tech', 'tech', 4, 3_000_000));
+assert.deepEqual(worldSites(upsized, 'tech'), worldSites(plan(existing), 'tech'), '수량이 바뀌어도 대상 외 건물은 그대로');
+const target = upsized.sprites.find(item => item.id === 'tech');
+assert.equal(target.level, 3);
+assert.ok(Math.abs(target.left + target.width / 2 - 160) < 1);
+assert.deepEqual(worldSites(plan(existing, {...existing[0], hide:true})), worldSites(plan(existing), 'tech'), '전량 매도 미리보기는 대상 건물만 제거');
+const folded = [...existing, ...Array.from({length:4}, (_, i) => stock('tech'+i, 'tech', 4, 500_000))];
+const town = plan(folded);
+assert.equal(town.sprites.filter(item => item.town === 'town:tech').length, 9, '다섯 종목은 업종 마을로 접힘');
+const spotlight = plan(folded, stock('tech2', 'tech', 4, 3_000_000));
+assert.equal(spotlight.sprites.find(item => item.preview).level, 3, '접힌 업종의 주문도 해당 종목 평가가치를 표시');
+assert.deepEqual(worldSites(spotlight).bank, worldSites(town).bank);
 
 console.log(`키움 거리 확인 통과: 파손 프레임 ${frames.length}장, 아틀라스·차량·미리보기 해시, 기본 필지 ${slots}곳·확장·앵커·카메라`);

@@ -344,7 +344,7 @@ function foldTowns(stocks) {
 }
 
 // seats는 자리 순서(가까운 자리부터)대로 적은 업종이에요. 적히지 않은 업종은 남은 자리에 차례로 앉아요.
-function planDistricts(stocks, seats = []) {
+function planDistricts(stocks, seats = [], fixedSeats = false) {
   const groups = new Map();
   for (const stock of stocks) {
     if (!groups.has(stock.zone)) groups.set(stock.zone, []);
@@ -355,7 +355,7 @@ function planDistricts(stocks, seats = []) {
     if (!order.includes(key)) order[order.indexOf(null)] = key;
   }
   // 업종이 꼭 넷이면 위쪽 업종을 오른쪽 위로 내려, 분수 네 면을 빈틈없이 둘러싸요.
-  if (groups.size === 4 && order.slice(0, 4).every(Boolean)) [order[0], order[4]] = [null, order[0]];
+  if (!fixedSeats && groups.size === 4 && order.slice(0, 4).every(Boolean)) [order[0], order[4]] = [null, order[0]];
   const areas = seatRects(order.map(key => (key ? slotsOf(groups.get(key)) : 0)));
   const districts = [], gaps = [];
   const sites = new Map();
@@ -2168,10 +2168,10 @@ function spriteRect(stock, level = levelFor(stock), anchor = buildingAnchor(stoc
 }
 
 // 아틀라스 칸을 자르거나 덧그리지 않고 그대로 옮긴다
-function building(stock) {
+function building(stock, shade = true) {
   const s = spriteRect(stock);
   const [x, y] = P(...buildingAnchor(stock), 2);
-  softShade(x + 5, y + 3, FOOT * .52 * (stock.size ?? 1), .2);
+  if (shade) softShade(x + 5, y + 3, FOOT * .52 * (stock.size ?? 1), .2);
   const frame = stock.house ? null : damageFrame(stock)?.image;
   if (frame?.naturalWidth) {
     const k = FOOT / ATLAS.foot * (stock.size ?? 1);
@@ -2308,7 +2308,32 @@ function dimOthers(objects) {
   ctx.restore();
 }
 
-function draw() {
+function paintPreview(objects) {
+  const target = objects.findIndex(item => item.stock?.preview);
+  ctx.save();
+  ctx.resetTransform();
+  ctx.globalCompositeOperation = 'saturation';
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
+  if (target < 0) return;
+
+  // Keep foreground silhouettes in front of the one sprite restored to color.
+  stamp.width = canvas.width;
+  stamp.height = canvas.height;
+  onto(stamp.getContext('2d'), () => {
+    worldTransform();
+    building(objects[target].stock, false);
+    ctx.globalCompositeOperation = 'destination-out';
+    objects.slice(target + 1).forEach(item => item.draw());
+  });
+  ctx.save();
+  ctx.resetTransform();
+  ctx.drawImage(stamp, 0, 0);
+  ctx.restore();
+}
+
+function draw(previewing) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = C.city;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -2327,6 +2352,7 @@ function draw() {
   objects.forEach(o => o.draw());
 
   if (night) lightVillageAtNight(objects);
+  if (previewing) return paintPreview(objects);
   if (selected) dimOthers(objects);
   animateFountain(objects, night);
   animateTraffic(objects, night);
@@ -2346,10 +2372,10 @@ function damageFrame(stock) {
   return damageFrames.get(path);
 }
 
-function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, previewId, focusBuildings = false, side = 0) {
+function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, projection, focusBuildings = false, side = 0, fixedSeats = false) {
   const placed = [];
   const folded = expand ? foldTowns(stocks) : stocks;
-  const town = expand ? planDistricts(folded, seats) : null;
+  const town = expand ? planDistricts(folded, seats, fixedSeats) : null;
   for (const stock of folded) {
     const site = town ? town.sites.get(stock.id ?? stock.name) : placement(stock, placed);
     if (!site) {
@@ -2372,11 +2398,21 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
   // side: 화면 밖까지 넓게 그릴 때의 좌우 여분. 구도는 보이는 폭에 맞춰요.
   const scale = Math.min((width - 2 * side) / W, Math.max(1, height - top - bottom) / H);
   const fitted = {width, height, scale, x: (width - W * scale) / 2, y: top + (height - top - bottom - H * scale) / 2};
-  // 업종이 합쳐지면 선택 종목은 마을 조각 하나로 나타나요. 배치는 그대로 두고 그 조각을 가운데에 둬요.
-  const previewGroup = previewId == null ? [] : placed.filter(stock => stock.id === previewId || stock.members?.some(member => member.id === previewId));
-  const previewTarget = previewGroup.find(stock => stock.id === previewId) ?? (previewGroup.length
-    ? previewGroup.find(stock => stock.piece.i === previewGroup[0].members.findIndex(member => member.id === previewId) % previewGroup.length) ?? previewGroup[0]
-    : null);
+  let previewTarget;
+  if (projection && town) {
+    const pieces = placed.filter(stock => stock.town && stock.zone === projection.zone);
+    const member = pieces[0]?.members.findIndex(item => item.id === projection.id) ?? -1;
+    const original = placed.find(stock => stock.id === projection.id)
+      ?? pieces.find(stock => stock.piece.i === (member < 0 ? 4 : member % pieces.length));
+    const site = original ?? planDistricts([...folded, projection], seats, fixedSeats).sites.get(projection.id);
+    if (site) {
+      const {block, slot, u, v, size, district} = site;
+      previewTarget = {...projection, block, slot, u, v, size, district, preview: true};
+      if (original && original.id === projection.id && projection.hide) placed.splice(placed.indexOf(original), 1);
+      else if (original && !projection.hide) placed[placed.indexOf(original)] = previewTarget;
+      else if (!projection.hide) placed.push(previewTarget);
+    }
+  }
   const preview = previewTarget && spriteRect(previewTarget);
   if (focusBuildings && placed.length) {
     const sprites = placed.map(stock => spriteRect(stock));
@@ -2392,11 +2428,8 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     const {x, y, w, h} = preview;
     const centerX = x + w / 2, centerY = y + h / 2;
     const visibleHeight = height - top - bottom;
-    // Leave space for the preview label above the building.
-    const inset = Math.min(44, visibleHeight / 4);
-    // 가운데는 선택한 건물에 고정하고, 주변 건물이 보이도록 너무 가까이 당기지 않아요.
-    const zoom = Math.min(1.8, width * .45 / (w * scale),
-      Math.min(visibleHeight * .45, visibleHeight - 2 * inset) / (h * scale));
+    // Keep the zoom fixed as the target changes level so the other buildings keep their size.
+    const zoom = Math.min(1.8, width / (W * scale), visibleHeight / (120 * scale));
     framing = {zoom, x: W / 2 - centerX * zoom, y: H / 2 - centerY * zoom};
   } else if (town) {
     // 광장은 좌우 한가운데 두고, 보유 구역과 건물이 화면을 채울 만큼 가까이 봐요. 건물 없는 들판은 잘려도 돼요.
@@ -2448,7 +2481,7 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     return {...stock, sprite, plot, ground: P(...buildingAnchor(stock), 2), left: fitted.x + framing.x * scale + sprite.x * k,
       top: fitted.y + framing.y * scale + sprite.y * k, width: sprite.w * k, height: sprite.h * k};
   });
-  return {sprites, previewSprite: previewTarget?.id, framing, fitted, share, coinTier: cashAmount > 0 ? cashLevel(cashAmount) : null, crossings: town ? HUB_CROSSINGS : [], town};
+  return {sprites, previewSprite: previewTarget?.id, previewing: Boolean(projection), framing, fitted, share, coinTier: cashAmount > 0 ? cashLevel(cashAmount) : null, crossings: town ? HUB_CROSSINGS : [], town};
 }
 
 function preload(stocks) {
@@ -2472,7 +2505,7 @@ function paintReady(target, scene, focus) {
     ? mine.find(stock => stock.name === focus)
     : focus && mine.find(stock => (stock.town ?? stock.id) === focus.buildingId);
   lots = layoutLots(mine);
-  draw();
+  draw(scene.previewing);
 }
 
 const damageLevel = change => change <= -40 ? 3 : change <= -20 ? 2 : change <= -2 ? 1 : 0;

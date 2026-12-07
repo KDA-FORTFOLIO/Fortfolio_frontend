@@ -19,21 +19,22 @@ const damageTint = {normal:0, minor:1, moderate:2, severe:3};
 const MIN_PIXEL_RATIO = 1.7;
 const MAX_CANVAS_EDGE = 2200;
 
-/** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string, tutorial?:boolean, previewId?:string}} input */
-export function districtStreet({holdings, cash, interactive, seats, layout = 'home', tutorial = false, previewId}) {
+/** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string, tutorial?:boolean, preview?:{id:string,name:string,sector:string,value:number}}} input */
+export function districtStreet({holdings, cash, interactive, seats, layout = 'home', tutorial = false, preview}) {
   const total = holdings.reduce((sum, item) => sum + item.value, 0);
-  const stocks = holdings.filter(item => item.value > 0).map(item => {
+  const makeStock = item => {
     const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'etf';
-    const weight = 100 * item.value / total;
-    return {...item, sector, sectorName: SEC[sector], weight, zone: zone(sector), atlas: ZONES[sector].atlas, house: item.id === 'gk',
-      level: item.level ?? (['home','self','product-preview'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
-  });
+    return {...item, sector, sectorName: SEC[sector], weight: 100 * item.value / (total || 1), zone: zone(sector),
+      atlas: ZONES[sector].atlas, house: item.id === 'gk', level: item.level ?? levelFor(item.value),
+      damage: damageTint[damageState(-item.change)]};
+  };
+  const stocks = holdings.filter(item => item.value > 0).map(makeStock);
+  const projected = preview && {...makeStock(preview), hide: preview.value <= 0};
   const home = interactive && layout === 'home';
-  const markup = `<div class="ff-street ff-street--district ff-street--${layout}${home && !tutorial ? ' ff-street--home-gestures' : ''}" role="group" aria-label="키움 거리, 건물 ${stocks.length}채"><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && !home && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
+  const inspectBuildings = layout === 'learn' || layout === 'battle';
+  const markup = `<div class="ff-street ff-street--district ff-street--${layout}${home && !tutorial ? ' ff-street--home-gestures' : ''}" ${preview?'aria-hidden="true"':`role="group" aria-label="키움 거리, 건물 ${stocks.length}채"`}><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && !home && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
   function mount(root, signal) {
     const frame = root.querySelector('.district-frame');
-    const productSheet = layout === 'product-preview' ? root.closest('.shop-detail').querySelector('.shopsheet') : null;
-    let sheetTop;
     const layer = root.querySelector('.district-buildings');
     const canvas = root.querySelector('canvas');
     let selectedId, camera;
@@ -86,7 +87,6 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         const midpoint = (phone.top + handle.top + handle.height / 2) / 2;
         fountainCenter = (midpoint - map.top) * root.clientHeight / map.height + spare;
       }
-      sheetTop = productSheet?.offsetTop;
       // Keep the battle's safe area fixed across selection, processing and results.
       const launchHead = layout === 'launch' && stage.querySelector('.ff-launch-head');
       const launchCopy = layout === 'launch' && stage.querySelector('.ff-launch-copy');
@@ -101,46 +101,33 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         learn: [Math.max(10, below), Math.min(height * .46, 232)],
         battle: [hud ? below + 48 : 54, Math.min(height * .46, 252)],
         scout: [8, 10],
-        product: [12, Math.min(height * .49, 300)],
-        // 시트를 위까지 펼치면 마을이 가려져요. 그때도 배치 계산이 남을 자리는 둬요
-        'product-preview': [0, Math.min(height - sheetTop, height * .7)],
+        'product-preview': [60, 12],
       };
       const [top, bottom] = margins[layout].map(margin => margin + spare);
       const plan = scene.layout(stocks, width, height, top, bottom,
-        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, fountainCenter, previewId, layout === 'launch', side);
+        cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, fountainCenter, projected, layout === 'launch', side, Boolean(seats));
       current = plan;
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;
         const tagged = change != null && !piece;
-        const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}"${previewId != null && sprite.id === plan.previewSprite ? ' data-preview' : ''} aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
+        const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}"${sprite.id === plan.previewSprite ? ' data-preview' : ''} aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
         const tag=`<span class="vtag ${cl(change)}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${tagged?'':'hidden'}>${tagged?sg(change):''}</span>`;
-        return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>` : `<i role="img" ${attributes.replace(`aria-label="${esc(name)}"`, `aria-label="${esc(name)}, ${esc(SEC[sprite.sector] ?? '')}"`)}></i>`) + tag;
+        const info = attributes.replace(`aria-label="${esc(name)}"`, `aria-label="${esc(name)}, ${esc(SEC[sprite.sector] ?? '')}"`);
+        return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>`
+          : inspectBuildings ? `<button type="button" data-inspect aria-expanded="false" ${info}></button>` : `<i role="img" ${info}></i>`) + tag;
       }).join('');
       if (selectedId) renderHomeLabel();
       return paintCanvas(true);
     }
     const ready = layoutDistrict();
-    // 상점 시트를 끌거나 높이 연출이 도는 동안에는 마을을 다시 배치하지 않고, 멈춘 뒤 한 번만 맞춰요
-    let sheetTimer = 0;
-    const settleSheet = () => {
-      if (signal.aborted) return;
-      if (productSheet.hasAttribute('data-dragging') || productSheet.getAnimations().length) sheetTimer = setTimeout(settleSheet, 120);
-      else if (productSheet.offsetTop !== sheetTop) layoutDistrict();
-    };
     const observer = new ResizeObserver(() => {
       if (frame.clientWidth !== current?.fitted.width || frame.clientHeight !== current?.fitted.height) layoutDistrict();
-      else if (productSheet && productSheet.offsetTop !== sheetTop) {
-        clearTimeout(sheetTimer);
-        sheetTimer = setTimeout(settleSheet, 120);
-      }
     });
     observer.observe(root);
-    if (productSheet) observer.observe(productSheet, {box: 'border-box'});
     window.addEventListener('resize', scheduleCanvasPaint, {signal});
     signal.addEventListener('abort', () => {
       observer.disconnect();
       cancelAnimationFrame(paintFrame);
-      clearTimeout(sheetTimer);
     }, {once:true});
     let x = 0, y = 0, moved = false;
     const transform = () => {
@@ -356,24 +343,29 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
 
     // 학습·전투 마을: 건물을 누르면 그 위에 업종과 종목 이름을 잠깐 띄워요. 같은 건물을 다시 누르거나 빈 곳을 누르면 닫혀요.
     let inspected;
-    function inspect(event) {
-      if (!current || interactive) return false;
-      const tiles = [...layer.querySelectorAll('.ff-vt')].reverse();
-      const hit = tiles.find(tile => {
+    function clearInspect() {
+      frame.querySelector('.vinfo')?.remove();
+      layer.querySelector('[data-inspect][aria-expanded="true"]')?.setAttribute('aria-expanded','false');
+    }
+    function inspect(event, tile) {
+      if (!current || !inspectBuildings || layer.inert) return;
+      const tiles = [...layer.querySelectorAll('[data-inspect]')].reverse();
+      const hit = tile ?? tiles.find(tile => {
         const r = tile.getBoundingClientRect(), x = (event.clientX - r.left) / r.width, y = (event.clientY - r.top) / r.height;
         return x >= 0 && x < 1 && y >= 0 && y < 1 && scene.hasPixel(current.sprites[tile.dataset.sprite].sprite, x, y);
       });
       const shown = frame.querySelector('.vinfo');
-      shown?.remove();
+      clearInspect();
       const sprite = hit && current.sprites[hit.dataset.sprite];
       if (!sprite || (shown && inspected === sprite.id)) { inspected = undefined; return Boolean(hit); }
       inspected = sprite.id;
+      hit.setAttribute('aria-expanded','true');
       const many = sprite.town ? `${sprite.count}종목` : '';
       frame.insertAdjacentHTML('beforeend', `<p class="vinfo" role="status" style="--c:var(--sector-${sprite.sector});left:clamp(70px,${sprite.left + sprite.width / 2}px,calc(100% - 70px));top:${Math.max(36, sprite.top + sprite.height * .12)}px"><small><i aria-hidden="true"></i>${esc(SEC[sprite.sector] ?? '')}</small><b>${esc(sprite.town ? many : sprite.name)}</b></p>`);
       return true;
     }
 
-    return {ready, pick, selectHome, scene: snapshot, prepareDamage, resetDamage, inspect};
+    return {ready, pick, selectHome, scene: snapshot, prepareDamage, resetDamage, inspect, clearInspect};
   }
   return {markup,mount};
 }

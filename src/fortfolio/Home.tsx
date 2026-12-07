@@ -99,6 +99,10 @@ function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<Home
       const target = event.target as Node
       if (!menu.current?.contains(target) && !menuButton.current?.contains(target)) close(false)
     }, { signal: controller.signal, capture: true })
+    document.addEventListener('focusin', event => {
+      const target = event.target as Node
+      if (!menu.current?.contains(target) && target !== menuButton.current) close(false)
+    }, { signal: controller.signal })
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.stopPropagation(); close(true) }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
@@ -129,7 +133,7 @@ function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<Home
         {renameVillage && (
           <div className="ff-home-menu">
             <button type="button" ref={menuButton} className="ff-home-tool" aria-label="메뉴" aria-haspopup="menu"
-              aria-expanded={menuOpen} aria-controls="ff-home-menu" onClick={() => setMenuOpen(open => !open)}>
+              aria-expanded={menuOpen} aria-controls={menuOpen ? 'ff-home-menu' : undefined} onClick={() => setMenuOpen(open => !open)}>
               <Icon paths={I.dots} />
             </button>
             {menuOpen && (
@@ -151,6 +155,7 @@ function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<Home
       </div>
       {renameVillage && (
         <dialog className="ff-name-dialog ff-exit-dialog" ref={exitDialog} aria-labelledby="ff-exit-title"
+          onClose={() => menuButton.current?.focus({ preventScroll: true })}
           onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
           <form method="dialog">
             <h2 id="ff-exit-title">게임을 종료할까요?</h2>
@@ -193,14 +198,15 @@ function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<Home
 }
 
 function AssetSheet({ view }: { view: HomeView }) {
-  const { open, holdings, buildingValue, cash, profit, profitRate, tier, tutorialHolding } = view
+  const { open, holdings, buildingValue, cash, profit, profitRate, tier, tutorialHolding, renameVillage } = view
   const total = buildingValue + cash
   const buildingShare = total ? buildingValue / total * 100 : 0
 
   return (
     <div className={open ? 'ff-sheet hs ff-sheet--open' : 'ff-sheet hs'}>
-      <div className="ff-sheet-grab" data-a={open ? 'go:home' : 'go:acct'} role="button"
-        tabIndex={0} aria-expanded={open} aria-label="내 자산">
+      <div className="ff-sheet-grab">
+        <button className="ff-sheet-toggle" type="button" data-a={open ? 'go:home' : 'go:acct'}
+          aria-expanded={open} aria-label="내 자산" />
         <span className="hd" />
         <div className="ff-sheet-peek">
           <div className="hs-t">
@@ -238,8 +244,7 @@ function AssetSheet({ view }: { view: HomeView }) {
               {holdings.map(holding => {
                 const filledCells = Math.max(1, Math.round(holding.weight * 0.16))
                 return (
-                  <div className="ff-acct-row" data-a={`stock:${holding.code}`} role="button"
-                    tabIndex={0} key={holding.code}>
+                  <div className="ff-acct-row" data-code={holding.code} key={holding.code}>
                     <span className="bar" style={{ background: holding.color }} />
                     <span className="nm"><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></span>
                     <span className="amt num">{won(holding.value)}</span>
@@ -250,6 +255,12 @@ function AssetSheet({ view }: { view: HomeView }) {
                         <i key={index} style={index < filledCells ? { background: holding.color } : undefined} />
                       ))}
                     </span>
+                    {renameVillage && <div className="ff-acct-trade row2">
+                      <button type="button" className="ff-btn ff-btn--flat" data-a={`quick:sell:${holding.code}`}
+                        aria-label={`${holding.name} 매도`}>매도</button>
+                      <button type="button" className="ff-btn ff-btn--buy" data-a={`quick:buy:${holding.code}`}
+                        aria-label={`${holding.name} 매수`}>매수</button>
+                    </div>}
                   </div>
                 )
               })}

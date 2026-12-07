@@ -1,6 +1,5 @@
-// 성장 연출: 랭킹(티어)이 오르내리거나 건물이 커지고 작아질 때 보여 줘요.
-// 마을 화면을 그릴 때마다 지금 상태를 지난번 저장한 상태와 비교해서, 달라진 것만 한 번씩 재생해요.
-// 처음 들어온 사람은 비교할 기록이 없으니 저장만 해요. 마을 코드는 건드리지 않고 건물 버튼(.ff-vt[data-k])만 읽어요.
+// 마을 홈에서 지난 티어와 비교해 승급·강등 연출을 한 번 보여 줘요.
+// 개별 건물의 레벨 변화는 주문 결과에서 처리해요.
 import './progress.css';
 
 // 티어 순서(낮은 → 높은). 시제품의 '영웅'과 서버의 '마스터'를 같은 칸으로 봐요
@@ -21,32 +20,20 @@ let playing = null;          // 지금 재생 중인 연출(겹치지 않게)
 
 /**
  * 마을 화면을 그린 뒤 불러요.
- * @param {{ key: string, tier: string, stage: () => HTMLElement | null, name?: (id: string) => string }} input
- *   key: 저장 키(계정별), tier: 지금 티어 이름, stage: 마을 영역(.ff-stage), name: 건물 id → 종목 이름
+ * @param {{ key: string, tier: string, stage: () => HTMLElement | null, quiet?: boolean }} input
  */
-export function checkProgress({ key, tier, stage, name = id => id }) {
-  const root = stage();
-  const buttons = root ? [...root.querySelectorAll('.ff-vt[data-k]')] : [];
+export function checkProgress({ key, tier, stage, quiet }) {
   const now = Date.now();
-  const levels = Object.fromEntries(buttons.map(b => [b.dataset.k, +b.dataset.level || 1]));
   let saved;
   try { saved = JSON.parse(localStorage.getItem(key)); } catch { saved = null; }
-  const next = { tier, tierAt: saved?.tierAt || 0, b: {} };
-  for (const [id, level] of Object.entries(levels)) next.b[id] = { level, at: saved?.b?.[id]?.at || 0 };
+  const next = { tier, tierAt: saved?.tierAt || 0 };
 
   const events = [];
   if (saved) {
     const was = rankOf(saved.tier), is = rankOf(tier);
     if (was >= 0 && is >= 0 && was !== is) {
-      if (now - (saved.tierAt || 0) > COOLDOWN) events.push({ kind: 'rank', up: is > was, from: saved.tier, to: tier });
+      if (!quiet && now - (saved.tierAt || 0) > COOLDOWN) events.push({ kind: 'rank', up: is > was, from: saved.tier, to: tier });
       next.tierAt = now;
-    }
-    for (const [id, level] of Object.entries(levels)) {
-      const old = saved.b?.[id];
-      if (!old) { events.push({ kind: 'building', id, dir: 'new', level, name: name(id) }); next.b[id].at = now; continue; }
-      if (old.level === level) continue;
-      if (now - (old.at || 0) > COOLDOWN) events.push({ kind: 'building', id, dir: level > old.level ? 'up' : 'down', from: old.level, level, name: name(id) });
-      next.b[id].at = now;
     }
   }
   try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* 저장 못 해도 연출만 빠져요 */ }

@@ -8,7 +8,7 @@ const OX = 195;
 const OY = 258;
 const FOOT = 76;            // 건물 바닥 마름모 너비. 단계가 올라도 같고 높이와 외형만 바뀐다
 const ATLAS = {cellW: 342, cellH: 636, anchorX: 171, anchorY: 518, foot: 246};
-const LEVEL_KRW = [500_000, 2_000_000];                    // 평가금액 단계 1·2·3의 경계
+const LEVEL_KRW = [500_000, 3_000_000];                    // 평가금액 단계 1·2·3의 경계
 const DAMAGE_LOSS = [[25, 'severe'], [15, 'moderate'], [5, 'minor']]; // 종목 손실률(%) 경계
 
 // 아틀라스 칸별 1~3단계의 [왼쪽, 위, 오른쪽, 아래] 그림 범위

@@ -3,7 +3,7 @@ import { CARD, CH, GROUPS, ICON, IMP, K, MIX, MW, PRACTICE, SEC, STAGES, STOCKS,
 import { I, ic, won, swon, r1, sg, cl, esc, r100 } from './display.ts';
 import { learningHoldings, learningResult, learningServerResult } from './learning.js';
 import { exampleHoldings } from './street/sample.js';
-import { ZONES } from './street/layout.js';
+import { ZONES, levelFor } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
 import { ApiError, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getStocks, stressTest, getTutorial, logout, playTutorial, submitGameOrder } from '../api';
 import { artSector, serverCardKey } from './battle/art';
@@ -80,7 +80,13 @@ const villageNameKey = 'ff-village-name:' + nickname;
 let accountVillageName;
 if(connectedAccount)try{accountVillageName=localStorage.getItem(villageNameKey)}catch{}
 // 실제 시세(백엔드 /prices, 키움). 받은 종목은 예시 가격 대신 이 값을 써요. 못 받으면 예시 가격 그대로예요.
-const live=new Set();
+const live=new Set(),checkedPrices=new Set();
+function requestQuotes(keys,done){
+ getPrices(keys.map(c=>STOCKS[c][4])).then(({quotes})=>{applyQuotes(quotes);save()},()=>{}).finally(()=>{
+  keys.forEach(c=>checkedPrices.add(c));
+  done();
+ });
+}
 function loadPrices(first){
  if(document.hidden&&!first)return; // 백그라운드 탭에서 열려도 첫 시세는 받아요
  // 한 번에 50개까지라서 기본 종목·보유 종목·보고 있는 종목만 새로 받아요.
@@ -170,9 +176,8 @@ function tutorialOrder(){
 async function placeOrder(){
  if(orderPending||!R.o)return;
  const route=R, side=route.o, key=route.c, symbol=STOCKS[key][4];
- if(!account||!live.has(key)||side==='sell'&&route.n>(S.hold[key]?.q||0))return;
- if(!symbol||!Number.isInteger(route.n)||route.n<1||route.n>1_000_000)return;
- const first=!S.hold[key];
+ if(!symbol||orderIssue(route))return;
+ const previousQty=S.hold[key]?.q??0;
  orderPending=true;delete route.orderError;draw();
  try{
   const {order,cash_balance}=await submitGameOrder(symbol,side,route.n);
@@ -180,7 +185,9 @@ async function placeOrder(){
   S.cash=Number(cash_balance);
   delete route.o;
   delete route.n;
-  route.done={sell:side==='sell',first,n:order.name,q:Number(order.quantity),p:Number(order.price),a:Number(order.amount),
+  const q=Number(order.quantity),p=Number(order.price),sell=side==='sell';
+  route.done={sell,first:previousQty===0,n:order.name,q,p,a:Number(order.amount),
+   left:previousQty+(sell?-q:q),growth:orderGrowth(previousQty,sell?-q:q,p),
    pl:order.realized_pnl===null?null:Number(order.realized_pnl),fee:Number(order.fee),tax:Number(order.tax),
    at:new Date(order.created_at).toLocaleTimeString('ko-KR')};
   safeOrders.rows=null;
@@ -212,8 +219,8 @@ function more(key){
   const add=rows.map(s=>{let c=keyOf(s.symbol);if(!c){c=s.symbol;STOCKS[c]=[s.name,SECODE[s.sector_code]||'industrial',S.px[c]??NaN,S.rt?.[c]??0,c];(S.meta??={})[c]=STOCKS[c].slice(0,2)}return c});
   const n=l.keys.length;l.keys.push(...add.filter(c=>!l.keys.includes(c)));l.done=rows.length<10||l.keys.length===n;l.busy=false; // 새 종목이 없으면 멈춰요(offset을 모르는 예전 서버 대비)
   redrawList(key);
-  const need=add.filter(c=>!live.has(c)).map(c=>STOCKS[c][4]);
-  if(need.length)getPrices(need).then(({quotes})=>{applyQuotes(quotes);save();redrawList(key)},()=>{});
+  const need=add.filter(c=>!live.has(c));
+  if(need.length)requestQuotes(need,()=>redrawList(key));
  },()=>{l.busy=false;l.err=true;redrawList(key)});
 }
 function redrawList(key){
@@ -272,7 +279,7 @@ V.start=()=>`<div class="ff-stage ff-launch">
  </div>`;
 // 보유·현금과 별도로 업종 자리 순서를 저장해요.
 function villagePlan(positions,hit){
-  const holdings=Object.entries(positions).map(([id,h])=>{
+  const holdings=Object.entries(positions).filter(([,h])=>h.q>0).map(([id,h])=>{
    const [name,sector]=STOCKS[id];
    return {id,name,sector,qty:h.q,value:h.v??h.q*S.px[id],change:typeof hit==='function'?hit(id):hit?impact(hit,name,sector):undefined};
   });
@@ -370,67 +377,27 @@ V.alertd=()=>{const a=S.atks?.[R.i];if(!a)return V.alerts();const f=a.f,m=total(
  +card('스트레스 테스트란',`<div class="say">${km('point')}<p>위기가 온 것처럼 미리 흔들어 보고 <b>어디가 약한지</b> 찾는 거예요. 앞날을 맞히는 예측은 아니에요.</p></div>`)+note,foot:held().length?btn('내 마을 스트레스 테스트','retest:'+f):''}};
 
 const SHOP_SECTORS=['it','mobility','finance','health','industrial','materials','energy','consumer','media','etf'];
-const shopTabs=tab=>`<div class="seg shop-tabs">${[['acct','build','내 건물'],['buy','store','상점']].map(([key,icon,label])=>
- `<button type="button" data-a="tv:${key}" aria-pressed="${key===tab}">${ic(I[icon],17)}${label}</button>`
-).join('')}</div>`;
 const shopSectors={...SEC,finance:'금융·부동산'};
-const shopTitle=title=>`<span class="shop-title">${esc(title)}</span>`;
-const shopIcon=sector=>`<i class="sic" style="--c:${secColor(sector)}">${ic(sector==='etf'?'M4 4h7v7H4z|M13 4h7v7h-7z|M4 13h7v7H4z|M13 13h7v7h-7z':I[sector],13)}</i>`;
-const shopArt=(sector,height=96,width=120)=>{
+const shopArt=(sector,height,width,level=2)=>{
  const column=(ZONES[sector]??ZONES.industrial).atlas;
- const [left,top,right,bottom]=approvedBounds[column][1], w=right-left,h=bottom-top;
+ const [left,top,right,bottom]=approvedBounds[column][level-1],w=right-left,h=bottom-top;
  const factor=Math.min(height/Math.max(h,330),width/Math.max(w,262));
  const px=value=>(value*factor).toFixed(1)+'px';
- return `<span class="plot" style="--c:${sector==='etf'?'var(--brand)':secColor(sector)};--ax:${px(171-left)};--ay:${px(518-top)};--pw:${px(284)}"><i class="bart" aria-hidden="true" style="width:${px(w)};height:${px(h)};background-image:url(${approvedAtlas});background-size:${px(3420)} ${px(1908)};background-position:${px(-(column*342+left))} ${px(-(636+top))}"></i></span>`;
+ return `<span class="plot" style="--c:${secColor(sector)};--ax:${px(171-left)};--ay:${px(518-top)};--pw:${px(284)}"><i class="bart" aria-hidden="true" style="width:${px(w)};height:${px(h)};background-image:url(${approvedAtlas});background-size:${px(3420)} ${px(1908)};background-position:${px(-(column*342+left))} ${px(-((level-1)*636+top))}"></i></span>`;
 };
-const cashTag=()=>`<span class="r cash" aria-label="현금 ${won(S.cash)}"><i aria-hidden="true">₩</i><b>${won(S.cash)}</b></span>`;
-const shopTile=(sector,action,name,art)=>`<button type="button" class="bd" data-a="${action}">${art??shopArt(sector,74,100)}<span class="cap">${art?'':shopIcon(sector)}<b>${esc(name)}</b></span></button>`;
+const num=n=>Math.round(n).toLocaleString('ko-KR');
+const cashTag=()=>`<span class="ff-shop-cash" aria-label="현금 ${won(S.cash)}"><small>현금</small><b>${won(S.cash)}</b></span>`;
+const shopTile=(sector,action,name,art,aria='')=>`<button type="button" class="bd" data-a="${action}" ${aria}>${art??shopArt(sector,72,94)}<span class="cap"><b>${esc(name)}</b></span></button>`;
+const ownedQty=c=>S.hold[c]?.q??0;
+const priceReady=c=>S.px[c]>0&&(!connectedAccount||live.has(c));
+const marketLabel=()=>connectedAccount?(guidedServer()?'연습 거래':'계좌 연동'):'모의 거래';
 function shopFirm(c){
- const [name]=STOCKS[c],h=S.hold[c],p=S.px[c],ready=p>0&&(!connectedAccount||live.has(c));
- const change=ready?(c==='gk'?exampleRate():STOCKS[c][3]):0;
- const selected=R.s==='stock'&&R.c===c;
- const ownership=h?`<small>${num(h.q)}주 보유${selected&&h.a>0?' · 평단 '+won(h.a):''}</small>`:'';
- return `<button type="button" class="firm" data-a="stock:${c}" aria-pressed="${selected}"><span><b>${esc(name)}</b>${ownership}</span><span class="pr"><b>${ready?'1주 '+won(p):'시세 확인 중'}</b>${ready?`<small class="${cl(change)}">${sg(change)}</small>`:''}</span></button>`;
+ const [name]=STOCKS[c],q=ownedQty(c),p=S.px[c],ready=priceReady(c);
+ const ownership=`<small>${num(q)}주 보유</small>`;
+ return `<article class="ff-shop-firm"><div class="ff-firm-main"><div><b>${esc(name)}</b>${ownership}</div><span>${ready?won(p)+' / 주':checkedPrices.has(c)?'현재가 없음':'시세 확인 중'}</span></div>
+ <div class="row2">${btn('매도','quick:sell:'+c,'flat',`aria-label="${esc(name)} 매도" ${q?'':'disabled'}`)}${btn('매수','quick:buy:'+c,'buy',`aria-label="${esc(name)} 매수"`)}</div></article>`;
 }
-function productVillage(k){
- const selected=R.c&&STOCKS[R.c];
- // 보유 내역을 불러오지 못했으면 예시 마을을 내 마을처럼 보여주지 않아요.
- if(connectedAccount&&S.tut==null&&!account)return '<p class="ff-st-error" role="alert">내 마을을 불러오지 못했어요</p>';
- if(selected&&!R.done&&(!S.hold[R.c]||S.tut==null)){
-  const owned=S.hold[R.c];
-  const price=S.px[R.c]??selected[2];
-  const value=price>0?price*(R.n??1):1_000_000;
-  const plan=villagePlan(owned?S.hold:{...S.hold,[R.c]:{v:value}});
-  return streetMarkup({...plan,cash:S.cash,layout:'product-preview',previewId:R.c})
-   +`<span class="ff-vtag">${esc(selected[0])} ${owned?num(owned.q)+'주':'미리보기'}</span>`;
- }
- const holdings=held();
- const owned=selected?holdings.filter(h=>h.k===R.c):holdings.filter(h=>h.s===k&&h.k!=='gk');
- const value=bld();
- const fallback={id:R.c||k,name:selected?.[0]??shopSectors[k],sector:k,value:1_000_000,level:2};
- const products=owned.length?owned.map(h=>{
-  const weight=100*h.v/(value||1);
-  return {id:h.k,name:h.n,sector:h.s,value:h.v,level:weight<10?1:weight<=25?2:3};
- }):[fallback];
- const tag=selected?`${selected[0]} ${owned.length?owned[0].q+'주':'미리보기'}`:owned.length?'보유 '+owned.length+'채':'';
- return streetMarkup({holdings:products,cash:0,layout:'product'})+(tag?`<span class="ff-vtag">${esc(tag)}</span>`:'');
-}
-// 매매. 전일 종가는 현재가와 등락률로 계산해요. 연습 종목 차트만 예시예요
-const unit=(c,p)=>STOCKS[c][1]==='etf'?(p<2000?1:5):p<2000?1:p<5000?5:p<20000?10:p<50000?50:p<200000?100:p<500000?500:1000;
-const quote=c=>{const p=S.px[c],b=c==='gk'?STOCKS[c][2]:p/(1+STOCKS[c][3]/100),t=unit(c,b),prev=Math.round(b/t)*t;return {p,prev,d:p-prev,r:(p-prev)/prev*100}};
-const num=n=>Math.round(n).toLocaleString(),seed=c=>[...c].reduce((a,x)=>a*31+x.charCodeAt(),7);
-// 서버 조회와 모의 장부는 종목을 공급하고, 목록·시트는 같은 화면을 써요.
-// 고른 종목 바로 밑에 매매 창을 펼쳐요. 새로 고른 종목일 때만 펼치는 연출을 줘요
-let unfolded=null,shopUp=false,shopDragEnd=0;
-const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-// 상점 목록 시트는 상단바 바로 아래까지 펼치거나 다시 내려요. 높이가 바뀌는 걸 이어서 보여 줘요
-function setShopUp(up){
- const before=$('.shopsheet')?.offsetHeight;
- shopUp=up;draw();
- const sheet=$('.shopsheet');
- if(sheet&&before&&!reducedMotion())sheet.animate([{height:before+'px'},{height:sheet.offsetHeight+'px'}],{duration:220,easing:'ease-out'});
-}
-function shopFirms(panel=''){
+function shopFirms(){
  const key=listKey(),l=lists[key];
  if(connectedAccount&&key&&!l){
   clearTimeout(stockListTimer);
@@ -438,102 +405,131 @@ function shopFirms(panel=''){
  }
  const groups=connectedAccount?GROUPS[CODE[R.k]]||[]:[];
  const groupControls=groups.length>1?`<div class="grow" role="group" aria-label="업종">${[['','전체'],...groups].map(([g,n])=>`<button type="button" data-a="grp:${g}" aria-pressed="${g===(R.g||'')}">${n}</button>`).join('')}</div>`:'';
- const keys=connectedAccount?(l?.keys??[]):BASE.filter(c=>R.k?STOCKS[c][1]===R.k&&c!=='gk':c===R.c);
- const codes=R.c&&!keys.includes(R.c)?[R.c,...keys]:keys;
+ const codes=connectedAccount?(l?.keys??[]):BASE.filter(c=>STOCKS[c][1]===R.k&&c!=='gk');
  const loading=connectedAccount&&key&&(!l||l.busy);
  const footer=l?.err?btn('다시 불러오기','more','flat'):loading?'<p role="status">종목을 불러오는 중이에요</p>':l&&!l.done?btn('더보기','more','flat'):'';
- const empty=!codes.length&&!footer?'<p class="shop-empty" role="status">찾는 종목이 없어요</p>':'';
- return groupControls+`<div class="firms" role="group" aria-label="회사 선택">${codes.map(c=>c===R.c&&panel?`<div class="firm-pick">${shopFirm(c)}<div class="shop-trade${unfolded!==c?' unfold':''}">${panel}</div></div>`:shopFirm(c)).join('')}${empty}${footer}</div>`;
+ const empty=!codes.length&&!footer?'<p role="status">찾는 종목이 없어요</p>':'';
+ return groupControls+`<div class="ff-shop-list" aria-label="종목">${codes.map(shopFirm).join('')}${empty}${footer}</div>`;
 }
 function shopCatalog(){
  const housePlot=`<span class="plot" style="--c:${secColor('industrial')}"><img class="shop-house" src="${tutorialHouse}" alt=""></span>`;
- const tiles=S.tut!=null?shopTile('industrial','stock:gk',STOCKS.gk[0],housePlot):SHOP_SECTORS.filter(k=>!connectedAccount||CODE[k]).map(k=>shopTile(k,'kind:'+k,shopSectors[k])).join('');
+ const tiles=S.tut!=null?shopTile('industrial','stock:gk',STOCKS.gk[0],housePlot,'aria-label="굳건주식 매수"'):SHOP_SECTORS.filter(k=>!connectedAccount||CODE[k]).map(k=>shopTile(k,'kind:'+k,shopSectors[k])).join('');
  return `<div class="shelf">${tiles}</div>`;
 }
-function shopHolding(h){
- const rate=h.a>0&&h.p>0?(h.p/h.a-1)*100:null;
- return `<div class="own">
-  <button type="button" class="own-i" data-a="stock:${h.k}">
-   <span class="own-line"><b title="${esc(h.n)}">${esc(h.n)}</b><strong>${h.p>0?won(h.p)+'<small>/주</small>':'—'}</strong></span>
-   <span class="own-line own-line--meta"><small>${num(h.q)}주 보유</small><b class="${cl(rate)}">${rate==null?'—':sg(rate)}</b></span>
-  </button>
-  <div class="own-b">${btn('더 짓기','quick:buy:'+h.k,'buy',`aria-label="${esc(h.n)} 더 짓기"`)}${btn('팔기','quick:sell:'+h.k,'flat',`aria-label="${esc(h.n)} 팔기"`)}</div>
- </div>`;
+function shopWindow(title,back,body,{kind='catalog',result=false}={}){
+ const preview=kind==='order'&&!result;
+ const village=preview?orderVillage():myVillage({layout:'home'});
+ const header=result?'':hud(esc(title),{back,backLabel:kind==='catalog'?'내 마을로':'업종 목록으로',mode:'shop',right:cashTag()});
+ return `<div class="ff-stage ff-market-stage" data-market="${kind}">
+ <div class="ff-market-modal" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+ <div class="ff-village" ${preview?'':'aria-hidden="true"'}>${village}</div>${header}<section class="ff-market-panel">${body}</section></div></div>`;
 }
-function shopHoldings(){
- const hs=held().map(h=>({...h,p:S.px[h.k]>0?S.px[h.k]:h.p}));
- if(!hs.length)return `<div class="noitem">${km('build')}<b>보유 종목이 없어요</b><span class="mut">상점에서 첫 건물을 지어 보세요</span>${btn('건물 둘러보기','tv:buy')}</div>`;
- const marketValue=hs.reduce((sum,h)=>sum+(h.p>0?h.p*h.q:h.v),0);
- const basis=cost(), profit=marketValue-basis;
- const rate=basis?profit/basis*100:0;
- const groups={};
- for(const h of hs)(groups[h.s]??=[]).push(h);
- return `<section class="worth" aria-label="보유 건물 요약">
-  <span class="worth-total"><small>총 평가가치</small><b>${won(marketValue)}</b></span>
-  <span><small>평가손익</small><b class="${cl(profit)}">${swon(profit)}</b></span>
-  <span><small>수익률</small><b class="${cl(rate)}">${sg(rate)}</b></span>
- </section>`
-  +Object.entries(groups).map(([sector,items])=>`<section class="grp" role="group" aria-label="${esc(shopSectors[sector]??sector)}">
-   ${shopArt(sector,82,80)}<div class="grp-body">${items.map(shopHolding).join('')}</div>
-  </section>`).join('');
-}
-V.trade=()=>{
- const tutorial=S.tut!=null,tab=tutorial?'buy':R.tv||'buy',own=tab==='acct';
- return host(shopTitle(own?'내 건물':'건물 상점'),'go:home',cashTag())
-  +`<div class="pg shop${own?' shop-mine':''}">${own?shopHoldings():shopCatalog()}</div>`
-  +(tutorial?'':`<div class="pf shopnav">${shopTabs(tab)}</div>`);
+const sectorHead=label=>`<div class="ff-market-heading"><h2>${esc(label)}</h2><span>${marketLabel()}</span></div>`;
+V.trade=()=>shopWindow('건물 상점',S.tut==null?'go:home':undefined,sectorHead('업종별 건물')+`<div class="ff-market-scroll">${shopCatalog()}</div>`);
+V.stock=()=>{
+ if(R.o||R.done)return V.order();
+ if(R.c==='gk'&&S.tut!=null){
+  return shopWindow('건물 상점',undefined,sectorHead(STOCKS.gk[0])+`<div class="ff-market-scroll">${ownedQty('gk')}주 보유 ${btn('매도','order:sell','sell')}</div>`,{kind:'firms'});
+ }
+ return shopWindow('건물 상점','go:trade',sectorHead(shopSectors[R.k])+`<div class="ff-market-scroll">${shopFirms()}</div>`,{kind:'firms'});
 };
-// 실제 분봉(백엔드 /charts, 키움). 마지막 거래일만 그려요. 서버가 30초마다 새로 받아서 그보다 자주 묻지 않아요.
+
+// Real charts contain only prices returned by the minute chart API.
 const charts={};
 function loadChart(c){
- const code=STOCKS[c][4],o=charts[c];
+ const code=c==='gk'?tutorial?.stock_symbol:STOCKS[c][4],o=charts[c];
  if(!code||o?.busy||(o&&Date.now()-o.at<30000))return;
- charts[c]={...o,busy:1};
- const done=v=>{
-  charts[c]={...v,at:Date.now()};
-  if(R.s==='stock'&&R.c===c&&$('.shop-chart-body'))$('.shop-chart-body').innerHTML=chart(c);
- };
- getChart(code).then(({candles})=>{const d=candles.at(-1)?.time.slice(0,10);done({pts:candles.filter(k=>k.time.startsWith(d)).map(k=>[Date.parse(k.time),Number(k.close),k.time.slice(11,16)])})},()=>done({pts:o?.pts,err:1}));
+ charts[c]={busy:true};
+ getChart(code).then(({candles})=>{
+  const date=candles.at(-1)?.time.slice(0,10);
+  return candles.filter(row=>row.time.startsWith(date))
+   .map(row=>({time:row.time.slice(11,16),price:Number(row.close)})).filter(row=>row.price>0);
+ }).catch(()=>[]).then(points=>{
+  charts[c]={points,at:Date.now()};
+  const body=$('.ff-order-chart-body');
+  if(body&&R.c===c)body.innerHTML=chart(c);
+ });
 }
-const chart=c=>{const x=quote(c);let P,t='';if(!x.p)return '<div class="chw">시세를 불러오는 중이에요</div>';
- if(c==='gk'){const n=40,a=Math.max(Math.abs(x.d),x.p*.006),s=seed(c)%9;P=Array.from({length:n},(_,i)=>{const t=i/(n-1);return [t*222,x.prev+x.d*t+a*Math.sin(Math.PI*t)*(.22*Math.sin(t*11+s)+.12*Math.sin(t*29+s*2))]})}
- else{loadChart(c);const k=charts[c],p=k.pts;if(!p?.length)return `<div class="chw">${k.err?'차트를 불러오지 못했어요':p?'오늘 거래가 없어요':'차트를 불러오는 중이에요'}</div>`;const a=p[0][0],b=p.at(-1)[0];P=p.map(q=>[(q[0]-a)/(b-a||1)*222,q[1]]);t=`<div class="chx"><span>${p[0][2]}</span><span>${p.at(-1)[2]}</span></div>`}
- const ys=P.map(q=>q[1]),lo=Math.min(...ys,x.prev),hi=Math.max(...ys,x.prev),Y=v=>(14+(hi-v)/(hi-lo||1)*92).toFixed(1),pt=P.map(q=>`${q[0].toFixed(1)},${Y(q[1])}`).join(' '),[ex,ey]=P.at(-1),col=x.d>0?'var(--up)':x.d<0?'var(--down)':'var(--ink-muted)',py=+Y(x.prev);
- return `<span class="chl">전일 ${num(x.prev)}</span><svg class="cht" viewBox="0 0 226 120" role="img" aria-label="${c==='gk'?'예시 차트':'분봉 차트'}, 전일 ${won(x.prev)}, 현재 ${won(x.p)}"><polygon points="0,120 ${pt} ${ex.toFixed(1)},120" fill="${col}" opacity=".08"/><path d="M0 ${py}H226" stroke="var(--ash)" stroke-dasharray="3 3"/><polyline points="${pt}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="${ex.toFixed(1)}" cy="${Y(ey)}" r="3" fill="${col}"/></svg>${t}`};
+function chart(c){
+ const demo=!connectedAccount,p=S.px[c];
+ if(!demo)loadChart(c);
+ const points=demo&&p>0?[.991,.994,.993,.998,.996,.999,1.002,.997,1.001,1].map(r=>({price:r*p})):charts[c]?.points;
+ if(!points?.length)return `<p class="ff-chart-empty" role="status">${charts[c]?.busy?'차트를 불러오는 중이에요':'데이터 없음'}</p>`;
+ const prices=points.map(row=>row.price),lo=Math.min(...prices),hi=Math.max(...prices);
+ const coords=points.map(({price},i)=>[4+i*252/(points.length-1||1),hi===lo?17:4+(hi-price)*26/(hi-lo)]);
+ const [x,y]=coords.at(-1);
+ return `<svg viewBox="0 0 260 34" preserveAspectRatio="none" role="img" aria-label="${demo?'모의 가격 예시':'분봉 가격 기록'}, 마지막 가격 ${won(prices.at(-1))}"><path d="M4 30H256"/><polyline points="${coords.join(' ')}"/><circle cx="${x}" cy="${y}" r="2.5"/></svg>
+ ${demo?'':`<div class="ff-chart-times"><span>${points[0].time}</span><span>${points.at(-1).time}</span></div>`}`;
+}
 const dealRow=(label,value,style='')=>`<div class="${style}"><span>${label}</span><b>${value}</b></div>`;
+const MAX_ORDER_QTY=1_000_000;
+const orderFee=amount=>connectedAccount&&!guidedServer()?Math.floor(amount*15/100_000):0;
+const buyTotal=amount=>amount+orderFee(amount);
+function orderMax(c,sell){
+ if(sell)return Math.min(MAX_ORDER_QTY,ownedQty(c));
+ if(!priceReady(c))return 0;
+ const p=S.px[c],upper=Math.min(MAX_ORDER_QTY,Math.floor(S.cash/p));
+ const estimate=Math.min(upper,Math.floor(S.cash/(p*(connectedAccount&&!guidedServer()?1.00015:1))));
+ return estimate<upper&&buyTotal((estimate+1)*p)<=S.cash?estimate+1:estimate;
+}
+function orderIssue({c,o,n}){
+ if(connectedAccount&&!account)return '계좌를 다시 불러와 주세요';
+ if(!priceReady(c))return checkedPrices.has(c)?'현재가를 확인할 수 없어요':'시세를 불러오는 중이에요';
+ if(!connectedAccount&&!S.market&&c!=='gk')return '지금은 상점 이용 시간이 아니에요';
+ if(!Number.isInteger(n)||n<1||n>MAX_ORDER_QTY)return '1주 이상 100만 주 이하로 골라 주세요';
+ if(o==='sell'&&n>ownedQty(c))return `보유 수량 ${num(ownedQty(c))}주를 넘었어요`;
+ if(o==='buy'&&buyTotal(n*S.px[c])>S.cash)return `현금이 ${won(buyTotal(n*S.px[c])-S.cash)} 부족해요`;
+ return '';
+}
+const holdingLevel=(q,p)=>q>0?levelFor(q*p):0;
+function orderGrowth(q,delta,p){
+ const from=holdingLevel(q,p),to=holdingLevel(q+delta,p);
+ return to>Math.max(1,from)?{from,to}:null;
+}
+function orderVillage(){
+ const c=R.c,[name,sector]=STOCKS[c],q=ownedQty(c)+(R.o==='sell'?-R.n:R.n);
+ const p=priceReady(c)?S.px[c]:0;
+ const label=q<0?'수량 확인':!p?'현재가 없음':q?`Lv.${holdingLevel(q,p)} · ${num(q)}주`:'건물 없음';
+ // Resolve sites from the held village, then change only the preview sprite.
+ return streetMarkup({...villagePlan(S.hold),cash:S.cash,layout:'product-preview',preview:{id:c,name,sector,value:q*p}})
+  +`<div class="ff-order-preview-label" role="status"><span>주문 후</span><b>${label}</b></div>`;
+}
 function order(){
- const c=R.c,p=S.px[c],h=S.hold[c],sell=R.o==='sell',q=R.n,a=q*p;
- const max=sell?h?.q||0:p>0?Math.min(1_000_000,Math.floor(S.cash/p)):0;
- const open=connectedAccount||S.market||c==='gk';
- const err=R.orderError||(orderPending?'주문 결과를 기다리고 있어요':null)||(!account&&connectedAccount?'계좌를 다시 불러와 주세요':null)||(!(p>0)||connectedAccount&&!live.has(c)?(connectedAccount?'시세를 불러오는 중이에요':'가격을 확인할 수 없어요')
-  :!open?'지금은 상점 이용 시간이 아니에요':!sell&&max<1?'현금이 부족해요':!sell&&q>max?`현금이 ${won(a-S.cash)} 부족해요`:'');
- const action=sell?`${q}주 팔기`:h?`${q}주 더 짓기`:'내 마을에 짓기';
- const tabs=h&&!guidedServer()?`<div class="seg" aria-label="거래 종류">${[['buy','더 짓기'],['sell','팔기']].map(([side,label])=>`<button type="button" data-a="order:${side}" aria-pressed="${side===R.o}" ${orderPending?'disabled':''}>${label}</button>`).join('')}</div>`:'';
- const qty=`<div class="qty"><div class="step"><button type="button" data-a="qty:-1" aria-label="줄이기">−</button><span class="num" aria-live="polite">${q}주</span><button type="button" data-a="qty:1" aria-label="늘리기">+</button></div>
- <button type="button" class="word" data-a="qty:+10">10주</button><button type="button" class="word" data-a="qty:+max">${sell?'전량':'최대'}</button></div>`;
- return tabs+(guidedServer()?'<p class="mixline">연습 거래 · 1주</p>':qty)+(connectedAccount&&!guidedServer()?'<small class="mut">시장가 주문 · 실제 체결가와 다를 수 있어요</small>':'')
-  +(err?`<p class="oerr" role="status">${esc(err)}</p>`:'')
-  +btn(`${action}${p>0?' · '+won(a):''}`,'fill',R.o,err||q<1||q>max?'disabled':'');
+ const {c,o,n}=R,p=S.px[c],sell=o==='sell',max=orderMax(c,sell),busy=orderPending?'disabled':'';
+ const error=R.orderError||(orderPending?'주문 결과를 기다리고 있어요':orderIssue(R));
+ const previewQty=ownedQty(c)+(sell?-n:n),value=priceReady(c)&&previewQty>=0?won(previewQty*p):'—';
+ const mix=MIX[STOCKS[c][0]];
+ const qty=`<div class="ff-order-qty"><div class="ff-order-step">
+ <button type="button" data-a="qty:-1" aria-label="1주 줄이기" ${busy||n<=1?'disabled':''}>−</button><b aria-live="polite">${num(n)}주</b>
+ <button type="button" data-a="qty:1" aria-label="1주 늘리기" ${busy||n>=MAX_ORDER_QTY?'disabled':''}>+</button></div>
+ <button type="button" data-a="qty:10" ${busy}>10주</button><button type="button" data-a="qty:max" ${busy||!max?'disabled':''}>${sell?'전량':'최대'}</button></div>`;
+ return `<div class="ff-market-scroll ff-order-body">
+ <div class="ff-order-meta"><span><b>${num(ownedQty(c))}주 보유</b><small>${priceReady(c)?won(p)+' / 주':'현재가 없음'}</small></span><span><small>주문 후 평가가치</small><b>${value}</b></span></div>
+ ${mix?`<p class="mixline">포함 업종 ${Object.entries(mix).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([sector,weight])=>`${shopSectors[sector]} ${weight}%`).join(' · ')}</p>`:''}
+ <section class="ff-order-chart" aria-label="가격 차트"><b>${connectedAccount?'최근 분봉':'모의 가격 예시'}</b><div class="ff-order-chart-body">${chart(c)}</div></section>
+ ${S.tut!=null?'<p class="mixline">연습 거래 · 1주</p>':qty}
+ ${connectedAccount&&!guidedServer()?'<small class="mut">시장가 주문 · 실제 체결가와 다를 수 있어요</small>':''}
+ ${error?`<p class="oerr" role="status">${esc(error)}</p>`:''}</div>
+ <div class="ff-order-actions row2">${S.tut==null?btn('취소','cancelOrder','flat',busy):''}${btn(`${sell?'매도':'매수'}${priceReady(c)?' · '+won(sell?n*p:buyTotal(n*p)):''}`,'fill',sell?'sell':'buy',error?'disabled':'')}</div>`;
 }
 function filled(){
- const d=R.done,side=d.sell?'sell':'buy',first=!d.sell&&(connectedAccount?d.first:d.left===d.q);
- const title=d.sell?'팔았어요':first?'건설 완료!':'증축 완료!';
- const message=d.sell?'를 팔았어요':first?'로 건물을 지었어요':'를 더 지었어요';
- return `<div class="say">${km(d.sell?'wait':'cheer')}<p><b class="head">${title}</b>${esc(d.n)} ${d.q}주${message}</p></div>
- <div class="orows">${dealRow(d.sell?'받은 금액':'건설 비용',won(d.a),'tt')}${dealRow('1주 체결가',won(d.p))}
- ${d.sell&&d.pl!=null?dealRow('실현 손익',swon(d.pl),cl(d.pl)):d.avg!=null?dealRow('평균 매수가',won(d.avg)):''}
- ${connectedAccount&&!d.tutorial?dealRow('수수료',won(d.fee))+dealRow('세금',won(d.tax))+(!account?'<p role="status">체결됐어요. 계좌를 다시 불러와 주세요.</p>':''):''}
- ${d.left!=null?dealRow('보유 수량',d.left+'주'):''}${dealRow('남은 현금',won(S.cash))}</div>
- <div class="row2">${btn('내 마을 보기','go:home','flat')}${btn('확인','close',side)}</div>`;
+ const {sell,first,n,q,p,a,pl,fee,tax,left,avg,growth,seenGrowth,tutorial:practice}=R.done;
+ const title=sell?'매도 완료':first?'건설 완료':'증축 완료';
+ const sector=STOCKS[R.c][1];
+ const stage=level=>`<div>${level?shopArt(sector,70,100,level):'<span class="ff-empty-lot" aria-hidden="true"></span>'}<span>${level?'Lv.'+level:'빈터'}</span></div>`;
+ const upgrade=growth?`<section class="ff-order-growth" ${seenGrowth?'':'data-animate'}><h3>레벨업!</h3><div>${stage(growth.from)}<span aria-label="에서">→</span>${stage(growth.to)}</div></section>`:'';
+ if(growth)R.done.seenGrowth=true;
+ return `<div class="ff-market-scroll ff-receipt"><header><small>${marketLabel()}</small><h2>${title}</h2><p>${esc(n)} ${num(q)}주</p></header>
+ ${upgrade}<div class="orows">${dealRow('체결 금액',won(a),'tt')}${dealRow('1주 체결가',won(p))}
+ ${sell&&pl!=null?dealRow('실현 손익',swon(pl),cl(pl)):avg!=null?dealRow('평균 매수가',won(avg)):''}
+ ${connectedAccount&&!practice?dealRow('수수료',won(fee))+dealRow('세금',won(tax))+(!account?'<p role="status">체결됐어요. 계좌를 다시 불러와 주세요.</p>':''):''}
+ ${left!=null?dealRow('보유 수량',num(left)+'주'):''}${dealRow('남은 현금',won(S.cash))}</div></div>
+ <div class="ff-order-actions">${btn('확인','finishOrder',sell?'sell':'buy')}</div>`;
 }
-V.stock=()=>{
- const c=R.c,k=c?STOCKS[c][1]:R.k,h=c&&S.hold[c];
- const title=c==='gk'?STOCKS[c][0]:shopSectors[k]+' 건물';
- const tape=c&&connectedAccount&&!guidedServer()?`<details class="shop-chart"${R.chartOpen?' open':''}><summary>시세 차트</summary><div class="shop-chart-body">${chart(c)}</div></details>`:'';
- const mix=c&&MIX[STOCKS[c][0]]?`<p class="mixline">담은 업종 ${Object.entries(MIX[STOCKS[c][0]]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([s,w])=>`<span>${shopSectors[s]} ${w}%</span>`).join(' · ')}</p>`:'';
- const actions=c?`<div class="row2">${h?btn('팔기','order:sell','sell'):''}${guidedServer()&&h?'':btn(h?'더 짓기':'짓기','order:buy','buy')}</div>`:'';
- return host(shopTitle(title),R.from||'go:trade',cashTag())+`<div class="ff-stage shop-detail"><div class="ff-village">${productVillage(k)}</div>
- <section class="ff-popsheet shopsheet${R.done?' shop-filled':shopUp?' shop-up':''}"${R.done?' role="status"':''}>${R.done?filled():`<button type="button" class="shop-grab" data-a="shopUp" aria-label="${shopUp?'목록 내리기':'목록 끌어올리기'}" aria-expanded="${shopUp}"></button>`+shopFirms(c&&mix+tape+(R.o?order():actions))}</section></div>`;
+V.order=()=>{
+ if(R.done)return shopWindow('주문 결과',undefined,filled(),{kind:'receipt',result:true});
+ const title=STOCKS[R.c][0],side=R.o==='sell'?'매도':'매수';
+ return shopWindow(title,undefined,sectorHead(side)+order(),{kind:'order'});
 };
 const demoLog=()=>S.log.map(l=>ln(`${esc(l.n)} ${esc(l.q)}주`,esc(l.t),`<b>${won(l.a)}</b>`,l.pl!=null?`<small class="${cl(l.pl)}">실현 ${swon(l.pl)}</small>`:'')).join('');
 V.log=()=>({body:card('',(connectedAccount
@@ -553,19 +549,15 @@ V.tier=()=>{
   +card('티어란',`<p class="tier-desc">총자산(건물 평가가치 + 현금)이 늘면 티어가 올라요. 학습 보상과 건물 가치가 함께 반영돼요.</p>`)
   +ladder};
 };
-// 홈 건물 정보창의 더 짓기·팔기: 상점으로 가지 않고 마을 위 팝업에서 바로 주문해요.
+// Home and shop actions enter the same order window.
 function homeOrder(c,o){
- if(connectedAccount&&!live.has(c)&&STOCKS[c]?.[4])getPrices([STOCKS[c][4]]).then(({quotes})=>{
-  applyQuotes(quotes);save();
-  if(R.s==='order'&&R.c===c&&!orderPending&&!R.done)draw();
- },()=>{});
- nav({s:'order',c,o,n:1,from:'go:home'});
+ const returnTo=R.s==='stock'?{s:'stock',k:R.k,g:R.g,scroll:$('.ff-market-scroll')?.scrollTop}
+  :{s:R.s,building:$('.vsel')?.dataset.k};
+ nav({s:'order',c,o,n:1,returnTo});
+ if(connectedAccount&&!priceReady(c)&&STOCKS[c]?.[4]){
+  requestQuotes([c],()=>{if(R.s==='order'&&R.c===c&&!orderPending&&!R.done)draw()});
+ }
 }
-V.order=()=>{
- const c=R.c,h=S.hold[c];
- if(R.done)return dialog('주문 결과','',filled());
- return dialog(STOCKS[c][0],'go:home',`<p class="order-own">${h?`<b>${num(h.q)}주</b> 보유 중`:'아직 보유하지 않았어요'}</p>`+order());
-};
 const settingsReturn=()=>R.from||'acct';
 const demoConf=()=>dialog('마을 이름·공개',R.first?'':'go:'+settingsReturn(),card('마을 이름',`<div class="nmf"><input id="nm" maxlength="12" value="${esc(S.name)}" aria-label="마을 이름">${btn('다른 이름','rename','flat ff-btn--sm')}</div>`)+card('공개',`<div class="opts">${['전체 공개','친구 공개','비공개'].map(x=>`<button type="button" class="opt" data-a="scope:${x}" aria-pressed="${S.scope===x}">${x}</button>`).join('')}</div><span class="mut">종목과 비중만 보여요. 금액은 보이지 않아요</span>`)+lightPanel(),btn(R.first?'마을로 가기':'저장','confok'));
 const lightPanel=()=>card('마을 낮·밤',`<div class="opts">${Object.entries(lightModes).map(([mode,label])=>
@@ -663,7 +655,7 @@ V.ses=()=>{if(ses.server)return livePractice();const z=ses,s=z.s,ph=z.phase,n=st
   const more=hasMore?btn('다른 카드','again','flat'):'';
   const foot=live?`${hasMore?btn('다른 카드','again',n===3?'flat':'pri'):''}${btn(n===3?'끝내고 별 셋 받기':'끝내기','finish',n===3?'pri':'flat')}`:s.id==='p'?btn('보상 받기','prac'):k?more+btn(first&&!connectedAccount?'보상 받기':'학습으로','claim'):(hasMore?btn('다시 하기','again','flat'):btn('다시 하기','restartStage','flat'))+btn('학습으로','claim');
   const reward=k?`<span><small>보상</small><b>${connectedAccount?'학습 별 기록':first?won(s.id==='p'?1e7:REWARD):'처음 한 번만'}</b></span>`:'';
-  over=`<div class="scrim"></div><section class="ff-pop res endp${z.seen?'':' pop-in'}" role="dialog" aria-modal="true" aria-label="학습 결과">${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="endk${reward?'':' one'}"><span><small>${cardName(c)} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></span>${reward}</div>${body}<div class="row2">${foot}</div>${note}</section>${dp}`;z.seen=true}
+  over=`<div class="scrim"></div><section class="ff-pop res endp${z.seen?'':' pop-in'}" role="dialog" aria-modal="true" aria-label="학습 결과" ${z.detail?'inert':''}>${starRow(k,z.seen)}<h3 class="popt ctr">${k?'승리!':'마을이 버텼어요'}</h3><div class="endk${reward?'':' one'}"><span><small>${cardName(c)} · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></span>${reward}</div>${body}<div class="row2">${foot}</div>${note}</section>${dp}`;z.seen=true}
  const quit=R.quit?pop(`<h3 class="popt">그만할까요?</h3><span class="mut">이번 판의 별이 사라져요</span><div class="row2">${btn('나가기','go:map','flat')}${btn('계속하기','close')}</div>`):'';
  return {header:head,street:street.markup,overlay:over,dialog:quit,phase:ph,mode:'visit'};
 };
@@ -803,7 +795,7 @@ const TUT=[
 ['home','.ff-vt[data-k="gk"]','굳건주식이 10% 올랐어요!<br>팔아 볼까요?','surprise',0,'','.ff-sheet'],
 ['stock','[data-a="order:sell"]'],
 ['stock','[data-a="fill"]'],
-['home','.ff-sheet-grab','1,000원 벌었어요!<br>총자산이 늘면<br>티어가 올라요.','proud',1],
+['home','.ff-sheet-toggle','1,000원 벌었어요!<br>총자산이 늘면<br>티어가 올라요.','proud',1],
 ['recap','[data-a="recapok"]'],
 ];
 const liveGuides={
@@ -811,7 +803,7 @@ const liveGuides={
  7:['ses','.scoutc','연습 마을이에요. 서버에서 제공하는 카드 중 한 장을 골라 봐요.','think',1,'left'],
  10:['ses','.dmgb','서버가 계산한 연습 공격 결과예요.','cheer',1],
  11:['ses','[data-a="finish"]','종목마다 영향이 달라요. 결과를 확인하고 끝내기를 눌러요.','explain'],
- 16:['home','.ff-sheet-grab','연습 공격 보상과 매도 금액이 현금에 반영됐어요.','proud',1],
+ 16:['home','.ff-sheet-toggle','연습 공격 보상과 매도 금액이 현금에 반영됐어요.','proud',1],
 };
 function currentGuide(){
  if(guidedServer()){
@@ -819,7 +811,7 @@ function currentGuide(){
   if(S.tut===9)return ['ses','[data-a="tutorialUse"]'];
   if(S.tut===13&&Math.abs(exampleRate()-10)>.05)
    return ['home','.ff-vt[data-k="gk"]','연습 공격을 마쳤어요. 굳건주식을 팔아 볼까요?','surprise',0,'','.ff-sheet'];
-  if(R.done)return ['stock','.shop-filled [data-a="go:home"]'];
+  if(R.done)return ['stock','[data-a="finishOrder"]'];
   return liveGuides[S.tut]??TUT[S.tut];
  }
  return TUT[S.tut];
@@ -851,7 +843,7 @@ function coach(){
  if(!ph)return;
  ph.querySelectorAll('.spot,.coach,.tutorial-footer,.tutorial-error,.tutorial-skip').forEach(el=>el.remove());
  if(guidedServer()){
-  if(!orderPending)ph.insertAdjacentHTML('beforeend','<div class="tutorial-footer"><button type="button" class="tutorial-exit" data-a="leaveTutorial">나중에 이어하기</button></div>');
+  if(!orderPending&&!R.done)ph.insertAdjacentHTML('beforeend','<div class="tutorial-footer"><button type="button" class="tutorial-exit" data-a="leaveTutorial">나중에 이어하기</button></div>');
   if(tutorialError)ph.insertAdjacentHTML('beforeend',`<div class="tutorial-error" role="alert">${esc(tutorialError)}${btn('단계 다시 확인','begin')}</div>`);
   if(orderPending||tutorialError)return;
  }
@@ -910,9 +902,11 @@ function draw() {
  if (!fxScreen) stopFx();   // 연출 중인 화면(스트레스 테스트·학습 한 판)을 떠나거나 다른 카드로 돌아가면 연출을 지워요
  const previousHand=$('.battle-hand-row'), handScroll=previousHand?.scrollLeft, activeCard=previousHand?.contains(document.activeElement)?document.activeElement.dataset.card:null;
  const previousPageScroll = $('.pg')?.scrollTop;
- const sheetSelector='.ff-sheet-full, .shopsheet';
+ const sheetSelector='.ff-sheet-full';
  const previousSheetScroll=$(sheetSelector)?.scrollTop;
- const previousFirmsScroll=$('.shopsheet .firms')?.scrollTop;
+ const previousMarketScroll=$('.ff-market-scroll')?.scrollTop;
+ const marketKind=$('.ff-market-stage')?.dataset.market;
+ const activeMarket=$('.ff-market-modal')?.contains(document.activeElement)?document.activeElement.dataset.a:null;
  const sameScreen = draw.last === R.s;
  const logPopup = R.s === 'log';
  const popup = logPopup || ['alerts','alertd','serverAttack','tier'].includes(R.s) ? V[R.s]() : null;
@@ -926,7 +920,7 @@ function draw() {
   dismiss:()=>{
    const from=R.s,back=(logPopup||from==='tier')&&R.from==='acct'?'acct':'home';
    nav({s:back});
-   $(from==='tier'?'.tier':logPopup?(back==='acct'?'.ff-sheet-grab':'.ff-home-menu .ff-home-tool'):'.bell')?.focus({preventScroll:true});
+   $(from==='tier'?'.tier':logPopup?(back==='acct'?'.ff-sheet-toggle':'.ff-home-menu .ff-home-tool'):'.bell')?.focus({preventScroll:true});
   },
  }:undefined}});
  else if(R.s==='ses'||R.s==='battle')render({...shell,kind:'battle',battle:V[R.s]()});
@@ -935,21 +929,32 @@ function draw() {
  if (sameScreen && $('.pg')) $('.pg').scrollTop = previousPageScroll || 0;
  const sameAssetSheet = logPopup&&draw.last==='acct' || R.s==='acct'&&draw.last==='log';
  if((sameScreen||sameAssetSheet)&&$(sheetSelector))$(sheetSelector).scrollTop=previousSheetScroll||0;
- if(sameScreen&&$('.shopsheet .firms'))$('.shopsheet .firms').scrollTop=previousFirmsScroll||0;
- // 새로 펼친 매매 창이 목록 아래로 잘리면, 고른 종목이 밀려나지 않는 만큼만 올려 보여 줘요
- const pick=R.s==='stock'&&!R.done&&unfolded!==R.c&&$('.shopsheet .firm-pick');
- if(pick){
-  const box=pick.parentElement,trade=pick.querySelector('.shop-trade');
-  const over=pick.offsetTop+pick.firstElementChild.offsetHeight+trade.scrollHeight-(box.scrollTop+box.clientHeight);
-  if(over>0)box.scrollTo({top:box.scrollTop+Math.min(over,pick.offsetTop-box.scrollTop),behavior:reducedMotion()?'auto':'smooth'});
+ const modal=$('.ff-market-modal'),marketScroll=$('.ff-market-scroll'),kind=$('.ff-market-stage')?.dataset.market;
+ if(modal){
+  if(R.scroll!=null){marketScroll.scrollTop=R.scroll;delete R.scroll}
+  else if(kind===marketKind&&sameScreen)marketScroll.scrollTop=previousMarketScroll||0;
+  if(S.tut==null){
+   const action=R.focus||(kind===marketKind?activeMarket:null);
+   const target=action&&modal.querySelector(`[data-a="${CSS.escape(action)}"]:not([disabled])`);
+   (target||modal.querySelector('button:not([disabled])')||modal).focus({preventScroll:true});
+   delete R.focus;
+  }
  }
- if(R.s!=='stock')unfolded=null;else if(!R.done)unfolded=R.c??null;
  draw.last = R.s;
  mountStreet();
  // 건물 이름표는 마을을 둘러보는 동안만 둬요. 카드를 쓰거나 결과가 뜨면 지워요.
- if(!(R.s==='map'||R.s==='ses'&&ses?.phase==='pick'||R.s==='battle'&&['scout','pick'].includes(raid?.phase)))$$('.vinfo').forEach(el=>el.remove());
- // 성장 연출: 마을 화면에서 티어·건물 크기가 지난번과 달라졌으면 한 번 보여 줘요(튜토리얼·계좌 불러오는 중에는 비교하지 않아요)
- if(R.s==='home'&&S.tut==null&&(!connectedAccount||account))checkProgress({key:KEY+'.progress',tier:tier(),stage:()=>$('.ff-stage'),name:id=>STOCKS[id]?.[0]||id});
+ const inspectors=mountedStreet?.root.querySelector('.district-buildings:has([data-inspect])');
+ if(inspectors){
+  inspectors.inert=S.tut!=null||!(R.s==='map'||R.s==='ses'&&ses?.phase==='pick'||R.s==='battle'&&['scout','pick'].includes(raid?.phase));
+  if(inspectors.inert)mountedStreet.clearInspect();
+ }
+ const battleHeader=$('.ses .ff-battle-part:has(> .ff-hud)');
+ if(battleHeader)battleHeader.inert=Boolean(R.s==='ses'&&['show','end'].includes(ses?.phase)&&!ses.server);
+ // 건물 레벨업은 체결 결과에서만 보여요. 홈에서는 티어 변화만 확인해요.
+ if(R.s==='home'&&S.tut==null&&(!connectedAccount||account)){
+  checkProgress({key:KEY+'.progress',tier:tier(),stage:()=>$('.ff-stage'),quiet:quietHomeProgress});
+  quietHomeProgress=false;
+ }
  const nextHand=$('.battle-hand-row');
  if(nextHand&&previousHand){nextHand.scrollLeft=handScroll;if(activeCard)nextHand.querySelector(`[data-card="${CSS.escape(activeCard)}"]`)?.focus({preventScroll:true})}
  if(nextHand&&R.s==='ses'&&(S.tut!=null||!previousHand||ses.sel))center(ses.sel||ses.cards.find(c=>!Object.hasOwn(ses.used,c)),!!previousHand);
@@ -984,6 +989,7 @@ function nav(r){
 function toast(a,b=''){toastMsg=`<div class="toast" role="status"><span>${a}</span><span>${b}</span></div>`;draw();clearTimeout(toast.t);toast.t=setTimeout(()=>{toastMsg='';$('.toast')?.remove()},2600)}
 // 학습을 하나 깰 때마다 시세가 조금 움직인다(시제품)
 function tick(){const k=Object.keys(S.done).length;BASE.forEach((c,i)=>{if(c==='gk'||live.has(c))return;const m=((i*7+k*5)%9-3.4)/100;S.px[c]=Math.max(100,Math.round(S.px[c]*(1+m)/100)*100)})}
+let quietHomeProgress=false;
 const A={
  vlight:mode=>{
   if(!Object.hasOwn(lightModes,mode))return;
@@ -998,48 +1004,78 @@ const A={
   const update=result=>{if(R!==route)return;attackDetail=result;draw()};
   getAttack(id).then(update,()=>update(null));
  },
- retryOrders:()=>nav({s:'log'}),
+ retryOrders:()=>nav({s:'log',from:R.from}),
 go:s=>{
  if(s==='conf'&&R.s==='home')return nav({s,from:'home'});
  if((s==='log'||s==='tier')&&S.tut==null)return nav({s,from:R.s==='acct'?'acct':'home'});
  if(s==='trade'&&guidedServer()&&tutorial.step==='start')return tutorialAction('start',()=>advanceTutorial('start'),()=>{S.tut=2;R={s:'trade'}});
- if(s==='home'&&R.s==='home')return;if(s==='map'&&ses){const m=ses.s.id;ses=null;return nav({s,m})}if(s==='trade'&&R.s==='stock')return nav({s,k:R.k,g:R.g,tv:R.tv});nav({s})},back:s=>nav({s,custom:R.custom}),close:()=>{if(orderPending)return;if(R.s==='order')return nav({s:'home'});const q=R.quit;delete R.o;delete R.n;delete R.orderError;delete R.done;delete R.quit;delete R.acc;draw();if(q&&ses?.phase==='processing')revealCard(ses)},
+ if(s==='home'&&R.s==='home')return;
+ if(s==='map'&&ses){const m=ses.s.id;ses=null;return nav({s,m})}
+ if(s==='trade'&&R.s==='stock')return nav({s,focus:'kind:'+R.k});
+ const focus=s==='home'&&R.s==='trade'?'.acts [data-a="go:trade"]':s==='home'&&R.s==='conf'?'.ff-home-menu .ff-home-tool':null;
+ nav({s});if(focus)$(focus)?.focus({preventScroll:true});
+},back:s=>nav({s,custom:R.custom}),close:()=>{if(orderPending)return;if(R.s==='order')return A.cancelOrder();if(R.s==='trade')return A.go('home');if(R.s==='stock')return A.go('trade');const q=R.quit;delete R.o;delete R.n;delete R.orderError;delete R.done;delete R.quit;delete R.acc;draw();if(q&&ses?.phase==='processing')revealCard(ses)},
 leaveTutorial:()=>logout(),
 begin:()=>{if(connectedAccount)return connect();const m=S.market;S=fresh();S.market=m;S.began=true;S.tut=0;nav({s:'home'})},
 soon:()=>toast('공격은 준비 중이에요'),alertd:i=>{if(S.atks?.[i])S.atks[i].seen=true;nav({s:'alertd',i:+i})},retest:f=>nav({s:'self',f}),
 bld:(x,e)=>{
  const c=e.dataset.k||Object.keys(STOCKS).find(k=>STOCKS[k][0]===e.dataset.v);
- if(R.s==='home'&&S.tut==null&&e.getAttribute('aria-pressed')==='false')return mountedStreet.selectHome(c);
- if(S.hold[c])nav({s:'stock',c,from:'go:home'});
+ if(R.s==='home'&&S.tut==null)return mountedStreet.selectHome(e.getAttribute('aria-pressed')==='true'?undefined:c);
+ if(S.tut!=null&&S.hold[c])nav({s:'stock',c,from:'go:home'});
 },
-stock:(c,side)=>{
- if(R.s==='stock'&&R.c===c&&typeof side!=='string'&&S.tut==null&&!R.done)return A.unpick();
- const from=R.from||(R.s==='acct'?'go:acct':'go:trade');
- const o=S.tut==null?(typeof side==='string'?side:'buy'):R.s==='trade'?'buy':undefined;
- if(connectedAccount&&!guidedServer()&&!live.has(c)&&STOCKS[c][4])getPrices([STOCKS[c][4]]).then(({quotes})=>{
-  applyQuotes(quotes);save();
-  if(R.s==='stock'&&R.c===c&&!orderPending&&!R.done)draw();
- },()=>{});
- nav({s:'stock',c,from,k:R.k,g:R.g,tv:R.tv,o,n:o?1:undefined});
-},
+stock:c=>{if(c==='gk'&&S.tut!=null)nav({s:'stock',c,o:'buy',n:1,from:'go:trade'})},
 held:c=>{
  if(S.tut!=null)return;
  nav({s:'acct'});
  // 시트가 올라온 뒤 그 종목 행으로 스크롤
- setTimeout(()=>{const row=[...document.querySelectorAll('.ff-sheet-full .ff-acct-row')].find(el=>el.dataset.a==='stock:'+c);row?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},320);
+ setTimeout(()=>{const row=[...document.querySelectorAll('.ff-sheet-full .ff-acct-row')].find(el=>el.dataset.code===c);row?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},320);
 },
-tv:t=>{R.tv=t;resetLists();draw();const p=$('.pg');if(p)p.scrollTop=0},
-quick:v=>{const [o,c]=v.split(':');if(R.s==='home'&&S.tut==null&&S.hold[c])return homeOrder(c,o);A.stock(c,o)},
-kind:k=>{resetLists();shopUp=false;nav({s:'stock',k,tv:'buy'})},
-unpick:()=>{if(orderPending||S.tut!=null||R.done||!R.c)return;nav({s:'stock',k:R.k??STOCKS[R.c][1],g:R.g,tv:R.tv,from:R.from})},
-shopUp:()=>{if(Date.now()-shopDragEnd>300)setShopUp(!shopUp)},
-grp:g=>{R.g=g;resetLists();draw()},
+quick:v=>{const [o,c]=v.split(':');if(S.tut==null&&STOCKS[c]&&!orderPending)homeOrder(c,o)},
+kind:k=>{resetLists();nav({s:'stock',k})},
+grp:g=>{R.g=g;R.scroll=0;resetLists();draw()},
 more:()=>{more(listKey());draw()},
-order:o=>{if(orderPending||R.o===o)return;R.o=o;R.n=1;delete R.orderError;draw()},
-qty:v=>{if(orderPending)return;delete R.orderError;const max=R.o==='sell'?S.hold[R.c]?.q||0:Math.min(1_000_000,Math.floor(S.cash/S.px[R.c])||0);R.n=Math.max(1,Math.min(Math.max(1,max),v==='+max'?max:v==='+10'?(R.n===1?10:R.n+10):R.n+ +v));draw()},
-fill:()=>{if(guidedServer())return tutorialOrder();if(connectedAccount)return placeOrder();const c=R.c,q=R.n,p=S.px[c],sell=R.o==='sell',h=S.hold[c],a=q*p,n=STOCKS[c][0];let pl;if(!(p>0)||(!S.market&&c!=='gk'))return;if(sell){if(!Number.isInteger(q)||q<1||!h||q>h.q)return;pl=q*(p-h.a);S.cash+=a;h.q-=q;if(!h.q)delete S.hold[c];S.real+=pl}else{if(!Number.isInteger(q)||q<1||a>S.cash)return;S.cash-=a;S.hold[c]=h?{q:h.q+q,a:(h.q*h.a+a)/(h.q+q)}:{q,a:p}}S.log.unshift({n,q,a,t:sell?'매도':'매수',...(sell?{pl}:{})});sfx(sell?'sell':'buy');
- // 튜토리얼은 마을로 돌아가고, 그 밖에는 주문한 화면에 체결 창을 띄운다
- nav(S.tut!=null?{s:'home'}:{s:R.s,c,from:R.from,k:R.k,g:R.g,tv:R.tv,done:{sell,n,q,p,a,pl,left:S.hold[c]?.q||0,avg:S.hold[c]?.a,at:new Date().toTimeString().slice(0,8)}})},
+order:o=>{if(S.tut==null||orderPending||R.o===o)return;R.o=o;R.n=1;delete R.orderError;draw()},
+cancelOrder:()=>{
+ if(orderPending||!R.returnTo||R.done)return;
+ const {c,o,returnTo}=R,action='quick:'+o+':'+c;
+ nav({...returnTo,focus:action});
+ if(R.s==='acct')$(`[data-a="${CSS.escape(action)}"]`)?.focus();
+ if(R.s==='home'){
+  mountedStreet?.selectHome(returnTo.building??c);
+  $(`.vmembers [data-a="${CSS.escape(action)}"]`)?.focus({preventScroll:true});
+ }
+},
+finishOrder:()=>{
+ if(!R.done||orderPending)return;
+ quietHomeProgress=true;
+ nav({s:'home'});
+ $('.acts [data-a="go:trade"]')?.focus({preventScroll:true});
+},
+qty:v=>{
+ if(orderPending||!R.o)return;
+ delete R.orderError;
+ R.n=v==='max'?Math.max(1,orderMax(R.c,R.o==='sell')):v==='10'?10:Math.max(1,Math.min(MAX_ORDER_QTY,R.n+Number(v)));
+ draw();
+},
+fill:()=>{
+ if(guidedServer())return tutorialOrder();
+ if(connectedAccount)return placeOrder();
+ if(!R.o||orderIssue(R))return;
+ const {c,n:q,o}=R,p=S.px[c],sell=o==='sell',h=S.hold[c],a=q*p,n=STOCKS[c][0];
+ const growth=orderGrowth(ownedQty(c),sell?-q:q,p);
+ let pl;
+ if(sell){
+  pl=q*(p-h.a);S.cash+=a;h.q-=q;
+  if(!h.q)delete S.hold[c];
+  S.real+=pl;
+ }else{
+  S.cash-=a;
+  S.hold[c]=h?{q:h.q+q,a:(h.q*h.a+a)/(h.q+q)}:{q,a:p};
+ }
+ S.log.unshift({n,q,a,t:sell?'매도':'매수',...(sell?{pl}:{})});
+ sfx(sell?'sell':'buy');
+ nav(S.tut!=null?{s:'home'}:{s:'order',c,done:{sell,first:!h,n,q,p,a,pl,left:ownedQty(c),avg:S.hold[c]?.a,growth}});
+},
 rename:()=>{S.name=NAMES[(NAMES.indexOf(S.name)+1)%NAMES.length];draw()},scope:x=>{const n=$('#nm').value.trim();if(n)S.name=n;S.scope=x;draw()},confok:()=>{const n=$('#nm').value.trim();if(n)S.name=n;const welcome=R.first&&S.log.length<3;nav({s:R.first?'home':settingsReturn()});toast(welcome?`${esc(S.name)}에 온 걸 환영해요`:'저장했어요')},
 pick:c=>{if(R.s==='battle'){if(raid?.phase!=='pick'||!raid.cards.includes(c))return;raid.sel=c}else if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=9;}else return;draw()},selfuse:()=>{if(!R.f||R.fx||R.hit)return;const run=R,f=R.f;clearTimeout(timer);stopFx();R.fx=1;draw();
  // 실제 계정은 서버 결과가 와야 어느 건물이 얼마나 맞는지 알아서, 결과를 받은 뒤 연출을 돌려요
@@ -1051,7 +1087,7 @@ pick:c=>{if(R.s==='battle'){if(raid?.phase!=='pick'||!raid.cards.includes(c))ret
 node:id=>{if(R.s==='map'&&S.tut==null)slide(id)},step:d=>{const s=STAGES[STAGES.indexOf(sel())+ +d];if(s)slide(s.id)},play:id=>{if(R.s==='map'&&String(sel().id)===id&&(id==='p'||open(+id))){if(guidedServer())startLivePractice();else startSes(id)}},quit:()=>{if(S.tut!=null)return;if(ses.phase!=='processing'&&!Object.keys(ses.used).length)return A.go('map');R.quit=1;draw();$('[data-a="close"].ff-btn')?.focus()},
 use:playCard,tutorialUse:playLivePractice,
 raidStart:()=>{if(raid?.phase!=='scout')return;raid.phase='pick';draw();$('[data-a^="pick:"]')?.focus({preventScroll:true})},raidBack:()=>{if(raid?.phase!=='pick')return;raid.phase='scout';raid.sel=null;draw()},raidNext:()=>travel(),raidUse:playRaid,
-detail:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;ses.detail=!ses.detail;draw();$('.ses [data-a="detail"]')?.focus()},restartStage:()=>{if(ses?.phase==='end')startSes(ses.s.id)},
+detail:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;ses.detail=!ses.detail;draw();$(ses.detail?'.ses .detp button':'.ses .detb')?.focus({preventScroll:true})},restartStage:()=>{if(ses?.phase==='end')startSes(ses.s.id)},
 again:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;if(Object.keys(ses.used).length>=ses.cards.length)return;mountedStreet?.resetDamage();Object.assign(ses,{phase:'pick',detail:false,seen:false,card:null,result:null,line:ses.s.tip});draw();$('[data-a^="pick:"]')?.focus()},
 finish:()=>{if(ses?.server&&ses.phase==='show'){ses.phase='end';draw();return}if(!ses||!['pick','show'].includes(ses.phase)||!Object.keys(ses.used).length||R.quit)return;ses.phase='end';draw();$('.ses [data-a="claim"],.ses [data-a="prac"],.ses .ff-popsheet [data-a="again"]')?.focus()},
 claim:()=>{if(ses?.phase!=='end'||R.quit)return;const s=ses.s,n=stars(s,best()[1]),f=S.done[s.id]==null,b=tier();if(n){S.done[s.id]=Math.max(S.done[s.id]||0,n);if(f&&!connectedAccount){S.cash+=REWARD;tick()}}ses=null;nav({s:'map',m:s.id});if(f&&n&&!connectedAccount)toast('보상을 받았어요',tier()!==b?`${tier()} 티어!`:'+'+won(REWARD))},
@@ -1134,8 +1170,9 @@ document.addEventListener('click',e=>{const j=e.target.closest('[data-j]');if(j)
   if(['use','tutorialUse'].includes(el.dataset.a)||guidedServer()&&el.dataset.a==='fill'){act(el);return}
   S.tut++;act(el);save();draw();return;
  }
- if(R.s==='stock'&&R.c&&e.target.closest('.shop-detail>.ff-village')){A.unpick();return}
  const inStreet=mountedStreet?.root.contains(e.target);
+ const inspectTile=inStreet&&!e.detail&&e.target.closest('[data-inspect]');
+ if(inspectTile){mountedStreet.inspect(e,inspectTile);return}
  // 학습·전투 마을의 건물을 누르면 업종과 종목 이름을 보여 줘요(끌어 넘긴 직후의 클릭은 빼요).
  if(inStreet&&e.detail&&['map','ses','battle'].includes(R.s)&&S.tut==null&&Date.now()-swipedAt>300&&!e.target.closest('[data-a]')){mountedStreet.inspect?.(e);return}
  const mapTap=inStreet&&e.detail&&!e.target.closest('.vtag,.vsel,.vmembers');
@@ -1143,50 +1180,32 @@ document.addEventListener('click',e=>{const j=e.target.closest('[data-j]');if(j)
  if(el?.dataset.a&&!el.disabled)act(el);
  else if(mapTap&&R.s==='home'&&S.tut==null)mountedStreet.selectHome();
 });
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-a]')){e.preventDefault();e.target.click()}if(e.key==='Escape'&&S.tut==null)A.close()});
+document.addEventListener('keydown',e=>{
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-a]')){e.preventDefault();e.target.click()}
+ const modal=$('.ff-market-modal, .ses .detp');
+ if(modal&&S.tut==null&&e.key==='Tab'){
+  const controls=[...modal.querySelectorAll('button:not([disabled])')],at=controls.indexOf(document.activeElement);
+  if(at<0||at===(e.shiftKey?0:controls.length-1)){
+   e.preventDefault();
+   (controls[e.shiftKey?controls.length-1:0]||modal).focus();
+  }
+ }
+ if(e.key==='Escape'&&S.tut==null){
+  if(R.s==='ses'&&ses?.detail)return A.detail();
+  if($('.vinfo'))return mountedStreet?.clearInspect();
+  A.close();
+ }
+});
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='selfw'){R.w=+t.value;const f=document.createElement('div');f.innerHTML=V[R.s]();$('#sw').textContent=t.value+'%';$('#sm').textContent=f.querySelector('#sm').textContent}});
-// 상점 시트 손잡이를 끌어서 올리고 내려요. 손을 떼면 펼침·접힘 중 가까운 쪽으로 붙어요
-document.addEventListener('pointerdown',e=>{
- const grab=e.target.closest('.shopsheet .shop-grab');
- if(!grab||e.button)return;
- const sheet=grab.parentElement,start=e.clientY,from=sheet.offsetHeight,top=sheet.parentElement.clientHeight-8;
- let moved=false;
- grab.setPointerCapture(e.pointerId);
- const move=ev=>{
-  const dy=ev.clientY-start;
-  if(!moved&&Math.abs(dy)<6)return;
-  moved=true;
-  sheet.getAnimations().forEach(animation=>animation.cancel());
-  sheet.dataset.dragging='';
-  sheet.style.maxHeight='none';
-  sheet.style.height=Math.max(120,Math.min(top,from-dy))+'px';
- };
- const end=ev=>{
-  grab.removeEventListener('pointermove',move);
-  if(!moved||!sheet.isConnected)return;
-  shopDragEnd=Date.now();
-  const dy=ev.clientY-start;
-  // 끌어 놓은 높이에서 이어서 움직여요. 인라인 크기를 지우기 전에 재야 해요
-  const shown=sheet.offsetHeight;
-  shopUp=dy<-40?true:dy>40?false:shopUp;
-  draw();
-  const next=$('.shopsheet');
-  if(next&&!reducedMotion())next.animate([{height:shown+'px'},{height:next.offsetHeight+'px'}],{duration:180,easing:'ease-out'});
- };
- grab.addEventListener('pointermove',move);
- grab.addEventListener('pointerup',end,{once:true});
- grab.addEventListener('pointercancel',end,{once:true});
-});
-document.addEventListener('toggle',e=>{if(e.target.matches('.shop-chart'))R.chartOpen=e.target.open},true);
 // 웹뷰 자산 시트는 손잡이에서만 끌고, 상세 영역은 기본 스크롤을 쓴다.
 if(webview){
  let drag;
  const app=$('#app');
  app.addEventListener('touchstart',e=>{
-  const grab=e.target.closest('.ff-sheet-grab');
+  const grab=e.target.closest('.ff-sheet-toggle');
   if(!grab||S.tut!=null||e.touches.length!==1)return;
-  const {identifier,clientX,clientY}=e.touches[0],sheet=grab.parentElement;
+  const {identifier,clientX,clientY}=e.touches[0],sheet=grab.closest('.hs');
   if(sheet!==$('.hs'))return;
   const offset=sheet.getBoundingClientRect().bottom-sheet.parentElement.getBoundingClientRect().bottom;
   const limit=sheet.offsetHeight-parseFloat(getComputedStyle(sheet).getPropertyValue('--sheet-peek'));
