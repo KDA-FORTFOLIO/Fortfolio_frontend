@@ -26,7 +26,7 @@ img:is([data-pose="build"], [data-pose="buy"]) { --km-loop: km-work; --km-time: 
 .stormkm img[data-pose] { --km-loop: km-shiver; --km-time: 2.4s; }
 
 /* 새로 나타날 때 톡 튀어나온 뒤 버릇으로 이어져요. 다시 그려도 자주 바뀌지 않는 자리만 골랐어요 */
-:where(.coach, .stormkm, .ff-popsheet.res, .ff-popsheet[role="dialog"], .hit, .noitem) img[data-pose],
+:where(.coach, .stormkm, .ff-popsheet.res, .ff-popsheet[role="dialog"], .hit, .noitem, .ff-rank) img[data-pose],
 .gate-t img {
   animation: km-in .55s cubic-bezier(.34, 1.56, .64, 1) both, var(--km-loop) var(--km-time) var(--km-ease) .55s infinite;
 }

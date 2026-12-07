@@ -10,6 +10,7 @@ import { serverCardKey } from './battle/art';
 import { tutorialCheckpoint, tutorialVillage } from './tutorial.js';
 import waitPose from '../../prototypes/gudgun/fortfolio/img/pose-wait.png?url';
 import { playAttack } from './attack-fx/index.js';
+import { checkProgress } from './progress-fx/index.js';
 import { cardCause, cardConditions, lowConfidence, serverSplit, splitBar, splitKey } from './card-info.js';
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
@@ -658,6 +659,8 @@ function draw() {
  if(sameScreen&&$('.shopsheet .firms'))$('.shopsheet .firms').scrollTop=previousFirmsScroll||0;
  draw.last = R.s;
  mountStreet();
+ // 성장 연출: 마을 화면에서 티어·건물 크기가 지난번과 달라졌으면 한 번 보여 줘요(튜토리얼·계좌 불러오는 중에는 비교하지 않아요)
+ if(R.s==='home'&&S.tut==null&&(!connectedAccount||account))checkProgress({key:KEY+'.progress',tier:tier(),stage:()=>$('.ff-stage'),name:id=>STOCKS[id]?.[0]||id});
  const nextHand=$('.battle-hand-row');
  if(nextHand&&previousHand){nextHand.scrollLeft=handScroll;if(activeCard)nextHand.querySelector(`[data-card="${CSS.escape(activeCard)}"]`)?.focus({preventScroll:true})}
  if(nextHand&&R.s==='ses'&&(S.tut!=null||!previousHand||ses.sel))center(ses.sel||ses.cards.find(c=>!Object.hasOwn(ses.used,c)),!!previousHand);
