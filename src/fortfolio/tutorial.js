@@ -14,7 +14,7 @@ export const tutorialVillage = {
 export const tutorialCheckpoint = {
   start: {guide:0, route:'home'},
   buy: {guide:2, route:'trade'},
-  attack: {guide:5, route:'home'},
-  sell: {guide:15, route:'home'},
+  attack: {guide:4, route:'home'},
+  sell: {guide:13, route:'home'},
   done: {guide:null, route:'home'},
 };

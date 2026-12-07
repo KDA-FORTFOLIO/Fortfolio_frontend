@@ -2337,7 +2337,7 @@ function damageFrame(stock) {
   return damageFrames.get(path);
 }
 
-function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, previewId) {
+function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, previewId, focusBuildings = false) {
   const placed = [];
   const folded = expand ? foldTowns(stocks) : stocks;
   const town = expand ? planDistricts(folded, seats) : null;
@@ -2362,15 +2362,31 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
   let framing;
   const scale = Math.min(width / W, Math.max(1, height - top - bottom) / H);
   const fitted = {width, height, scale, x: (width - W * scale) / 2, y: top + (height - top - bottom - H * scale) / 2};
-  const preview = previewId == null ? null : placed.find(stock => stock.id === previewId);
-  if (preview) {
-    const {x, y, w, h} = spriteRect(preview);
+  // 업종이 합쳐지면 선택 종목은 마을 조각 하나로 나타나요. 배치는 그대로 두고 그 조각을 가운데에 둬요.
+  const previewGroup = previewId == null ? [] : placed.filter(stock => stock.id === previewId || stock.members?.some(member => member.id === previewId));
+  const previewTarget = previewGroup.find(stock => stock.id === previewId) ?? (previewGroup.length
+    ? previewGroup.find(stock => stock.piece.i === previewGroup[0].members.findIndex(member => member.id === previewId) % previewGroup.length) ?? previewGroup[0]
+    : null);
+  const preview = previewTarget && spriteRect(previewTarget);
+  if (focusBuildings && placed.length) {
+    const sprites = placed.map(stock => spriteRect(stock));
+    const left = Math.min(...sprites.map(rect => rect.x));
+    const right = Math.max(...sprites.map(rect => rect.x + rect.w));
+    const north = Math.min(...sprites.map(rect => rect.y));
+    const south = Math.max(...sprites.map(rect => rect.y + rect.h));
+    const k = Math.min(width * .96 / (right - left), Math.max(1, height - top - bottom) / (south - north));
+    const zoom = k / scale;
+    // Anchor to the top of the safe area so the village rises toward the title instead of floating at the center.
+    framing = {zoom, x: W / 2 - (left + right) / 2 * zoom, y: (top - fitted.y) / scale - north * zoom};
+  } else if (preview) {
+    const {x, y, w, h} = preview;
     const centerX = x + w / 2, centerY = y + h / 2;
     const visibleHeight = height - top - bottom;
     // Leave space for the preview label above the building.
     const inset = Math.min(44, visibleHeight / 4);
-    const zoom = Math.min(2.5, width * .68 / (w * scale),
-      Math.min(visibleHeight * .66, visibleHeight - 2 * inset) / (h * scale));
+    // 가운데는 선택한 건물에 고정하고, 주변 건물이 보이도록 너무 가까이 당기지 않아요.
+    const zoom = Math.min(1.8, width * .45 / (w * scale),
+      Math.min(visibleHeight * .45, visibleHeight - 2 * inset) / (h * scale));
     framing = {zoom, x: W / 2 - centerX * zoom, y: H / 2 - centerY * zoom};
   } else if (town) {
     // 광장은 좌우 한가운데 두고, 보유 구역과 건물이 화면을 채울 만큼 가까이 봐요. 건물 없는 들판은 잘려도 돼요.
@@ -2418,7 +2434,7 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     return {...stock, sprite, ground: P(...buildingAnchor(stock), 2), left: fitted.x + framing.x * scale + sprite.x * k,
       top: fitted.y + framing.y * scale + sprite.y * k, width: sprite.w * k, height: sprite.h * k};
   });
-  return {sprites, framing, fitted, share, coinTier: cashAmount > 0 ? cashLevel(cashAmount) : null, crossings: town ? HUB_CROSSINGS : [], town};
+  return {sprites, previewSprite: previewTarget?.id, framing, fitted, share, coinTier: cashAmount > 0 ? cashLevel(cashAmount) : null, crossings: town ? HUB_CROSSINGS : [], town};
 }
 
 function preload(stocks) {

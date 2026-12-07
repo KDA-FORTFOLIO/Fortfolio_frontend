@@ -70,6 +70,43 @@
 .qty{display:flex;align-items:center;justify-content:space-between;font-size:20px;font-weight:700}.qty button{border:0;width:44px;height:44px;border-radius:12px;background:var(--track);font-size:20px;color:var(--ink);cursor:pointer}
 .toast{position:absolute;z-index:8;left:12px;right:12px;top:58px;padding:12px 14px;border-radius:14px;background:#fff;box-shadow:var(--shadow-tip);font-size:12px;font-weight:700;display:flex;justify-content:space-between;gap:8px;animation:tin .25s var(--ff-ease-out)}@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
 /* 시작 */
+.ff-launch{
+ --launch-wash:232 244 215;--launch-sky:242 247 228;--launch-w:min(232px,calc(100% - 56px));
+ display:grid;align-items:end;justify-items:center;
+ padding:16px 28px clamp(28px,6dvh,56px);
+}
+.ff-launch::before{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:linear-gradient(transparent 62%,rgb(var(--launch-wash) / .4) 76%,rgb(var(--launch-wash) / .85) 90%);
+}
+.ff-launch .ff-village{
+ -webkit-mask-image:linear-gradient(#000 72%,rgb(0 0 0 / .35));
+ mask-image:linear-gradient(#000 72%,rgb(0 0 0 / .35));
+ transform-origin:50% 40%;animation:launch-village 1.1s var(--ff-ease-out) both;
+}
+.ff-launch-head,.ff-launch-copy{position:absolute;z-index:var(--layer-hud)}
+/* 로고 띠: 마을 색에 맞춘 옅은 안개 위에 글자를 올리고, 아래쪽은 마을로 번지게 해요. */
+.ff-launch-head{
+ inset:0 0 auto;padding:max(26px,5dvh) 0 44px;text-align:center;
+ background:linear-gradient(rgb(var(--launch-sky) / .94) 0,rgb(var(--launch-sky) / .82) 55%,rgb(var(--launch-sky) / 0));
+ animation:launch-fade .8s var(--ff-ease-out) both;
+}
+.ff-launch-logo{
+ margin:0;font-size:clamp(40px,14vw,56px);font-weight:900;line-height:1;letter-spacing:-.03em;
+ color:#fff;-webkit-text-stroke:.14em #16213e;paint-order:stroke fill;text-shadow:0 .09em 0 #16213e;
+ animation:launch-rise .6s var(--ff-ease-out) .3s both;
+}
+.ff-launch-copy{
+ display:grid;inset:auto 28px clamp(28px,6dvh,56px);margin-inline:auto;width:var(--launch-w);
+ animation:launch-rise .6s var(--ff-ease-out) .55s both;
+}
+.ff-launch-copy .ff-btn{min-height:52px;font-size:17px}
+@keyframes launch-fade{from{opacity:0}}
+@keyframes launch-village{from{opacity:0;transform:scale(1.06)}}
+@keyframes launch-rise{from{opacity:0;transform:translateY(12px)}}
+[data-ff-time="night"] .ff-launch{--launch-wash:13 19 46;--launch-sky:21 30 66;--focus:#d2ddff}
+/* 시작 화면은 글자 로고와 시작 버튼만 둬요. */
+[data-webview] #app:has(.ff-launch) .game-exit--dock{display:none}
 .ff-hero .foot h2{white-space:normal}
 .ff-phone:has(.bell) .toast{right:60px}.ff-phone:has(.ff-host + .pg) .toast{top:auto;bottom:72px}
 /* 마을 홈 */
@@ -182,6 +219,9 @@ html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transfo
 /* 튜토리얼 */
 .spot{--dim:rgba(12,16,34,.32);--ring:0 0 0 3px #fff,0 0 0 6px var(--brand),0 0 16px 9px rgba(255,255,255,.75);position:absolute;z-index:20;border-radius:16px;box-shadow:var(--ring),0 0 0 2000px var(--dim);pointer-events:none}.spot.none{box-shadow:0 0 0 2000px var(--dim)}.spot.lite{--dim:transparent}.spot.do:not(.none){animation:pls 1.1s ease-in-out infinite}@keyframes pls{50%{box-shadow:0 0 0 3px #fff,0 0 0 9px var(--brand),0 0 22px 14px rgba(255,255,255,.7),0 0 0 2000px var(--dim)}}
 .coach{position:absolute;z-index:22;left:10px;right:10px;display:flex;justify-content:center;align-items:flex-end;gap:13px;pointer-events:none}
+.coach--left{justify-content:flex-start;padding-left:14px}
+.tut-lit{z-index:21!important}
+.spot.soft{--dim:rgba(12,16,34,.06)}
 .coach img{flex:none;width:96px;aspect-ratio:1;margin:-6px -17px -7px;display:block;filter:drop-shadow(0 3px 6px rgba(0,0,0,.3))}
 .coach div{position:relative;flex:0 1 auto;min-width:0;margin-bottom:16px;padding:11px 15px;border-radius:20px;background:#fff;font-size:13.5px;line-height:1.5;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-wrap:balance;filter:drop-shadow(0 6px 14px rgba(10,15,35,.22))}
 .coach div::before{content:"";position:absolute;left:-12px;bottom:9px;width:18px;height:19px;background:#fff;clip-path:path("M18 0C17 9 10 15 0 18C7 20 14 19 18 16Z")}
@@ -277,6 +317,7 @@ html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transfo
 .ff-street--self .ff-st-safe{bottom:210px}
 .ff-st-frame{position:absolute;inset:0;overflow:clip}
 .ff .ff-street .ff-vt{position:absolute;display:block;padding:0;border:0;border-radius:12px;background:none;pointer-events:none}
+.ff .ff-street .ff-vt[data-preview]{outline:2px dashed var(--brand);outline-offset:-3px;border-radius:12px}
 .ff .ff-street--noart .ff-vt{pointer-events:auto;background:rgba(255,255,255,.7)}
 .ff-st-zoom{position:absolute;top:8px;left:10px;display:flex;gap:2px;padding:2px;background:#fff;border-radius:13px;box-shadow:var(--shadow-hud)}
 .ff .ff-st-zoom button{min-width:44px;min-height:44px;border:0;border-radius:10px;background:none;color:#1b2350;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
@@ -334,7 +375,7 @@ html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transfo
 .ff-st-unplaced{position:absolute;left:10px;right:10px;top:60px;z-index:2;margin:0;padding:8px 12px;background:#fff;border-radius:12px}
 .ff-st-unplaced button{background:none;border:0;text-decoration:underline;font:inherit;cursor:pointer}
 .ses .battle-progress{position:absolute;bottom:12px;left:12px;right:12px;z-index:3;margin:0;padding:12px;border-radius:12px;background:var(--surface);text-align:center}
-.ff .ses .res{max-height:min(46%,252px)}
+.ff .ses .res{max-height:min(78%,420px);left:16px;right:16px;gap:12px;padding:16px 16px 14px;overflow:auto}.ff .ses .res.pop-in{animation:resin .22s cubic-bezier(.2,.8,.2,1) both}@keyframes resin{from{opacity:0;transform:translateY(-46%) scale(.94)}}@media(prefers-reduced-motion:reduce){.ff .ses .res.pop-in{animation:none}}
 
 .ff-battle-part{display:contents}
 
@@ -499,6 +540,13 @@ html:not([data-tall]) .shopsheet .firm{min-height:40px;padding-block:3px}html:no
 .ff-street .vmembers::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16px;pointer-events:none;opacity:0;transition:opacity .15s;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23596079' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 5l4.5 4.5L11.5 5'/%3E%3C/svg%3E") center 2px/14px no-repeat}
 .ff-street .vmembers[data-more]::after{opacity:1}
 @media (prefers-reduced-motion:reduce){.ff-street .vmembers::after{transition:none}}
+
+.ff .ses .endp{gap:14px;text-align:center}.endk{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line);padding:12px 0}.endk span{display:grid;gap:3px;justify-items:center;align-content:center}.endk span+span{border-left:1px solid var(--line)}.endk small{font-size:11px;color:var(--ink-muted)}.endk b{font-size:14px;font-weight:700;color:var(--ink)}.endk b.big{font-size:26px}.endp .say{text-align:left}
+.endp .expl{display:grid;gap:4px;text-align:left}.endp .expl .say{grid-template-columns:56px minmax(0,1fr);gap:6px;align-items:center}.endp .expl .say img{width:60px;margin:-4px -2px -4px -4px}.endp .detb{all:unset;cursor:pointer;justify-self:end;display:inline-flex;align-items:center;gap:5px;line-height:1;font-size:12px;font-weight:700;color:var(--brand);padding:4px 2px}.endp .detb:focus-visible{outline:2px solid var(--focus);border-radius:6px}.endp .detb i{width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateX(-1px) rotate(-45deg)}
+.why{display:grid;gap:6px;text-align:left}.why ul{margin:0;padding:0;list-style:none;display:grid;gap:7px}.why li{display:grid;gap:1px;font-size:12px;padding:7px 9px;border-radius:10px;border:1px solid var(--line);background:var(--surface)}.why li>span{color:var(--ink-muted)}.why li b.down{color:var(--down)}.why li b.up{color:var(--up)}.why li small{font-size:11px;color:var(--ink-muted);line-height:1.45}
+.ff .ses .detp{z-index:7;gap:10px;text-align:left}.detp .popt{text-align:center}.detp .why ul{max-height:46vh;overflow:auto}.detp .mut{margin:0;text-align:center}
+.ff .ses .detp-scrim{z-index:6}
+.stars.still i.f{animation:none}
 /* 공격 연출 오버레이 (attack-fx). 마을 위에 겹치고 누르기는 막지 않아요 */
 .ff-afx{position:fixed;z-index:30;pointer-events:none}.ff-afx canvas{position:absolute;inset:0;width:100%;height:100%}.ff-afx-skip{position:absolute;right:10px;top:10px;pointer-events:auto;border:0;border-radius:99px;background:rgba(30,34,53,.78);color:#fff;font:inherit;font-size:12px;font-weight:700;padding:6px 12px;cursor:pointer}.ff-afx--after .ff-afx-skip{display:none}
 
