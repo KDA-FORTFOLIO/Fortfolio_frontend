@@ -2,7 +2,7 @@ import '../../../prototypes/gudgun/fortfolio/street/scene.js';
 import atlas from '../../../prototypes/gudgun/fortfolio/street/village-buildings.png?url';
 import tutorialHouse from '../../../prototypes/gudgun/fortfolio/street/house-yard-kiwoom.png?url';
 import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
-import {cl, esc, sg} from '../display.ts';
+import {cl, esc, r1, sg} from '../display.ts';
 import {SEC} from '../data.js';
 import {mountHomeCamera} from './home-camera.js';
 import {ZONES, damageState, levelFor} from './layout.js';
@@ -25,7 +25,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
   const stocks = holdings.filter(item => item.value > 0).map(item => {
     const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'etf';
     const weight = 100 * item.value / total;
-    return {...item, sector, weight, zone: zone(sector), atlas: ZONES[sector].atlas, house: item.id === 'gk',
+    return {...item, sector, sectorName: SEC[sector], weight, zone: zone(sector), atlas: ZONES[sector].atlas, house: item.id === 'gk',
       level: item.level ?? (['home','self','product-preview'].includes(layout) ? (weight < 10 ? 1 : weight <= 25 ? 2 : 3) : levelFor(item.value)), damage: damageTint[damageState(-item.change)]};
   });
   const home = interactive && layout === 'home';
@@ -92,9 +92,10 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, layout === 'home', previewId);
       current = plan;
       layer.innerHTML = plan.sprites.map((sprite, i) => {
-        const {left,top,width,height,id,name,change,block,slot,level} = sprite;
-        const attributes = `class="ff-vt" data-k="${esc(id)}" data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}" aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
-        const tag=`<span class="vtag ${cl(change)}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${change==null?'hidden':''}>${change==null?'':sg(change)}</span>`;
+        const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;
+        const tagged = change != null && !piece;
+        const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}" aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
+        const tag=`<span class="vtag ${cl(change)}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${tagged?'':'hidden'}>${tagged?sg(change):''}</span>`;
         return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>` : `<i role="img" ${attributes}></i>`) + tag;
       }).join('');
       if (selectedId) renderHomeLabel();
@@ -174,15 +175,32 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       });
     };
     function renderHomeLabel() {
-      const stock = current.sprites.find(sprite => sprite.id === selectedId);
+      const stock = current.sprites.filter(sprite => (sprite.town ?? sprite.id) === selectedId).sort((a, b) => a.top - b.top)[0];
       frame.toggleAttribute('data-focus', Boolean(stock));
       frame.querySelector('.vsel')?.remove();
+      root.querySelector('.vmembers')?.remove();
       if (!stock) return;
       const {width, height} = current.fitted;
       const mid = 100 * (stock.left + stock.width / 2) / width;
       const top = 100 * Math.max(30, stock.top - 6) / height;
-      const label = `${esc(stock.name)} ${Math.round(stock.weight)}%${stock.merged ? '' : ` · ${SEC[stock.sector]}`}`;
-      frame.insertAdjacentHTML('beforeend', `<button type="button" class="vsel" data-a="${stock.merged ? 'go:acct' : 'bld'}" data-k="${esc(stock.id)}" data-go style="left:clamp(72px,${mid}%,calc(100% - 72px));top:${top}%">${label}</button>`);
+      // 어느 섹터를 눌러도 같은 창: 섹터 이름과 합계 비중, 그 섹터의 종목 목록
+      const town = Boolean(stock.town);
+      const peers = (town ? stock.members : current.sprites.filter(sprite => !sprite.town && sprite.zone === stock.zone)
+        .map(({id, name, weight, change}) => ({id, name, weight, change}))).slice().sort((x, y) => y.weight - x.weight);
+      const sum = peers.reduce((total, member) => total + member.weight, 0);
+      const title = town ? stock.name : SEC[stock.sector];
+      frame.insertAdjacentHTML('beforeend', `<button type="button" class="vsel" data-k="${esc(stock.town ?? stock.id)}" style="left:clamp(72px,${mid}%,calc(100% - 72px));top:${top}%">${esc(title)} ${Math.round(sum)}%</button>`);
+      const share = m => sum > 0 ? 100 * m.weight / sum : 0;
+      const rows = peers.map(m => `<div class="own"><button type="button" class="own-i" data-a="held:${esc(m.id)}" aria-label="${esc(m.name)} 보유 종목에서 보기"><b>${esc(m.name)}</b>${m.change == null ? '' : `<small class="${cl(r1(m.change))}">${sg(m.change)}</small>`}<span class="own-w"><i style="--w:${Math.max(4, share(m)).toFixed(0)}%"></i>${Math.round(share(m))}%</span></button><div class="own-b"><button type="button" class="ff-btn ff-btn--buy" data-a="quick:buy:${esc(m.id)}" aria-label="${esc(m.name)} 더 짓기">더 짓기</button><button type="button" class="ff-btn ff-btn--flat" data-a="quick:sell:${esc(m.id)}" aria-label="${esc(m.name)} 팔기">팔기</button></div></div>`).join('');
+      const acts = root.closest('.ff-stage')?.querySelector('.acts');
+      const bottom = acts ? root.clientHeight - acts.offsetTop + 8 : 12;
+      root.insertAdjacentHTML('beforeend', `<section class="vmembers" style="--c:var(--sector-${stock.sector});bottom:${bottom}px" aria-label="${esc(title)} 종목"><header><i aria-hidden="true"></i><h3>${esc(title)}</h3><span>${Math.round(sum)}%</span></header><div class="vm-list">${rows}</div></section>`);
+      // 아래에 더 있으면 하단에 화살표 표시
+      const card = root.querySelector('.vmembers');
+      const list = card.querySelector('.vm-list');
+      const more = () => card.toggleAttribute('data-more', list.scrollHeight - list.scrollTop - list.clientHeight > 4);
+      list.addEventListener('scroll', more, {passive: true});
+      requestAnimationFrame(more);
     }
     function selectHome(id) {
       if (!home || tutorial || !current || selectedId === id) return;
@@ -233,7 +251,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         update(stock);
         layer.querySelector(`[data-sprite="${index}"]`).dataset.damage = damageState(-stock.change);
         const tag = layer.querySelector(`[data-tag="${index}"]`);
-        tag.hidden = stock.change == null;
+        tag.hidden = stock.change == null || Boolean(stock.piece);
         tag.textContent = tag.hidden ? '' : sg(stock.change);
         tag.className = `vtag ${cl(stock.change)}`;
       });

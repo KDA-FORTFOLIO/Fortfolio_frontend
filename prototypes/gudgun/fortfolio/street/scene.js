@@ -225,27 +225,122 @@ function roadSamples(roads) {
   });
 }
 
-// 길·광장·구역이 아닌 들판에 작은 것들을 드문드문 놓아요. 자리마다 같은 난수를 써서 건물이 늘어도 남은 것은 움직이지 않아요.
-function scatter(roads, areas) {
+// 길·광장·구역이 아닌 들판을 꾸며요. 길을 기준으로 질서 있게 놓고, 들판에는 숲과 연못만 드물게 둬요.
+//  1) 길마다 40 간격의 자리 세 곳마다 가로등 하나(나머지는 가끔 나무·덤불), 양옆으로 지그재그. 갈림길·회전교차로 근처는 비워요.
+//  2) 큰 빈 들판에 나무를 한 그루씩 드문드문, 연못 한 곳.
+// 자리마다 같은 난수를 써서 건물이 늘어도 남은 것은 움직이지 않아요. 구역 안에는 놓지 않아요.
+const STATION = 40;
+function scatter(roads, areas, junctions = []) {
   const random = seeded(7351);
   const near = roadSamples(roads);
-  const kinds = ['tree', 'tree', 'tree', 'pine', 'bush', 'flowers', 'flowers', 'bench', 'lamp', 'rocks', 'pond'];
   const items = [];
   const free = (u, v, room) => Math.hypot(u, v) >= 84
-    && !areas.some(area => area && u > area.rect[0] - 6 && u < area.rect[2] + 6 && v > area.rect[1] - 6 && v < area.rect[3] + 6)
+    && !areas.some(area => area && u > area.rect[0] - 14 && u < area.rect[2] + 14 && v > area.rect[1] - 14 && v < area.rect[3] + 14)
     && !near.some(([a, b]) => Math.abs(a - u) < room && Math.abs(b - v) < room);
-  for (let row = -360; row <= 360; row += 52) {
-    for (let col = -360; col <= 360; col += 52) {
-      const [keep, du, dv, pick, turn, pair] = [random(), random(), random(), random(), random(), random()];
-      const u = col + (du - .5) * 30, v = row + (dv - .5) * 30;
-      const kind = kinds[Math.floor(pick * kinds.length)];
-      if (keep > .42 || !free(u, v, kind === 'pond' ? 24 : 16)) continue;
-      items.push({kind, u, v, turn});
-      // 나무 곁에는 가끔 덤불이 하나 따라와요.
-      if ((kind === 'tree' || kind === 'pine') && pair < .4 && free(u + 12, v - 6, 14)) items.push({kind: 'bush', u: u + 12, v: v - 6, turn: pair * 2});
+  const hubLamps = [[-63, 0], [0, 63], [63, 0], [0, -63]];
+  // 가로등은 다른 가로등과만 간격을 재요(나무 때문에 빠지지 않게). 나머지는 모든 물체와 잰다.
+  const apart = (u, v, gap, kind) => {
+    const pool = kind === 'lamp' ? items.filter(item => item.kind === 'lamp') : items;
+    return !pool.some(item => Math.hypot(item.u - u, item.v - v) < gap)
+      && !items.some(item => Math.hypot(item.u - u, item.v - v) < 7)
+      && !hubLamps.some(([a, b]) => Math.hypot(a - u, b - v) < gap * .8);
+  };
+  const put = (kind, u, v, gap = 8, room = 9, turn = random()) => {
+    if (!free(u, v, room) || !apart(u, v, gap, kind)) return false;
+    items.push({kind, u, v, turn});
+    return true;
+  };
+
+  // 1) 길가
+  for (const road of roads) {
+    const pts = roadSamples([road]);
+    const tree = random() < .75 ? 'tree' : 'pine';
+    const offset = (road[3] ? ROAD : LANE) + 9;
+    let travelled = 0, next = STATION / 2 + random() * 8, n = -1;
+    pts.forEach(([u, v], i) => {
+      if (i) travelled += Math.hypot(u - pts[i - 1][0], v - pts[i - 1][1]);
+      if (travelled < next) return;
+      next += STATION;
+      n++;
+      const prev = pts[Math.max(0, i - 1)], after = pts[Math.min(pts.length - 1, i + 1)];
+      const length = Math.hypot(after[0] - prev[0], after[1] - prev[1]) || 1;
+      const [du, dv] = [(after[0] - prev[0]) / length, (after[1] - prev[1]) / length];
+      if (junctions.some(j => Math.hypot(j.u - u, j.v - v) < 28)) return;
+      const lamp = n % 3 === 0;                       // 가로등은 세 자리에 하나
+      const lampSide = Math.floor(n / 3) % 2 ? 1 : -1;
+      const side = lamp ? lampSide : n % 3 === 1 ? -lampSide : lampSide;
+      const [pu, pv] = [u - dv * offset * side, v + du * offset * side];
+      const across = Math.abs(du) > Math.abs(dv) ? .8 : .2;
+      if (lamp) {
+        put('lamp', pu, pv, 70, 9);
+      } else {
+        const roll = random();
+        if (roll > .5) return;                        // 나무는 가끔씩만
+        put(roll < .4 ? tree : 'bush', pu, pv, 14, 9, across);
+      }
+    });
+  }
+
+  // 2) 들판: 길·구역에서 가장 멀리 떨어진 큰 빈터부터 골라요. 연못 한 곳, 나머지는 나무 한 그루씩.
+  const clearance = (u, v) => {
+    let best = Infinity;
+    for (const [a, b] of near) best = Math.min(best, Math.hypot(a - u, b - v));
+    for (const area of areas) {
+      if (!area) continue;
+      const [x0, y0, x1, y1] = area.rect;
+      best = Math.min(best, Math.hypot(Math.max(x0 - u, 0, u - x1), Math.max(y0 - v, 0, v - y1)));
+    }
+    return best;
+  };
+  const fields = [];
+  for (let row = -240; row <= 240; row += 20) {
+    for (let col = -240; col <= 240; col += 20) {
+      // 화면에 실제로 보이는 범위(광장 둘레)에서만 골라요.
+      if (Math.hypot(col, row) < 100 || Math.abs(col - row) > 125 || (col + row) / 2 < -200 || (col + row) / 2 > 190 || !free(col, row, 8)) continue;
+      fields.push({u: col, v: row, room: clearance(col, row)});
+    }
+  }
+  fields.sort((x, y) => y.room - x.room || x.u - y.u || x.v - y.v);
+  const chosen = [];
+  let ponds = 0;
+  for (const {u: cu, v: cv, room} of fields) {
+    if (chosen.length >= 5 || room < 24) break;
+    if (chosen.some(([a, b]) => Math.hypot(a - cu, b - cv) < 90)) continue;
+    chosen.push([cu, cv]);
+    if (ponds < 1 && room >= 30) {
+      ponds++;
+      items.push({kind: 'pond', u: cu, v: cv, turn: random()});
+    } else {
+      put(random() < .3 ? 'pine' : 'tree', cu, cv, 20, 9);   // 뭉치지 않게 한 그루씩
     }
   }
   return items;
+}
+
+// 한 업종이 5종목 이상이면(TOWN_MAX 채를 넘으면) 건물들을 하나로 합친 "업종 마을"로 그려요. 종목 수와 상관없이 같은 모양이에요.
+// 3×3 칸에 뒤는 높게, 앞은 낮게 세워요.
+const TOWN_MAX = 4;
+const TOWN_CELLS = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2], [0, 2], [2, 2]];
+const slotsOf = members => (members[0]?.piece ? 4 : members.length);
+function foldTowns(stocks) {
+  const groups = new Map();
+  for (const stock of stocks) {
+    if (!groups.has(stock.zone)) groups.set(stock.zone, []);
+    groups.get(stock.zone).push(stock);
+  }
+  const out = [];
+  for (const [zone, list] of groups) {
+    if (list.length <= TOWN_MAX) { out.push(...list); continue; }
+    const weight = list.reduce((sum, stock) => sum + stock.weight, 0);
+    const known = list.filter(stock => stock.change != null);
+    const change = known.length ? known.reduce((sum, stock) => sum + stock.weight * stock.change, 0) / known.reduce((sum, stock) => sum + stock.weight, 0) : undefined;
+    const first = list[0];
+    TOWN_CELLS.forEach(([col, row], i) => out.push({
+      ...first, id: `town:${zone}#${i}`, town: `town:${zone}`, name: `${first.sectorName ?? zone} 마을`,
+      weight, change, count: list.length, merged: true, members: list.map(({id, name, weight, value, change}) => ({id, name, weight, value, change})), piece: {i, col, row},
+    }));
+  }
+  return out;
 }
 
 // seats는 자리 순서(가까운 자리부터)대로 적은 업종이에요. 적히지 않은 업종은 남은 자리에 차례로 앉아요.
@@ -261,7 +356,7 @@ function planDistricts(stocks, seats = []) {
   }
   // 업종이 꼭 넷이면 위쪽 업종을 오른쪽 위로 내려, 분수 네 면을 빈틈없이 둘러싸요.
   if (groups.size === 4 && order.slice(0, 4).every(Boolean)) [order[0], order[4]] = [null, order[0]];
-  const areas = seatRects(order.map(key => (key ? groups.get(key).length : 0)));
+  const areas = seatRects(order.map(key => (key ? slotsOf(groups.get(key)) : 0)));
   const districts = [], gaps = [];
   const sites = new Map();
   order.forEach((key, i) => {
@@ -272,6 +367,23 @@ function planDistricts(stocks, seats = []) {
     districts.push({key, rect});
     const middle = (axis ? (b + d) : (a + c)) / 2;
     const point = (along, deep) => (axis ? [deep, along] : [along, deep]);
+    if (members[0]?.piece) {
+      const cell = SLOT * 2 / 3;
+      const spread = cell * .74;   // 바닥 그림이 구역 밖으로 나가지 않도록 칸 간격보다 좁게 모아요
+      const spots = members.map(stock => {
+        const [u, v] = point(middle + (stock.piece.col - 1) * spread, near + dir * (VERGE + SLOT + (stock.piece.row - 1) * spread));
+        return {stock, u, v};
+      });
+      // 화면 뒤쪽(u+v가 작은 쪽)일수록 높은 건물
+      const order = [...spots].sort((x, y) => x.u + x.v - (y.u + y.v));
+      order.forEach((spot, rank) => {
+        const level = rank < order.length / 3 ? 3 : rank < order.length * 2 / 3 ? 2 : 1;
+        const {du, dv, radius} = footprint({...spot.stock, level});
+        const size = Math.min(1, (spread - 1) / ((radius + 2.8) * 2));
+        sites.set(spot.stock.id, {block: `district-${key}`, slot: spot.stock.piece.i, u: spot.u - du * size, v: spot.v - dv * size, district: rect, size, level});
+      });
+      return;
+    }
     members.forEach((stock, slot) => {
       // 같은 업종은 긴 변을 따라 두 채씩 서고, 늘어나면 광장 바깥쪽으로 줄이 생겨요.
       const row = Math.floor(slot / 2);
@@ -294,7 +406,7 @@ function planDistricts(stocks, seats = []) {
   const streets = hubStreets(areas);
   const clear = item => !streets.rounds.some(node => Math.hypot(node.u - item.u, node.v - item.v) < 30);
   const lamps = [[-63, 0], [0, 63], [63, 0], [0, -63]].map(([u, v]) => ({kind: 'lamp', u, v}));
-  return {districts, sites, ...streets, areas, scenery: [...scatter(streets.roads, areas).filter(clear), ...gaps, ...lamps]};
+  return {districts, sites, ...streets, areas, scenery: [...scatter(streets.roads, areas, [...streets.forks, ...streets.rounds]).filter(clear), ...lamps]};
 }
 
 const links = [
@@ -867,17 +979,17 @@ const SCENERY_GROUND = {
 const SCENERY = {
   tree({u, v, turn}) {
     const [x, y] = P(u, v);
-    const k = .85 + turn * .35;
+    const k = (.85 + turn * .35) * .74;
     softShade(x + 3, y + 1, 9 * k, .2);
     seg([x, y], [x, y - 7 * k], '#8a6a4a', 2.4);
-    const [dark, light] = turn > .82 ? ['#e58fb0', '#f6b9cf'] : ['#6fa653', '#96c870'];
+    const [dark, light] = turn > .93 ? ['#e58fb0', '#f6b9cf'] : ['#6fa653', '#96c870'];
     leaf(x, y - 12 * k, 7.4 * k, 7 * k, dark, light);
     leaf(x - 4 * k, y - 9 * k, 4.6 * k, 4.2 * k, dark, light);
     leaf(x + 4.5 * k, y - 9.5 * k, 4.2 * k, 4 * k, dark, light);
   },
   pine({u, v, turn}) {
     const [x, y] = P(u, v);
-    const k = .85 + turn * .3;
+    const k = (.85 + turn * .3) * .74;
     softShade(x + 3, y + 1, 7 * k, .2);
     seg([x, y], [x, y - 4], '#7d5f43', 2);
     [[7, 3, 12], [5.6, 8, 11], [4, 13, 9]].forEach(([w, base, tall]) => {
@@ -1711,6 +1823,18 @@ const traffic = () => (districts ? [] : [
   parked(-122, MAIN.v + 5.4, 2, 0),
 ]);
 
+// 분수의 은은한 푸른 빛
+function waterGlow(x, y, rx, ry, opacity) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(rx, ry);
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  glow.addColorStop(0, `rgba(166, 228, 255, ${opacity})`);
+  glow.addColorStop(1, '#a6e4ff00');
+  oval(0, 0, 1, 1, glow);
+  ctx.restore();
+}
+
 function lampGlow(x, y, rx, ry, opacity) {
   ctx.save();
   ctx.translate(x, y);
@@ -1722,7 +1846,72 @@ function lampGlow(x, y, rx, ry, opacity) {
   ctx.restore();
 }
 
-function lightVillageAtNight() {
+// 밤에는 건물마다 가로등처럼 은은하게 빛나요. 건물 그림을 따뜻한 빛으로 한 번 더 얹고, 둘레와 바닥에 빛을 번지게 해요.
+const lightLayer = document.createElement('canvas');
+// 건물 그림에 따뜻한 빛깔을 입힌 것을 칸·단계마다 한 번만 만들어 둬요.
+const warmSprites = new Map();
+function warmSprite(column, level) {
+  const key = column * 4 + level;
+  if (!warmSprites.has(key) && atlas.naturalWidth && column < 9) {
+    const [l, t, r, b] = BOUNDS[column][level - 1];
+    const layer = Object.assign(document.createElement('canvas'), {width: r - l, height: b - t});
+    const g = layer.getContext('2d');
+    g.drawImage(atlas, column * ATLAS.cellW + l, (level - 1) * ATLAS.cellH + t, r - l, b - t, 0, 0, r - l, b - t);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(22, 30, 70, .3)';
+    g.fillRect(0, 0, r - l, b - t);
+    g.fillStyle = 'rgba(255, 190, 110, .2)';
+    g.fillRect(0, 0, r - l, b - t);
+    warmSprites.set(key, layer);
+  }
+  return warmSprites.get(column * 4 + level);
+}
+
+function glowBuilding(stock) {
+  if (stock.house) return;
+  const s = spriteRect(stock);
+  const size = stock.size ?? 1;
+  const [gx, gy] = P(...buildingAnchor(stock), 2);
+  // 바닥에 번지는 빛, 건물 둘레의 빛
+  lampGlow(gx, gy + 1, FOOT * 1.1 * size, FOOT * .54 * size, .4);
+  lampGlow(s.x + s.w / 2, s.y + s.h * .6, s.w * .85, s.h * .62, .24);
+  // 건물 그림은 반투명하게 덧씌우지 않고, 따뜻한 빛을 머금은 불투명한 그림으로 다시 그려요.
+  const warm = warmSprite(stock.atlas, levelFor(stock));
+  if (warm) ctx.drawImage(warm, s.x, s.y, s.w, s.h);
+}
+
+function glowFountain(item) {
+  const [x, y] = P(HUB.u, HUB.v);
+  waterGlow(x, y - 2, HUB.ring * 1.7, HUB.ring * .85, .24);
+  waterGlow(x, y - 20, 22, 20, .2);
+  // 분수 자체는 불투명하게, 밤빛에 맞춰 살짝만 밝혀 다시 그려요.
+  ctx.save();
+  ctx.filter = 'brightness(.82) saturate(1.1)';
+  item.draw();
+  ctx.restore();
+}
+
+// 뒤 건물의 빛이 앞 건물·나무를 뚫고 나오지 않도록, 깊이 순서대로 빛을 그리고 뒤따르는 물체로 지워요.
+function paintNightGlow(objects) {
+  lightLayer.width = canvas.width;
+  lightLayer.height = canvas.height;
+  onto(lightLayer.getContext('2d'), () => {
+    worldTransform();
+    for (const item of objects) {
+      ctx.globalCompositeOperation = 'destination-out';
+      item.draw();
+      ctx.globalCompositeOperation = 'source-over';
+      if (item.stock) glowBuilding(item.stock);
+      else if (item.draw === hubFountainPlaza) glowFountain(item);
+    }
+  });
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(lightLayer, 0, 0);
+  ctx.restore();
+}
+
+function lightVillageAtNight(objects) {
   ctx.save();
   ctx.resetTransform();
   ctx.globalCompositeOperation = 'multiply';
@@ -1733,6 +1922,7 @@ function lightVillageAtNight() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.restore();
 
+  if (objects) paintNightGlow(objects);
   for (const lamp of town.scenery) {
     if (lamp.kind !== 'lamp') continue;
     const [x, y] = P(lamp.u, lamp.v);
@@ -2127,7 +2317,7 @@ function draw() {
   const objects = sceneObjects();
   objects.forEach(o => o.draw());
 
-  if (night) lightVillageAtNight();
+  if (night) lightVillageAtNight(objects);
   if (selected) dimOthers(objects);
   animateFountain(objects, night);
   animateTraffic(objects, night);
@@ -2149,8 +2339,9 @@ function damageFrame(stock) {
 
 function layout(stocks, width, height, top, bottom, share, expand = true, seats, cashAmount, centerFountain = false, previewId) {
   const placed = [];
-  const town = expand ? planDistricts(stocks, seats) : null;
-  for (const stock of stocks) {
+  const folded = expand ? foldTowns(stocks) : stocks;
+  const town = expand ? planDistricts(folded, seats) : null;
+  for (const stock of folded) {
     const site = town ? town.sites.get(stock.id ?? stock.name) : placement(stock, placed);
     if (!site) {
       const grouped = placed.findLast(item => item.zone === stock.zone) ?? placed.at(-1);
@@ -2239,7 +2430,7 @@ function paintReady(target, scene, focus) {
   districts = town?.districts;
   selected = typeof focus === 'string'
     ? mine.find(stock => stock.name === focus)
-    : focus && mine.find(stock => stock.id === focus.buildingId);
+    : focus && mine.find(stock => (stock.town ?? stock.id) === focus.buildingId);
   lots = layoutLots(mine);
   draw();
 }

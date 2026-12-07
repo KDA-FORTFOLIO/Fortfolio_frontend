@@ -775,6 +775,12 @@ stock:(c,side)=>{
  },()=>{});
  nav({s:'stock',c,from,k:R.k,g:R.g,tv:R.tv,o,n:o?1:undefined});
 },
+held:c=>{
+ if(S.tut!=null)return;
+ nav({s:'acct'});
+ // 시트가 올라온 뒤 그 종목 행으로 스크롤
+ setTimeout(()=>{const row=[...document.querySelectorAll('.ff-sheet-full .ff-acct-row')].find(el=>el.dataset.a==='stock:'+c);row?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},320);
+},
 tv:t=>{R.tv=t;resetLists();draw();const p=$('.pg');if(p)p.scrollTop=0},
 quick:v=>{const [o,c]=v.split(':');A.stock(c,o)},
 kind:k=>{resetLists();nav({s:'stock',k,tv:'buy'})},
@@ -858,7 +864,7 @@ document.addEventListener('click',e=>{const j=e.target.closest('[data-j]');if(j)
   S.tut++;act(el);save();draw();return;
  }
  const inStreet=mountedStreet?.root.contains(e.target);
- const mapTap=inStreet&&e.detail&&!e.target.closest('.vtag,.vsel');
+ const mapTap=inStreet&&e.detail&&!e.target.closest('.vtag,.vsel,.vmembers');
  const el=mapTap?mountedStreet.pick(e):e.target.closest('[data-a]');
  if(el?.dataset.a&&!el.disabled)act(el);
  else if(mapTap&&R.s==='home'&&S.tut==null)mountedStreet.selectHome();
