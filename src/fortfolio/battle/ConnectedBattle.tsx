@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  getGameCards, getVillage, getVillages, submitAttack,
+  getHand, getVillage, getVillages, submitAttack,
   type AttackDetails, type AttackResult, type GameCard, type Portfolio,
 } from '../../api'
 import { sg, won } from '../display.ts'
@@ -85,6 +85,7 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
   const [error, setError] = useState('')
   const busy = useRef(false)
   const [pending, setPending] = useState(true)
+  const [query, setQuery] = useState('')
 
   async function run(work: () => Promise<void>, failure: string) {
     if (busy.current) return
@@ -94,21 +95,15 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
     try { await work() } catch { setError(failure) }
     finally { busy.current = false; setPending(false) }
   }
-  function list() {
-    void run(async () => {
-      const [villages, hand] = await Promise.all([getVillages(), getGameCards()])
-      setOpponents(villages)
-      setCards(hand)
-    }, '상대 마을과 카드를 불러오지 못했어요.')
+  function list(q = '') {
+    void run(async () => setOpponents(await getVillages(q)), '상대 마을을 불러오지 못했어요.')
   }
   useEffect(() => {
     let current = true
-    Promise.all([getVillages(), getGameCards()]).then(([villages, hand]) => {
-      if (!current) return
-      setOpponents(villages)
-      setCards(hand)
+    getVillages().then(villages => {
+      if (current) setOpponents(villages)
     }, () => {
-      if (current) setError('상대 마을과 카드를 불러오지 못했어요.')
+      if (current) setError('상대 마을을 불러오지 못했어요.')
     }).finally(() => {
       if (current) setPending(false)
     })
@@ -146,12 +141,24 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
         <button type="button" className="ff-btn ff-btn--flat" disabled={pending} onClick={() => {
           setTarget(undefined); setChoosing(false); setResult(undefined); setSelected(''); setError('')
         }}>상대 목록</button>
-      </> : opponents ? opponents.length ? opponents.map(opponent =>
-        <button type="button" className="ff-btn ff-btn--flat" key={opponent.owner_id} disabled={pending} onClick={() => {
-          void run(async () => setTarget(await getVillage(opponent.owner_id)), '상대 마을을 열지 못했어요.')
-        }}>{opponent.owner_id} · 건물 {opponent.buildings}채</button>
-      ) : <p>공격할 수 있는 마을이 없어요</p> : pending ? <p role="status">상대 마을을 불러오는 중이에요</p>
-        : <button type="button" className="ff-btn ff-btn--flat" onClick={list}>다시 불러오기</button>}
+      </> : opponents ? <>
+        <form className="battle-search" role="search" onSubmit={event => { event.preventDefault(); list(query.trim()) }}>
+          <input type="search" aria-label="닉네임 검색" placeholder="닉네임 검색" maxLength={16}
+            value={query} onChange={event => setQuery(event.target.value)} />
+          <button type="submit" className="ff-btn ff-btn--flat" disabled={pending}>검색</button>
+        </form>
+        {opponents.length ? opponents.map(opponent =>
+          <button type="button" className="ff-btn ff-btn--flat" key={opponent.owner_id} disabled={pending} onClick={() => {
+            // The server deals the hand; a used hand is replaced here before the next attack.
+            void run(async () => {
+              const [village, hand] = await Promise.all([getVillage(opponent.owner_id), getHand()])
+              setCards(hand)
+              setTarget(village)
+            }, '상대 마을을 열지 못했어요.')
+          }}>{opponent.owner_id} · 건물 {opponent.buildings}채</button>
+        ) : <p>{query.trim() ? '그 닉네임의 마을이 없어요' : '공격할 수 있는 마을이 없어요'}</p>}
+      </> : pending ? <p role="status">상대 마을을 불러오는 중이에요</p>
+        : <button type="button" className="ff-btn ff-btn--flat" onClick={() => list()}>다시 불러오기</button>}
     </div>
     <div className="pf"><button type="button" className="ff-btn ff-btn--flat" data-a="go:home" disabled={pending}>내 마을로</button></div>
   </>
