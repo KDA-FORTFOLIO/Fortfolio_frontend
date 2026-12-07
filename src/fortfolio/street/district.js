@@ -99,7 +99,8 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         battle: [54, Math.min(height * .46, 252)],
         scout: [8, 10],
         product: [12, Math.min(height * .49, 300)],
-        'product-preview': [0, height - sheetTop],
+        // 시트를 위까지 펼치면 마을이 가려져요. 그때도 배치 계산이 남을 자리는 둬요
+        'product-preview': [0, Math.min(height - sheetTop, height * .7)],
       };
       const [top, bottom] = margins[layout].map(margin => margin + spare);
       const plan = scene.layout(stocks, width, height, top, bottom,
