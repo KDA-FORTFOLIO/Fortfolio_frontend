@@ -59,6 +59,34 @@ export const CARD_FX = {
   drug: 'flood',        // 약값 인하 (반도체 골짜기 패에서 6개가 겹치지 않게)
   fx: TYPE_FX.fx, order: TYPE_FX.cycle,
 };
+// 서버 카드 48장(최종 덱, 2026-12-08)은 사건 내용에 맞춰 연출을 한 장씩 정했어요. 카드 그림·색(art.ts)과는 따로예요.
+//   지진: 금융 시스템·땅이 무너진 사건   미사일: 전쟁·테러·북한   홍수: 금리가 차오름   불: 유가·과열·거품이 타 버림
+//   번개: 갑자기 내리친 기술·정치 충격   태풍: 중국·무역에서 몰려온 바람   가스: 감염병   돈다발: 환율·외국인 돈이 빠져나감
+//   쇠사슬: 규제·제재·정책이 발을 묶음
+export const CODE_FX = {
+  // 지진 (7)
+  financial_crisis: 'quake', subprime_2007: 'quake', bear_stearns_funds_2007: 'quake', svb_collapse: 'quake',
+  card_crisis: 'quake', pf_credit_crunch: 'quake', tohoku_quake: 'quake',
+  // 미사일 (6)
+  war_outbreak: 'missile', sept11: 'missile', mideast_missile_2006: 'missile', iran_israel_2024: 'missile',
+  kim_jongil_death_2011: 'missile', fire_and_fury_2017: 'missile',
+  // 홍수 (4)
+  tightening_shock: 'flood', taper_tantrum: 'flood', higher_for_longer_2023: 'flood', fed_tightening_2018: 'flood',
+  // 불 (4)
+  arab_spring_2011: 'fire', dotcom_crash: 'fire', ai_bubble_fear_2025: 'fire', retail_frenzy_2021: 'fire',
+  // 번개 (6)
+  volatility_shock_2018: 'lightning', memory_winter: 'lightning', midterm_ai_rout_2026: 'lightning',
+  note7_turmoil_2016: 'lightning', brexit_vote: 'lightning', us_election_2020: 'lightning',
+  // 태풍 (5)
+  china_shock_2004: 'typhoon', shanghai_crash_2007: 'typhoon', china_crash_2016: 'typhoon', trade_war: 'typhoon', trade_talks_2019: 'typhoon',
+  // 가스 (4)
+  pandemic: 'gas', swine_flu_2009: 'gas', covid_second_wave_2020: 'gas', covid_korea_2020: 'gas',
+  // 돈다발 (8)
+  yen_carry_unwind: 'cash', yuan_devaluation: 'cash', msci_outflow_2019: 'cash', emerging_selloff_2006: 'cash',
+  us_downgrade: 'cash', euro_debt_2010: 'cash', euro_debt_2011: 'cash', euro_debt_2012: 'cash',
+  // 쇠사슬 (4)
+  japan_export_curbs: 'chain', tariff_shock_2025: 'chain', china_tightening_2010: 'chain', tax_reform_2025: 'chain',
+};
 /** 카드 → 유형 키. type은 서버 유형(한글 이름 또는 키), 없으면 이름·코드로 추정해요 */
 export function cardType({ card = '', type, name = '' } = {}) {
   const t = type == null ? '' : String(type).trim();
@@ -76,9 +104,10 @@ export const EFFECTS = ['missile', 'gas', 'quake', 'typhoon', 'flood', 'fire', '
 // 개발 서버에서만: 주소에 ?fx=lightning 처럼 붙이면 어떤 카드를 써도 그 연출이 나와요(미리보기용). 배포 빌드에서는 무시해요
 const DEV_FX = import.meta.env?.DEV ? new URLSearchParams(location.search).get('fx') : null;
 /** 카드 → 연출 이름(EFFECTS 중 하나) */
-export function effectFor({ card = '', type, name } = {}) {
+export function effectFor({ card = '', key, type, name } = {}) {
   if (DEV_FX && EFFECTS.includes(DEV_FX)) return DEV_FX;
-  return CARD_FX[card] || TYPE_FX[cardType({ card, type, name })] || 'missile';
+  // 서버 카드 코드 → 정해 둔 연출. 목록에 없는 새 카드는 그림 키(key) → 유형 → 이름 순으로 추정해요
+  return CODE_FX[card] || CARD_FX[card] || CARD_FX[key] || TYPE_FX[cardType({ card, type, name })] || 'missile';
 }
 
 const TIMING = { alert: 650, flight: 900, stagger: 180, spread: 2200, settle: 300, quake: 2400, crack: 1700, pass: 2600, rise: 1500, burn: 2400, inflate: 1100, storm: 2200, chain: 520 };
@@ -140,6 +169,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * @param {object} input
  * @param {() => HTMLElement | null} input.stage 마을 영역(.ff-stage)을 찾는 함수. 화면을 다시 그려도 새 요소를 찾아요
  * @param {string} input.card 카드 키(data.js의 CARD) 또는 서버 카드 코드
+ * @param {string} [input.key] 서버 카드가 빌려 쓰는 그림 키(art.ts serverCardKey). CODE_FX에 없는 카드일 때 써요
  * @param {string} [input.type] 서버가 준 카드 유형(예: '금리 급등' 또는 'rate'). 없으면 이름·코드로 추정해요
  * @param {string} [input.name] 카드 이름. 유형을 추정할 때 써요
  * @param {{id: string, loss: number, selector?: string}[]} input.targets 종목별 손실률(%, 내리면 양수).
@@ -148,8 +178,8 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  *   done: 착탄·확산이 끝나면(또는 건너뛰면) 풀려요. 이때 부르는 쪽이 파손 그림으로 다시 그려요.
  *   aftermath: 다시 그린 뒤 불러요. 파손된 건물에 연기·가스·물·잔해를 남겨요.
  */
-export function playAttack({ stage, card, type, name, targets }) {
-  const kind = effectFor({ card, type, name });
+export function playAttack({ stage, card, key, type, name, targets }) {
+  const kind = effectFor({ card, key, type, name });
   const hits = targets.filter(t => t.loss >= HIT_LOSS).sort((a, b) => b.loss - a.loss);
   const layer = document.createElement('div');
   layer.className = 'ff-afx';

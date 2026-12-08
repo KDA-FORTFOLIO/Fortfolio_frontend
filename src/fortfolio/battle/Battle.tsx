@@ -58,7 +58,7 @@ function Result({ result, animate, played }: { result: BattleResult; animate: bo
     played()
     const fx = playBattleCards(() => document.querySelector<HTMLElement>('.battle-summary .battle-scout-art'),
       cards.map((card, i) => ({
-        card: serverCardKey(card.code) ?? card.code, type: card.category, name: card.name,
+        card: card.code, key: serverCardKey(card.code), type: card.category, name: card.name,
         targets: targetScore.detail.map(row => ({ id: row.name, loss: -row.values[i] })),
       })), i => setShown(i + 1))
     return () => fx.stop()
