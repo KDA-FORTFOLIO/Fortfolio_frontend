@@ -187,12 +187,15 @@ html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transfo
 .ff-home-stage .acts button{
  --tone:#326b72;--tone-side:#214e56;
  display:grid;place-items:center;align-content:center;gap:2px;min-height:var(--home-menu-height);padding:4px;
- border:1px solid var(--tone-side);border-radius:15px;background:var(--tone);color:#fcf8ed;
+ border:1px solid var(--tone-edge,var(--tone-side));border-radius:15px;background:var(--tone);color:#fcf8ed;
  box-shadow:inset 0 1px #ffffff50,0 4px var(--tone-side),0 6px 10px #20312c50;
  pointer-events:auto;cursor:pointer;
 }
 .ff-home-stage .acts [data-a="go:trade"]{--tone:#97425f;--tone-side:#682f46}
 .ff-home-stage .acts [data-a="go:battle"]{--tone:#485d8c;--tone-side:#354465}
+[data-ff-time="night"] .ff-home-stage .acts [data-a="go:map"]{--tone:#276e77;--tone-edge:#a5d1d2}
+[data-ff-time="night"] .ff-home-stage .acts [data-a="go:trade"]{--tone:#a24468;--tone-edge:#edb4c7}
+[data-ff-time="night"] .ff-home-stage .acts [data-a="go:battle"]{--tone:#4e62a0;--tone-edge:#b9c8f3}
 .ff-home-action-mark{
  display:grid;place-items:center;width:34px;height:30px;background:var(--tone-side);
  clip-path:polygon(50% 0,96% 25%,96% 75%,50% 100%,4% 75%,4% 25%);
