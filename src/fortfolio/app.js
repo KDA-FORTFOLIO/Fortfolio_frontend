@@ -1794,6 +1794,19 @@ function emitCard(type,z){
  }));
 }
 function act(el){if(traveling)return;const [k,...v]=el.dataset.a.split(':');A[k]?.(v.join(':'),el)}
+// 버튼 소리: 누른 버튼 종류에 맞는 짧은 효과음(sound/index.js의 tap·select·confirm·back·card).
+// 체결(fill)은 동전 소리, 카드 사용(use)은 공격 연출 소리가 따로 나서 빼요. 화면이 바뀌기 전에 나게 캡처 단계에서 들어요
+const uiSound=el=>{
+ const a=el.dataset.a||'',c=el.classList,label=`${el.getAttribute('aria-label')||''} ${el.textContent.trim()}`.trim();
+ if(['fill','use','tutorialUse'].includes(a))return null;
+ if(c.contains('ff-card'))return 'card';
+ if(c.contains('ff-hud-btn')||['quit','raidBack','cancelOrder','close'].includes(a)||/^(취소|닫기|뒤로)|닫기|뒤로 가기/.test(label))return 'back';
+ if(/^(order|quick):sell/.test(a)||c.contains('ff-btn--sell'))return 'confirmLow';   // 매도 버튼은 매수보다 낮은 띠링
+ if(c.contains('ff-btn--pri')||c.contains('ff-btn--buy')||/^(order|quick):/.test(a)||el.closest('.acts')&&/^go:(map|trade|battle)$/.test(a))return 'confirm';
+ if(/^(kind|node|stock|qty|grp|scope|step):/.test(a)||c.contains('ff-vt')||c.contains('bd')||el.getAttribute('role')==='tab'||el.hasAttribute('aria-pressed'))return 'select';
+ return 'tap';
+};
+document.addEventListener('click',e=>{if(traveling)return;const el=e.target.closest?.('#app button, #app [role="button"], #app [data-a]');const k=el&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&uiSound(el);if(k)sfx(k)},true);
 document.addEventListener('click',e=>{if(traveling)return;const j=e.target.closest('[data-j]');if(j){if(connectedAccount)return;const k=j.dataset.j;if(k==='market'){S.market=!S.market;save();draw();return}ses=null;clearTimeout(timer);if(k==='reset'){const m=S.market;S=fresh();S.market=m;nav({s:'start'})}else if(k==='skip'){const m=S.market;S=fresh();S.market=m;S.began=true;S.cash=10011000;nav({s:'home'})}else if(k==='full'){STAGES.forEach(s=>S.done[s.id]??=1);save();nav({s:'map'})}else{if(k!=='start'&&k!=='pf'&&S.tut!=null){S.tut=null;S.hold={};S.cash=10011000;S.px.gk=10000;S.log=[]}if(k==='home'&&!S.began){S.began=true;S.cash=10011000}if(k==='map'&&!S.began){S.began=true;S.cash=10011000}nav({s:k})}return}
  if(!e.target.closest('#app'))return;
  if(guidedServer()){
