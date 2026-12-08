@@ -13,7 +13,7 @@ import waitPose from '../../prototypes/gudgun/fortfolio/img/pose-wait.png?url';
 import { playAttack } from './attack-fx/index.js';
 import { loadingMarkup } from './loading.js';
 import { checkProgress } from './progress-fx/index.js';
-import { sfx } from './sound/index.js';
+import { sfx, music } from './sound/index.js';
 import { cardCause, cardConditions, lowConfidence, serverSplit, splitBar, splitKey } from './card-info.js';
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
@@ -956,6 +956,7 @@ function draw() {
  attack();
  const fxScreen = (R.s === 'self' && (R.fx || R.hit)) || (R.s === 'ses' && ['processing', 'show'].includes(ses?.phase)) || (R.s === 'battle' && ['processing', 'end'].includes(raid?.phase));
  if (!fxScreen) stopFx();   // 연출 중인 화면(스트레스 테스트·학습 한 판)을 떠나거나 다른 카드로 돌아가면 연출을 지워요
+ music(['map','ses','battle'].includes(R.s)?'battle':['trade','stock','order'].includes(R.s)?'shop':'town');   // 학습(지도·한 판)·전투는 전투 음악, 건물 상점(목록·종목·주문)은 상점 음악, 나머지는 마을 음악
  const previousHand=$('.battle-hand-row'), handScroll=previousHand?.scrollLeft, activeCard=previousHand?.contains(document.activeElement)?document.activeElement.dataset.card:null;
  const previousPageScroll = $('.pg')?.scrollTop;
  const sheetSelector='.ff-sheet-full';

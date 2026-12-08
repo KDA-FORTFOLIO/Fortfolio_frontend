@@ -1,8 +1,12 @@
 // 효과음: 파일 없이 브라우저 오디오(Web Audio)로 그 자리에서 만들어요. 저작권·용량 걱정이 없어요.
 // - 공격 연출: 연출마다 깔리는 배경음(bed) + 맞는 순간의 충격음(impact)
 // - 주문: 매수는 "짤랑" 동전이 떨어지는 소리, 매도는 동전이 쏟아져 들어오는 소리
+// 배경 음악(music): 학습·전투는 rise-of-the-city.mp3, 건물 상점은 shop-theme.mp3, 나머지 화면은 town-theme.mp3예요.
 // 휴대폰 브라우저는 사용자가 화면을 누른 뒤에만 소리를 낼 수 있어서, 첫 터치 때 오디오를 깨워 둬요.
 // 소리 끄기는 localStorage 'ff.sound' = '0'. 연출 화면의 스피커 버튼이 이 값을 바꿔요.
+import battleUrl from './rise-of-the-city.mp3';
+import shopUrl from './shop-theme.mp3';
+import townUrl from './town-theme.mp3';
 
 const KEY = 'ff.sound';
 const VOLUME = 0.5;      // 전체 크기. 폭발이 겹쳐도 찢어지지 않게 여유를 둬요
@@ -13,6 +17,7 @@ export const soundOn = () => { try { return localStorage.getItem(KEY) !== '0'; }
 export function setSoundOn(on) {
   try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* 저장 못 해도 이번 화면에서는 적용돼요 */ }
   if (master) master.gain.setTargetAtTime(on ? VOLUME : 0, ctx.currentTime, 0.03);
+  syncMusic();
   listeners.forEach(f => f(on));
 }
 export const onSoundChange = f => { listeners.add(f); return () => listeners.delete(f); };
@@ -36,7 +41,8 @@ function audio() {
   return ctx;
 }
 // 첫 터치·키 입력 때 오디오를 깨워요(그 뒤에는 비동기로 시작한 연출도 소리가 나요)
-const unlock = () => { audio(); removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
+let unlocked = false;
+const unlock = () => { unlocked = true; audio(); syncMusic(); removeEventListener('pointerdown', unlock, true); removeEventListener('keydown', unlock, true); };
 if (typeof window !== 'undefined') { addEventListener('pointerdown', unlock, true); addEventListener('keydown', unlock, true); }
 
 const ready = () => soundOn() && audio() && ctx.state !== 'closed';
@@ -316,10 +322,12 @@ export function bed(kind) {
   let stops = [];
   try { stops = BEDS[kind](out); } catch { /* 소리 실패가 화면을 막지 않게 */ }
   let ended = false;
+  ducks++; levelMusic(0.3);
   return {
     stop(ms = 600) {
       if (ended) return;
       ended = true;
+      ducks--; levelMusic(ms / 1000 + 0.4);
       const t = ctx.currentTime;
       out.gain.cancelScheduledValues(t);
       out.gain.setValueAtTime(Math.max(0.0001, out.gain.value), t);
@@ -328,3 +336,78 @@ export function bed(kind) {
     },
   };
 }
+
+// ── 배경 음악: 학습·전투 'battle', 건물 상점 'shop', 나머지 화면 'town'
+// 곡을 한 번 풀어 두고 버퍼로 반복해서, 한 바퀴 돌 때 끊기는 틈이 없어요. 곡이 바뀌면 서로 겹치며 넘어가요.
+// 공격 연출(bed)이 나오는 동안은 효과음이 잘 들리게 소리를 줄여요. 화면을 내리면(앱 전환) 멈춰요.
+// 효과음보다 한 발 뒤에 깔리는 크기. 곡마다 원래 크기가 달라서 체감 크기를 맞췄어요(전투 기준, 마을 +4.8dB · 상점 +5.5dB만큼 줄임)
+const MUSIC = { battle: 0.3, town: 0.17, shop: 0.16 };
+const DUCKED = 0.35;                         // 연출 중에는 이만큼으로 줄여요
+const file = url => () => fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, fail) => ctx.decodeAudioData(b, ok, fail)));
+const LOADERS = {
+  battle: file(battleUrl),
+  shop: file(shopUrl),
+  town: file(townUrl),
+};
+let want = null, ducks = 0, playing = null;
+const buffers = {}, loading = {}, bounds = {};
+const wantedTrack = () => (want && soundOn() && !document.hidden ? want : null);
+function ramp(param, to, sec) {
+  const t = ctx.currentTime;
+  param.cancelScheduledValues(t);
+  param.setValueAtTime(param.value, t);
+  param.linearRampToValueAtTime(to, t + sec);
+}
+function levelMusic(sec) {
+  if (playing && playing.name === wantedTrack()) ramp(playing.out.gain, MUSIC[playing.name] * (ducks > 0 ? DUCKED : 1), sec);
+}
+// 반복 구간에서 곡 앞의 무음(-50dB 아래)과 끝의 거의 안 들리는 꼬리(-35dB 아래)를 빼요.
+// 페이드아웃으로 끝나는 곡도 한 바퀴 돌 때 비는 틈이 짧아져요. 50ms씩 끊어서 크기를 재요
+function audible(b) {
+  const ch = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
+  const win = Math.floor(b.sampleRate * 0.05), count = Math.floor(b.length / win);
+  const db = w => {
+    let q = 0;
+    for (const d of ch) for (let i = w * win; i < (w + 1) * win; i++) q += d[i] * d[i];
+    return 10 * Math.log10(q / (win * ch.length) + 1e-12);
+  };
+  let a = 0, z = count - 1;
+  while (a < z && db(a) < -50) a++;
+  while (z > a && db(z) < -35) z--;
+  return (z + 1 - a) * win > b.sampleRate * 5 ? [a * win / b.sampleRate, (z + 1) * win / b.sampleRate] : [0, b.duration];
+}
+function loadTrack(name) {
+  loading[name] ??= LOADERS[name]()
+    .then(b => { buffers[name] = b; bounds[name] = audible(b); })
+    .catch(() => { delete loading[name]; });   // 다음 화면에서 다시 시도해요
+  return loading[name];
+}
+function syncMusic() {
+  const name = wantedTrack();
+  if (playing && playing.name !== name) {
+    const { src, out } = playing;
+    playing = null;
+    ramp(out.gain, 0, 0.8);
+    setTimeout(() => { try { src.stop(); } catch { /* 이미 멈춤 */ } src.disconnect(); out.disconnect(); }, 900);
+  }
+  // 첫 터치 전에는 오디오를 못 켜요(첫 터치 때 다시 불려요)
+  if (!name || playing || !unlocked || !audio()) return;
+  loadTrack(name).then(() => {
+    if (playing || wantedTrack() !== name || !buffers[name]) return;
+    const out = ctx.createGain(), src = ctx.createBufferSource();
+    out.gain.value = 0; out.connect(master);
+    const [from, to] = bounds[name];
+    src.buffer = buffers[name]; src.loop = true; src.loopStart = from; src.loopEnd = to;
+    src.connect(out); src.start(0, from);
+    playing = { name, src, out };
+    levelMusic(1.5);
+  });
+}
+/** 배경 음악 고르기: 'battle' · 'shop' · 'town' · null(끄기). 화면이 바뀔 때마다 불러도 돼요(같은 곡이면 그대로 둬요) */
+export function music(track) {
+  track = LOADERS[track] ? track : null;
+  if (want === track) return;
+  want = track;
+  syncMusic();
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', syncMusic);
