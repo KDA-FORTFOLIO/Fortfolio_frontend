@@ -2481,7 +2481,16 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     return {...stock, sprite, plot, ground: P(...buildingAnchor(stock), 2), left: fitted.x + framing.x * scale + sprite.x * k,
       top: fitted.y + framing.y * scale + sprite.y * k, width: sprite.w * k, height: sprite.h * k};
   });
-  return {sprites, previewSprite: previewTarget?.id, previewing: Boolean(projection), framing, fitted, share, coinTier: cashAmount > 0 ? cashLevel(cashAmount) : null, crossings: town ? HUB_CROSSINGS : [], town};
+  const coinTier = cashAmount > 0 ? cashLevel(cashAmount) : null;
+  let fountain;
+  if (town) {
+    const [x, y] = P(HUB.u, HUB.v, FOUNTAINS[coinTier ?? 1].bowl.height);
+    fountain = {
+      x: fitted.x + (framing.x + x * framing.zoom) * scale,
+      y: fitted.y + (framing.y + y * framing.zoom) * scale,
+    };
+  }
+  return {sprites, previewSprite: previewTarget?.id, previewing: Boolean(projection), framing, fitted, share, coinTier, fountain, crossings: town ? HUB_CROSSINGS : [], town};
 }
 
 function preload(stocks) {
