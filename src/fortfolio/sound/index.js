@@ -84,6 +84,34 @@ function tone({ at = 0, type = 'sine', freq = 440, to, gain = 0.3, attack = 0.00
 function metal({ at = 0, base = 2000, ratios = [1, 2.76, 5.4, 8.93], gain = 0.12, release = 0.35, out = master } = {}) {
   ratios.forEach((r, i) => tone({ at, freq: base * r, gain: gain / (i * 0.6 + 1), release: release / (i * 0.4 + 1), out }));
 }
+// 동전끼리 부딪히는 '찰' 한 번. 실제 동전을 녹음해 재 보니 13.5kHz 무리가 가장 크고(13~14k),
+// 7.7k · 12.4k · 8.6k · 16k가 뒤따랐어요. 거기에 4~5kHz '랑' 울림을 더하고 울림을 길게 남겨 찰랑거리게 했어요.
+// 13.5k 근처 두 배음이 살짝 어긋나 있어서 울리는 동안 반짝반짝 떨려요. pitch로 전체 높이를 조금 바꿔요
+// 동전 소리는 고역만 남겨요(아주 빠른 시작이 만드는 낮은 '톡'을 걸러 내요)
+let coinBus;
+function coins() {
+  if (coinBus?.context === ctx) return coinBus;
+  coinBus = ctx.createBiquadFilter(); coinBus.type = 'highpass'; coinBus.frequency.value = 2500; coinBus.Q.value = 0.7;
+  coinBus.connect(master);
+  return coinBus;
+}
+function clink({ at = 0, gain = 0.26, ring = 1, pitch = 1 } = {}) {
+  const f = rnd(6800, 8200) * pitch, top = Math.min(ctx.sampleRate / 2 - 500, 20000), out = coins();
+  noise({ at, type: 'highpass', freq: 9000, q: 0.7, gain: gain * 0.35, attack: 0.0005, release: 0.004, out });
+  // [배음 비, 크기, 울림 길이(초)]
+  [[1, 0.45, 0.14], [1.75, 1, 0.11], [1.75 * rnd(1.015, 1.035), 0.6, 0.09], [1.6, 0.3, 0.08], [1.12, 0.3, 0.12], [2.1, 0.18, 0.05]]
+    .forEach(([r, g, rel]) => { if (f * r < top) tone({ at, freq: f * r, gain: gain * g, attack: 0.0005, release: rel * ring, out }); });
+  tone({ at, freq: rnd(4000, 5400) * pitch, gain: gain * 0.22, attack: 0.0005, release: 0.16 * ring, out });   // '랑' 울림
+}
+// 손에 쥔 동전을 한 번 흔드는 '찰랑': dur 동안 하나하나 들릴 만큼의 간격으로 부딪히고, 끝에 몇 번 작게 더 부딪혀요
+function jingle({ at = 0, dur = 0.18, gain = 0.26, tail = 4, pitch = 1 } = {}) {
+  for (let t = 0; t < dur; t += rnd(0.008, 0.028)) {
+    const env = t < 0.03 ? 1 : 1 - (t / dur) * 0.55;
+    clink({ at: at + t, gain: gain * env * rnd(0.45, 1), pitch });
+  }
+  let t = at + dur + rnd(0.03, 0.05);
+  for (let i = 0; i < tail; i++, t += rnd(0.04, 0.09)) clink({ at: t, gain: gain * rnd(0.2, 0.45) * (1 - i / (tail + 2)), ring: 0.85, pitch });
+}
 // 지하 감옥 울림: 잡음을 점점 어둡게 줄여 만든 잔향. 원음(dry)과 울림(wet)을 함께 보내요
 let cave;
 function dungeon() {
@@ -216,16 +244,51 @@ const SFX = {
     });
     for (let i = 0; i < 5; i++) metal({ at: 0.12 + i * 0.09 + rnd(0, 0.03), base: rnd(160, 300), ratios: [1, 2.31, 3.86], gain: 0.12 * (1 - i * 0.16), release: 0.4, out });
   },
-  // 매수: 동전 두 개가 짤랑 + 맑은 띵(돈을 내고 건물을 산 느낌)
+  // 매수: 동전을 한 번 '찰랑' 건네요(돈이 나가요)
   buy() {
-    metal({ base: 2350, gain: 0.24, release: 0.45 });
-    metal({ at: 0.09, base: 2780, gain: 0.22, release: 0.5 });
-    tone({ at: 0.16, freq: 1568, gain: 0.14, release: 0.5 }); tone({ at: 0.16, freq: 2349, gain: 0.09, release: 0.6 });
+    jingle({ dur: 0.18, gain: 0.28, tail: 5 });
   },
-  // 매도: 동전이 차르르 쏟아져 들어와요
+  // 매도: 동전이 '찰랑-찰랑-차르랑' 세 번 쏟아져 들어와요(돈이 들어와요). 갈수록 커지고 조금 더 밝아요
   sell() {
-    for (let i = 0; i < 9; i++) metal({ at: i * 0.045 + rnd(0, 0.02), base: rnd(2100, 3200) - i * 40, gain: 0.15, release: 0.3 });
-    tone({ at: 0.42, freq: 2093, gain: 0.12, release: 0.5 });
+    jingle({ dur: 0.12, gain: 0.2, tail: 1, pitch: 1.02 });
+    jingle({ at: 0.2, dur: 0.14, gain: 0.24, tail: 2, pitch: 1.03 });
+    jingle({ at: 0.42, dur: 0.22, gain: 0.3, tail: 6, pitch: 1.04 });
+  },
+
+  // ── 버튼 소리: 짧고 부드럽게. 자주 들어도 거슬리지 않게 음높이를 조금씩 흔들어요
+  // 기본 버튼(메뉴·알림·설정 등): 물방울 같은 '뽁'
+  tap() {
+    const k = rnd(0.96, 1.04);
+    tone({ freq: 900 * k, to: 620 * k, gain: 0.14, attack: 0.002, release: 0.05 });
+    noise({ type: 'bandpass', freq: 3500, q: 2, gain: 0.05, attack: 0.001, release: 0.012 });
+  },
+  // 고르기(업종·건물·단계·탭): 나무를 두드리는 '톡'
+  select() {
+    const k = rnd(0.96, 1.04);
+    tone({ type: 'triangle', freq: 1500 * k, to: 1150 * k, gain: 0.12, attack: 0.002, release: 0.04 });
+    noise({ type: 'bandpass', freq: 4200, q: 3, gain: 0.04, attack: 0.001, release: 0.01 });
+  },
+  // 확인·시작·이동(주황/분홍 큰 버튼): 올라가는 '띠링'
+  confirm() {
+    tone({ freq: 784, gain: 0.13, attack: 0.003, release: 0.09 });
+    tone({ at: 0.055, freq: 1175, gain: 0.12, attack: 0.003, release: 0.2 });
+    tone({ at: 0.055, type: 'triangle', freq: 1568, gain: 0.04, release: 0.16 });
+  },
+  // 매도 버튼: 같은 '띠링'을 5도 낮게(매수 버튼과 귀로 구분돼요)
+  confirmLow() {
+    tone({ freq: 523, gain: 0.14, attack: 0.003, release: 0.09 });
+    tone({ at: 0.055, freq: 784, gain: 0.13, attack: 0.003, release: 0.2 });
+    tone({ at: 0.055, type: 'triangle', freq: 1047, gain: 0.04, release: 0.16 });
+  },
+  // 뒤로·취소·닫기: 내려가는 '뿅'
+  back() {
+    tone({ freq: 700, to: 420, gain: 0.13, attack: 0.002, release: 0.09 });
+    noise({ type: 'bandpass', freq: 3000, q: 2, gain: 0.035, attack: 0.001, release: 0.01 });
+  },
+  // 카드 고르기: 종이를 넘기는 '슥'
+  card() {
+    noise({ type: 'bandpass', freq: 1800, to: 4200, q: 1.2, gain: 0.14, attack: 0.004, release: 0.07 });
+    tone({ freq: 1300, gain: 0.05, attack: 0.001, release: 0.02 });
   },
 };
 /** 한 번 나는 소리. 소리를 꺼 뒀거나 오디오를 못 쓰면 아무 일도 안 해요 */
