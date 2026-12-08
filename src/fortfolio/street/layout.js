@@ -9,7 +9,8 @@ const OY = 258;
 const FOOT = 76;            // 건물 바닥 마름모 너비. 단계가 올라도 같고 높이와 외형만 바뀐다
 const ATLAS = {cellW: 342, cellH: 636, anchorX: 171, anchorY: 518, foot: 246};
 const LEVEL_KRW = [500_000, 3_000_000];                    // 평가금액 단계 1·2·3의 경계
-const DAMAGE_LOSS = [[25, 'severe'], [15, 'moderate'], [5, 'minor']]; // 종목 손실률(%) 경계
+const MIN_DAMAGE_LOSS = 5;
+const DAMAGE_LOSS = [[25, 'severe'], [15, 'moderate'], [MIN_DAMAGE_LOSS, 'minor']]; // 종목별 누적 하락률(%)
 
 // 아틀라스 칸별 1~3단계의 [왼쪽, 위, 오른쪽, 아래] 그림 범위
 const BOUNDS = {
@@ -253,6 +254,6 @@ function frameCamera(bounds, height, zoom, y) {
 }
 
 export {
-  ATLAS, BLOCKS_BY_ID, FOOT, H, OX, OY, P, PLAZA, W, ZONES,
+  ATLAS, BLOCKS_BY_ID, FOOT, H, LEVEL_KRW, MIN_DAMAGE_LOSS, OX, OY, P, PLAZA, W, ZONES,
   buildingAnchor, cameraLimits, damageState, extensionLots, frameCamera, layoutLots, levelFor, planStreet, plotRect, rectPoints, screen, spriteRect, streetBlock, streetBounds, world,
 };

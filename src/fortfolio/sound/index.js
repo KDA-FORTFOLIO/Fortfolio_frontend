@@ -290,6 +290,14 @@ const SFX = {
     noise({ type: 'bandpass', freq: 1800, to: 4200, q: 1.2, gain: 0.14, attack: 0.004, release: 0.07 });
     tone({ freq: 1300, gain: 0.05, attack: 0.001, release: 0.02 });
   },
+  cardFlip() {
+    noise({ type: 'bandpass', freq: 2200, to: 760, q: 1.3, gain: 0.23, attack: 0.006, release: 0.10 });
+    tone({ at: 0.045, freq: 600, to: 420, gain: 0.055, release: 0.06 });
+  },
+  cardLaunch() {
+    noise({ type: 'bandpass', freq: 480, to: 4500, q: 1.2, gain: 0.28, attack: 0.055, release: 0.28 });
+    tone({ at: 0.34, freq: 116, to: 52, gain: 0.24, release: 0.19 });
+  },
 };
 /** 한 번 나는 소리. 소리를 꺼 뒀거나 오디오를 못 쓰면 아무 일도 안 해요 */
 export function sfx(name, ...args) {

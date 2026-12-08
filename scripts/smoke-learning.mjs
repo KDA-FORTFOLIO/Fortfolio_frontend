@@ -260,7 +260,9 @@ try {
     await sceneReady(page, 'home');
     await tap(page, 'go:alerts');
     await tap(page, 'alertd:0');
-    assert.match(await page.getByRole('dialog', {name: '받은 공격 상세'}).innerText(), /업종을 나눠 담으면/);
+    const receivedDetail = page.getByRole('dialog', {name: '받은 공격 상세'});
+    assert.match(await receivedDetail.innerText(), /종목별 평가가치 변화/);
+    assert.ok(await receivedDetail.getByRole('meter').count());
     await page.getByRole('button', {name: '스트레스 테스트', exact: true}).tap();
     await sceneReady(page, 'self');
     assert.equal(await building(page, 'ss').getAttribute('data-site'), homeSite);
@@ -296,6 +298,48 @@ try {
     console.log(`Chromium ${width}×${height}: 학습 4가지 파손 단계, 대기 중 취소·재시도, 내 마을, 교육용 매매 및 서버 요청 격리 확인`);
   }
 
+  const raids = await browser.newContext(phone(320, 568));
+  // 같은 수의 건물을 가진 두 마을 사이를 이동해야 재사용 오류를 잡을 수 있어요.
+  await raids.addInitScript(() => { Math.random = () => .382; });
+  const {page: raidPage} = await testPage(raids, {v:4, began:true, cash:4900000});
+  await enter(raidPage);
+  await tap(raidPage, 'go:battle');
+  await sceneReady(raidPage, 'battle');
+  const raidView = battle(raidPage);
+  const target = raidPage.locator('.ff-hud-name');
+  const firstTarget = await target.textContent();
+  const buildingCount = await raidView.locator('.ff-vt').count();
+  await raidView.evaluate(root => { window.initialRaid = root; });
+  await raidPage.locator('.raid-wipe').waitFor({state:'detached'});
+  await tap(raidPage, 'raidStart');
+  for (let i = 0; i < 3; i++) {
+    await raidPage.locator('.battle-hand-row .attack-card-button:not([disabled])').first().tap();
+    const card = raidPage.locator('.battle-preview-focus .flipper');
+    if (i === 0) {
+      await card.press('Enter');
+      await raidPage.waitForFunction(() => {
+        const node = document.querySelector('.battle-preview-focus');
+        const hand = document.querySelector('.battle-hand-row .attack-card-button:not([disabled])');
+        const rect = node.getBoundingClientRect();
+        return node.querySelector('.side--back').getAttribute('aria-hidden') === 'false'
+          && (hand.getBoundingClientRect().top - rect.bottom) * node.offsetWidth / rect.width >= 24;
+      });
+    }
+    await card.press('ArrowUp');
+    if (i < 2) await raidPage.locator('.raid-count b').filter({hasText:`${i+1} / 3`}).waitFor();
+  }
+  await raidPage.locator('.raid-result').waitFor();
+  assert.ok(await raidView.locator('.ff-vt:not([data-damage="normal"])').count() > 0);
+  await tap(raidPage, 'raidNext');
+  await raidPage.locator('.ses[data-phase="scout"]').waitFor();
+  await sceneReady(raidPage, 'battle');
+  assert.notEqual(await target.textContent(), firstTarget);
+  assert.equal(await raidView.locator('.ff-vt').count(), buildingCount);
+  assert.equal(await raidView.evaluate(root => root === window.initialRaid), false);
+  assert.equal(await raidView.locator('.ff-vt:not([data-damage="normal"])').count(), 0);
+  await raids.close();
+  console.log('Chromium 320×568: 뒤집은 카드와 손패 사이 간격, 건물 수가 같은 다음 상대의 정상 마을 확인');
+
   const tutorial = await browser.newContext(phone(320, 720));
   await tutorial.addInitScript(() => {
     const drawImage = CanvasRenderingContext2D.prototype.drawImage;
@@ -315,6 +359,7 @@ try {
   await enter(page);
   await page.getByRole('button', {name: '시작하기', exact: true}).waitFor();
   await tap(page, 'begin');
+  await page.getByRole('button', {name:'화면을 누르면 다음'}).waitFor();
   const advance = () => page.touchscreen.tap(160, 200);
   await advance();
   const tutorialTap = async action => {
@@ -322,19 +367,38 @@ try {
     await page.touchscreen.tap(x + width / 2, y + height / 2);
   };
   await tutorialTap('go:trade');
+  assert.match(await page.locator('.coach').innerText(), /업종[\s\S]*종목/);
+  assert.ok(await page.locator('.shelf .bd').count()>1);
+  await tutorialTap('tutorialSector');
+  assert.match(await page.locator('.coach').innerText(), /종목 이름이나 코드로도 검색/);
   await hasHouseImage(page.locator('.bd[data-a="stock:gk"] img'));
   assert.equal(await page.locator('.bd[data-a="stock:gk"] .sic').count(), 0);
   await tutorialTap('stock:gk');
   await hasPaintedHouse('.ff-market-modal canvas');
+  assert.match(await page.locator('.coach').innerText(), /키움 시세/);
   await tutorialTap('fill');
   await sceneReady(page, 'home');
   await hasPaintedHouse('.ff-street--home canvas');
   assert.match(await page.locator('.coach img').getAttribute('src'), mascotBuildAsset);
+  assert.match(await page.locator('.coach').innerText(), /보유 수량 × 현재가/);
+  assert.equal(await page.locator('.ff-tutorial-levels [data-level]').count(), 3);
   await advance();
   for (const action of ['go:map', 'play:p']) await tutorialTap(action);
   await sceneReady(page, 'battle');
   await advance();
   await tutorialTap('pick:chip');
+  const pickedCard = page.locator('.battle-preview-focus .flipper');
+  await pickedCard.press('ArrowDown');
+  await pickedCard.waitFor({state:'detached'});
+  await tutorialTap('pick:chip');
+  await pickedCard.press('ArrowUp');
+  assert.equal((await events(page)).length, 0);
+  await swipeCard(page);
+  assert.equal(await pickedCard.evaluate(card => card.closest('.stage').style.transform), '');
+  assert.equal((await events(page)).length, 0);
+  await pickedCard.press('ArrowRight');
+  assert.match(await pickedCard.getAttribute('aria-label'), /카드 뒷면/);
+  assert.match(await page.locator('.coach').innerText(), /위로/);
   await swipeCard(page);
   await assertResult(page, ['severe', 'normal'], ['damage-png', 'atlas']);
   await page.reload();
@@ -353,6 +417,13 @@ try {
   await advance();
   await tutorialTap('recapok');
   await tap(page, 'confok');
+  const greeting = page.locator('.ff-tutorial-welcome');
+  await greeting.waitFor();
+  assert.match(await greeting.innerText(), /환영해요/);
+  const shopButton = await page.locator('.acts [data-a="go:trade"]').boundingBox();
+  const welcomeBox = await greeting.boundingBox();
+  assert.ok(welcomeBox.y + welcomeBox.height < shopButton.y);
+  assert.ok(Math.abs(welcomeBox.x + welcomeBox.width / 2 - shopButton.x - shopButton.width / 2) <= 2);
   assert.equal((await ledger(page)).cash, 10_011_000);
   assert.equal((await ledger(page)).tut, null);
   await page.goto(base + '/prototypes/gudgun/fortfolio/index.html?webview=1&time=day');
