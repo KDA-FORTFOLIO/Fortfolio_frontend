@@ -29,7 +29,7 @@ const BOUNDS = {
 const ZONES = {
   energy: {atlas: 0, sector: '에너지화학', color: '#dc843f', pattern: 'path'},
   materials: {atlas: 1, sector: '소재', color: '#8bc34a', pattern: 'path'},
-  industrial: {atlas: 2, sector: '산업재', color: '#667e9a', pattern: 'tile'},
+  industrial: {atlas: 2, sector: '산업재', color: '#d9a300', tint: .24, pattern: 'tile'},
   mobility: {atlas: 3, sector: '모빌리티', color: '#2fa7e6', pattern: 'bay'},
   it: {atlas: 4, sector: '정보기술', color: '#6555b5', pattern: 'slab'},
   finance: {atlas: 5, sector: '금융 및 부동산', color: '#3d5285', tint: .22, pattern: 'slab'},

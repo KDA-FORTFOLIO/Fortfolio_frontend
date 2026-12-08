@@ -55,7 +55,7 @@ async function playCard(page, id) {
   await tap(page, 'use');
 }
 async function assertResult(page, states, frameKinds, normalImage) {
-  await page.locator('.ses[data-phase="show"]').waitFor();
+  await page.locator('.ses:is([data-phase="show"],[data-phase="end"])').waitFor();
   const [start, end] = (await events(page)).slice(-2);
   assert.equal(start.type, 'use');
   assert.equal(end.type, 'result');
@@ -71,12 +71,13 @@ async function assertResult(page, states, frameKinds, normalImage) {
   return end;
 }
 
-async function checkHomeGestures(context, page) {
+async function checkFixedHomeCamera(context, page) {
   const home = page.locator('.ff-street--home');
   const frame = home.locator('.district-frame');
   const picture = frame.locator('canvas').first();
   const resolution = () => picture.evaluate(canvas => canvas.width);
   const originalWidth = await resolution();
+  const transform = await frame.evaluate(node => node.style.transform);
   const {x, y, width, height} = await building(page, 'ss').boundingBox();
   const center = {x: x + width / 2, y: y + height / 2};
   const cdp = await context.newCDPSession(page);
@@ -86,38 +87,22 @@ async function checkHomeGestures(context, page) {
   await touch('touchStart', ...pair(20));
   await touch('touchMove', ...pair(40));
   await touch('touchEnd');
-  await page.waitForFunction(initial => document.querySelector('.ff-street--home canvas').width > initial, originalWidth);
-  const zoomedWidth = await resolution();
+  assert.equal(await resolution(), originalWidth);
+  assert.equal(await frame.evaluate(node => node.style.transform), transform);
   assert.equal(await home.locator('[aria-pressed="true"]').count(), 0);
 
-  const transform = await frame.evaluate(node => node.style.transform);
   await touch('touchStart', {...center, id: 0});
   await touch('touchMove', {...center, x: center.x + 18, y: center.y + 12, id: 0});
   await touch('touchEnd');
-  assert.notEqual(await frame.evaluate(node => node.style.transform), transform);
+  assert.equal(await frame.evaluate(node => node.style.transform), transform);
   assert.equal(await home.locator('[aria-pressed="true"]').count(), 0);
 
-  const zoomed = await building(page, 'ss').boundingBox();
-  await page.touchscreen.tap(zoomed.x + zoomed.width / 2, zoomed.y + zoomed.height / 2);
+  await page.touchscreen.tap(center.x, center.y);
   assert.deepEqual(await home.locator('[aria-pressed="true"]').evaluateAll(nodes => nodes.map(n => n.dataset.k)), ['ss']);
-  assert.equal(await resolution(), zoomedWidth);
-  const pill = home.locator('.vsel');
-  const [labelBox, frameBox] = await Promise.all([pill.boundingBox(), frame.boundingBox()]);
-  const scale = frameBox.width / await frame.evaluate(node => node.clientWidth);
-  assert.ok(Math.abs(zoomed.y - labelBox.y - labelBox.height - 6 * scale) < 1);
-  assert.ok(Math.abs(zoomed.x + zoomed.width / 2 - labelBox.x - labelBox.width / 2) < 1);
-
-  await touch('touchStart', ...pair(40));
-  await touch('touchMove', ...pair(20));
-  await touch('touchEnd');
-  await page.waitForFunction(initial => document.querySelector('.ff-street--home canvas').width === initial, originalWidth);
-  assert.equal(await building(page, 'ss').getAttribute('aria-pressed'), 'true');
+  assert.equal(await frame.evaluate(node => node.style.transform), transform);
+  assert.equal(await resolution(), originalWidth);
+  await home.getByRole('region', {name: '정보기술 종목'}).waitFor();
   await cdp.detach();
-  const fitted = await building(page, 'ss').boundingBox();
-  await page.touchscreen.tap(fitted.x + fitted.width / 2, fitted.y + fitted.height / 2);
-  await sceneReady(page, 'product');
-  await tap(page, 'go:home');
-  await sceneReady(page, 'home');
 }
 
 try {
@@ -141,8 +126,8 @@ try {
   assert.equal(await gameExit.count(), 0);
 
   await inAppPage.goto(base + '/?demo=1&webview=1');
-  await sceneReady(inAppPage, 'sample');
-  assert.equal(await inAppPage.locator('.ff-host, .ff-hero .ff-vtag, .ff-hero .foot p').count(), 0);
+  await inAppPage.getByRole('button', {name: '시작하기', exact: true}).waitFor();
+  assert.equal(await inAppPage.locator('.ff-host, .ff-launch .ff-vtag').count(), 0);
   await tap(inAppPage, 'begin');
   await inAppPage.locator('.coach').waitFor();
   // 튜토리얼에서는 종료 대신 건너뛰기만 보여요.
@@ -153,6 +138,7 @@ try {
   await sceneReady(inAppPage, 'home');
   assert.equal(await inAppPage.locator('.ff-host').count(), 0);
   const homeLedger = await ledger(inAppPage);
+  await tap(inAppPage, 'go:acct');
   await endGame();
   assert.deepEqual(await ledger(inAppPage), homeLedger);
   await reopen();
@@ -175,29 +161,32 @@ try {
     await building(page, 'ss').press('Enter');
     assert.equal(await building(page, 'ss').getAttribute('aria-pressed'), 'true');
     const pill = page.locator('.ff-street--home .vsel');
-    assert.equal(await pill.innerText(), '삼성전자 100% · 정보기술');
-    assert.equal(await pill.evaluate(el => parseFloat(getComputedStyle(el).height)), 22);
+    assert.equal(await pill.innerText(), '삼성전자');
+    assert.match(await page.getByRole('region', {name: '정보기술 종목'}).innerText(), /삼성전자[\s\S]*100%/);
     await page.locator('.ff-street--home').tap({position:{x:4,y:4}});
     assert.equal(await pill.count(), 0);
     await building(page, 'ss').press('Enter');
-    await pill.tap();
-    await page.locator('.shop-detail .ff-street--product[data-ready]').waitFor();
-    await tap(page, 'go:home');
+    await tap(page, 'held:ss');
+    await page.locator('.ff-sheet--open [data-code="ss"]').waitFor();
+    await page.getByRole('button', {name: '내 자산'}).tap();
     await sceneReady(page, 'home');
 
-    await checkHomeGestures(context, page);
+    await checkFixedHomeCamera(context, page);
 
     await tap(page, 'go:map');
-    await sceneReady(page, 'learn');
-    await page.getByRole('button', {name: '다음 마을'}).tap();
-    assert.match(await page.locator('.lsh').innerText(), /화학 항구/);
+    const map = page.locator('.ff-adventure-map');
+    await map.waitFor();
+    assert.equal(await map.locator(':scope > button[data-a="go:home"]').count(), 1);
+    assert.equal(await map.locator(':scope > .ff-hud, .ff-map-km').count(), 0);
+    await tap(page, 'node:2');
     assert.ok(await page.locator('[data-a="play:2"]').isDisabled());
-    await page.getByRole('button', {name: '이전 마을'}).tap();
-    const previewSites = await page.locator('.lrn .ff-vt').evaluateAll(nodes => nodes.map(n => [n.dataset.k, n.dataset.site]));
+    assert.equal(await map.locator('[data-open=true] .ff-map-km').count(), 1);
+    await tap(page, 'node:2');
+    assert.equal(await map.locator('.ff-map-km').count(), 0);
+    await tap(page, 'node:1');
     if (screenshots) await page.screenshot({path: `${screenshots}/learn-${width}.png`});
     await tap(page, 'play:1');
     await sceneReady(page, 'battle');
-    assert.deepEqual(await battle(page).locator('.ff-vt').evaluateAll(nodes => nodes.map(n => [n.dataset.k, n.dataset.site])), previewSites);
     await battle(page).evaluate(root => { window.initialStreet = root; });
     const normal = await canvas(page);
     if (screenshots) await page.screenshot({path: `${screenshots}/before-${width}.png`});
@@ -231,14 +220,15 @@ try {
     await playCard(page, 'drug');
     await assertResult(page, Array(3).fill('normal'), Array(3).fill('atlas'));
     assert.equal(await canvas(page), normal);
-    await tap(page, 'finish');
-    await page.getByRole('dialog').waitFor();
+    await page.getByRole('dialog', {name: '모험 결과'}).waitFor();
+    await tap(page, 'again');
     await tap(page, 'quit');
     await page.getByRole('button', {name: '나가기', exact: true}).tap();
-    await sceneReady(page, 'learn');
+    await map.waitFor();
     assert.equal((await ledger(page)).cash, 500_000);
     assert.equal((await events(page)).length, 6);
 
+    if (!await page.locator('[data-a="play:1"]').count()) await tap(page, 'node:1');
     await tap(page, 'play:1');
     await sceneReady(page, 'battle');
     assert.equal(await canvas(page), normal);
@@ -252,14 +242,14 @@ try {
     await tap(page, 'quit');
     await page.getByRole('button', {name: '나가기', exact: true}).tap();
     minorFrames.resolve();
-    await sceneReady(page, 'learn');
+    await map.waitFor();
+    if (!await page.locator('[data-a="play:1"]').count()) await tap(page, 'node:1');
     await tap(page, 'play:1');
     await sceneReady(page, 'battle');
     assert.equal(await canvas(page), normal);
     await playCard(page, 'virus');
     await assertResult(page, Array(3).fill('minor'), Array(3).fill('damage-png'), normal);
     assert.equal((await events(page)).length, 9);
-    await tap(page, 'finish');
     await tap(page, 'claim');
     assert.equal((await ledger(page)).cash, 500_000, 'failed stage gives no reward');
 
@@ -267,8 +257,8 @@ try {
     await sceneReady(page, 'home');
     await tap(page, 'go:alerts');
     await tap(page, 'alertd:0');
-    assert.match(await page.locator('.pg').innerText(), /내 자산은 줄지 않아요/);
-    await page.getByRole('button', {name: '내 마을 스트레스 테스트', exact: true}).tap();
+    assert.match(await page.getByRole('dialog', {name: '받은 공격 상세'}).innerText(), /업종을 나눠 담으면/);
+    await page.getByRole('button', {name: '스트레스 테스트', exact: true}).tap();
     await sceneReady(page, 'self');
     assert.equal(await building(page, 'ss').getAttribute('data-site'), homeSite);
     assert.equal(await page.locator('.tst .battle-hand-row .battle-card-symbol svg').count(), 6);
@@ -283,20 +273,19 @@ try {
     assert.equal(await building(page, 'ss').getAttribute('data-damage'), 'normal');
 
     await tap(page, 'go:trade');
-    await page.locator('.shop .shelf').waitFor();
-    assert.equal(await page.locator('.shop input').count(), 0);
+    await page.locator('.ff-market-modal .shelf').waitFor();
+    assert.equal(await page.locator('.ff-market-modal input').count(), 0);
     await tap(page, 'kind:it');
-    await tap(page, 'stock:ss');
-    await page.locator('.shop-detail .ff-street--product[data-ready]').waitFor();
-    await tap(page, 'order:buy');
+    await tap(page, 'quick:buy:ss');
+    await page.getByRole('dialog', {name: '삼성전자 매수'}).waitFor();
     await tap(page, 'fill');
-    await page.locator('.shop-filled').waitFor();
-    assert.match(await page.locator('.shop-filled').innerText(), /증축 완료/);
-    await page.locator('.shop-filled button[data-a=close]').tap();
-    await tap(page, 'order:sell');
+    await page.getByRole('heading', {name: '증축 완료'}).waitFor();
+    await tap(page, 'finishOrder');
+    await sceneReady(page, 'home');
+    await tap(page, 'go:acct');
+    await tap(page, 'quick:sell:ss');
     await tap(page, 'fill');
-    await page.locator('.shop-filled').waitFor();
-    assert.match(await page.locator('.shop-filled').innerText(), /팔았어요/);
+    await page.getByRole('heading', {name: '매도 완료'}).waitFor();
     assert.equal((await ledger(page)).cash, 500_000);
     await context.close();
     console.log(`Chromium ${width}×${height}: 학습 4가지 파손 단계, 대기 중 취소·재시도, 내 마을, 교육용 매매 및 서버 요청 격리 확인`);
@@ -319,7 +308,7 @@ try {
     assert.match(await painted.getAttribute('data-house-art'), houseAsset);
   }
   await enter(page);
-  await sceneReady(page, 'sample');
+  await page.getByRole('button', {name: '시작하기', exact: true}).waitFor();
   await tap(page, 'begin');
   const advance = () => page.touchscreen.tap(160, 200);
   await advance();
@@ -331,7 +320,7 @@ try {
   await hasHouseImage(page.locator('.bd[data-a="stock:gk"] img'));
   assert.equal(await page.locator('.bd[data-a="stock:gk"] .sic').count(), 0);
   await tutorialTap('stock:gk');
-  await hasPaintedHouse('.shop-detail canvas');
+  await hasPaintedHouse('.ff-market-modal canvas');
   await tutorialTap('fill');
   await sceneReady(page, 'home');
   await hasPaintedHouse('.ff-street--home canvas');
@@ -352,9 +341,8 @@ try {
   assert.equal((await ledger(page)).cash, 10_000_000);
   const {x,y,width,height} = await building(page, 'gk').boundingBox();
   await page.touchscreen.tap(x + width / 2, y + height / 2);
-  await hasPaintedHouse('.shop-detail canvas');
   await tutorialTap('order:sell');
-  await hasPaintedHouse('.shop-detail canvas');
+  assert.match(await page.locator('.ff-order-preview-label').innerText(), /건물 없음/);
   await tutorialTap('fill');
   await advance();
   await tutorialTap('recapok');
@@ -383,6 +371,7 @@ try {
   });
   await enter(fixture.page);
   await tap(fixture.page, 'go:map');
+  await tap(fixture.page, 'node:15');
   await tap(fixture.page, 'play:15');
   await sceneReady(fixture.page, 'battle');
   const etfNormal = await canvas(fixture.page);

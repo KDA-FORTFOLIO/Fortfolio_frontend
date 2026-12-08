@@ -5,6 +5,7 @@ import EnterScreen, { Gate } from './EnterScreen'
 import Home, { type HomeView } from './fortfolio/Home'
 import './fortfolio/battle/battle.css'
 import { loadingMarkup } from './fortfolio/loading.js'
+import { attackCardPreview } from './fortfolio/battle/card-preview.js'
 
 const demo = new URLSearchParams(location.search).get('demo') === '1'
 
@@ -53,16 +54,20 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
   const webview = document.documentElement.hasAttribute('data-webview')
   return (
     <>
-      {screen === 'app' && demo && <nav id="side" aria-label="시제품 바로 가기">
+      {screen === 'app' && attackCardPreview && <nav id="side" aria-label="공격 카드 체험">
+        <button type="button" data-j="battle">전투 예시</button>
+        <button type="button" data-j="map">학습 예시</button>
+      </nav>}
+      {screen === 'app' && demo && !attackCardPreview && <nav id="side" aria-label="시제품 바로 가기">
         <b>게임</b>
         <button type="button" data-j="start">시작 화면</button>
         <button type="button" data-j="home">내 마을</button>
-        <button type="button" data-j="map">학습</button>
+        <button type="button" data-j="map">모험</button>
         <button type="button" data-j="trade">건물 상점</button>
         {demo && <button type="button" data-j="battle">전투</button>}
         <b>확인용</b>
         <button type="button" data-j="market" id="mk">장 시간</button>
-        <button type="button" data-j="full">학습 모두 열기</button>
+        <button type="button" data-j="full">모험 모두 열기</button>
         <button type="button" data-j="reset">처음부터</button>
       </nav>}
       <div id="wrap">
@@ -107,6 +112,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
                     <div className="ff-village" dangerouslySetInnerHTML={{ __html: frame.battle.street }} />
                     <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.header }} />
                     <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.overlay }} />
+                    {attackCardPreview && <div className="battle-preview-host" />}
                   </div>
                   <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.dialog }} />
                   {frame.toast && <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.toast }} />}

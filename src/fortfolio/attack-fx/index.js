@@ -1,6 +1,7 @@
 // 공격 연출. 마을(.ff-stage) 위에 캔버스를 겹쳐 카드별 연출을 재생해요.
 // 마을 코드는 건드리지 않아요. 건물 위치는 키움 거리의 건물 버튼(.ff-vt[data-k])에서 읽어요.
 // 그림은 Kenney(CC0) 임시 소스예요. UX/UI 그림이 오면 아래 ART의 파일만 바꿔요.
+import { I, ic } from '../display.ts';
 import missileUrl from './missile.png?url';
 import flameUrl from './flame.png?url';
 import puffUrl from './puff.png?url';
@@ -181,8 +182,7 @@ export function playAttack({ stage, card, key, type, name, targets }) {
   const hits = targets.filter(t => t.loss >= HIT_LOSS).sort((a, b) => b.loss - a.loss);
   const layer = document.createElement('div');
   layer.className = 'ff-afx';
-  layer.innerHTML = '<canvas aria-hidden="true"></canvas><div class="ff-afx-ctl"><button type="button" class="ff-afx-sound"></button><button type="button" class="ff-afx-skip">건너뛰기 ›</button></div>';
-  document.body.appendChild(layer);
+  layer.innerHTML = `<canvas aria-hidden="true"></canvas><div class="ff-afx-ctl"><button type="button" class="ff-afx-sound"></button><button type="button" class="ff-afx-skip">건너뛰기${ic(I.skip, 15)}</button></div>`;
   const canvas = layer.querySelector('canvas'), ctx = canvas.getContext('2d');
   const ground = document.createElement('canvas'), gctx = ground.getContext('2d');   // 땅에 그리는 것(금·물·그을음). 건물 몸체 자리는 지워요
   let live = [], spawned = [], raf = 0, last = 0, stopped = false, muted = false, box = { x: 0, y: 0, w: 1, h: 1, k: 1 };
@@ -194,31 +194,33 @@ export function playAttack({ stage, card, key, type, name, targets }) {
   function sync() {
     const el = stage();
     if (!el) return false;
+    if (layer.parentElement !== el) el.appendChild(layer);
     const r = el.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const k = el.offsetWidth ? r.width / el.offsetWidth : 1;           // 데스크톱 미리보기는 앱 전체를 확대·축소해요
     if (r.left !== box.x || r.top !== box.y || r.width !== box.w * box.k || r.height !== box.h * box.k) {
       box = { x: r.left, y: r.top, w: r.width / k, h: r.height / k, k };
-      Object.assign(layer.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
       canvas.width = ground.width = Math.round(r.width * dpr);
       canvas.height = ground.height = Math.round(r.height * dpr);
     }
     ctx.setTransform(canvas.width / box.w, 0, 0, canvas.height / box.h, 0, 0);
+    // 소리·건너뛰기 단추는 업종 비중 칩 바로 아래 오른쪽에 둬요. 칩이 두 줄이어도 겹치지 않아요.
+    const chips = el.querySelector('.scoutc');
+    layer.lastElementChild.style.top = chips ? `${(chips.getBoundingClientRect().bottom - r.top) / k + 8}px` : '';
     clip(el, r);
     return true;
   }
   // 마을이 스크롤 칸(전투 결과 등) 안에 있으면, 칸 밖으로 밀려난 부분은 연출도 잘라요. 머리글 위로 연기가 번지지 않게
-  let scroller;
+  let clipStage, scroller;
   function clip(el, r) {
-    if (scroller === undefined) {
-      scroller = null;
-      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-        if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) { scroller = p; break; }
-      }
+    if (clipStage !== el) {
+      clipStage = el;
+      scroller = el.parentElement;
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
     }
     if (!scroller) return;
     const s = scroller.getBoundingClientRect();
-    const t = Math.max(0, s.top - r.top), b = Math.max(0, r.bottom - s.bottom);
+    const t = Math.max(0, s.top - r.top) / box.k, b = Math.max(0, r.bottom - s.bottom) / box.k;
     const value = t || b ? `inset(${t}px 0 ${b}px 0)` : '';
     if (layer.style.clipPath !== value) layer.style.clipPath = value;
   }
@@ -376,7 +378,7 @@ export function playAttack({ stage, card, key, type, name, targets }) {
   layer.querySelector('.ff-afx-skip').addEventListener('click', skip);
   // 소리 켜기/끄기(스피커 버튼). 끄면 지금 나는 배경음도 바로 줄어요
   const soundButton = layer.querySelector('.ff-afx-sound');
-  const showSound = on => { soundButton.textContent = on ? '🔊' : '🔇'; soundButton.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundButton.setAttribute('aria-pressed', String(!on)); };
+  const showSound = on => { soundButton.innerHTML = ic(on ? I.sound : I.mute, 21); soundButton.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundButton.setAttribute('aria-pressed', String(!on)); };
   showSound(soundOn());
   const offSound = onSoundChange(showSound);
   soundButton.addEventListener('click', () => {
@@ -1251,8 +1253,9 @@ export function playAttack({ stage, card, key, type, name, targets }) {
   // 환율판 자리: 돈이 빠지는 건물을 가리지 않게 가장 아래 건물(과 그 앞 구멍)보다 밑에, 그 아래 버튼과는 겹치지 않게 놓아요
   function tickerY(h) {
     const el = stage(); if (!el) return 56;
+    const controls = layer.lastElementChild, belowControls = controls.offsetTop + controls.offsetHeight + 8;
     const vts = [...el.querySelectorAll('.ff-vt')].map(b => b.getBoundingClientRect()).filter(r => r.width);
-    if (!vts.length) return 56;
+    if (!vts.length) return belowControls;
     const low = vts.reduce((m, r) => (r.top + r.height * 0.81 > m.top + m.height * 0.81 ? r : m));
     const want = (low.top + low.height * 0.81 - box.y) / box.k + Math.max(26, low.width / box.k * 0.62);
     let room = box.h;
@@ -1261,7 +1264,7 @@ export function playAttack({ stage, card, key, type, name, targets }) {
       const r = b.getBoundingClientRect(), top = (r.top - box.y) / box.k;
       if (r.width && r.height && top > want - h && top < room) room = top;
     }
-    return Math.max(8, Math.min(want, room - h - 8));
+    return Math.max(belowControls, Math.min(want, room - h - 8));
   }
   function ticker() {                        // 환율판: 원/달러 숫자가 빨갛게 치솟아요
     let t = 0, y = null; const from = 1320, to = 1520;

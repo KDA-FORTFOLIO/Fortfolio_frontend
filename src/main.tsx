@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App, { type Frame } from './App'
 import { GameEnded } from './GameExit'
 import { startFortfolio } from './fortfolio/app.js'
+import { attackCardPreview } from './fortfolio/battle/card-preview.js'
 import { syncPush } from './push'
 import './fortfolio/styles/tokens.css'
 import './fortfolio/styles/bundle.css'
@@ -17,7 +18,7 @@ let started = false
 function start(nickname: string) {
   if (started) return
   started = true
-  syncPush()
+  if (!attackCardPreview) syncPush()
   startFortfolio(render, nickname)
 }
 

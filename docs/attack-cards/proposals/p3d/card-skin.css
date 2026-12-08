@@ -1,0 +1,78 @@
+@scope (.attack-card-skin) {
+  /* ── card ──
+     from outside in: dark rim · bevelled theme band · gold line · dark line · art.
+     --c is the only colour that changes between the six categories. */
+  .holder { font-family: "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif; word-break: keep-all; display: block; width: 100%; container-type: inline-size; color: #1b2350; text-align: left; }
+  .card {
+    --deep: color-mix(in srgb, var(--c) 62%, #140f2b);
+    --light: color-mix(in srgb, var(--c) 48%, #fff);
+    --gold: #f3d58c;
+    position: relative; display: block; aspect-ratio: 360 / 504; padding: 3.6cqw;
+    border: .9cqw solid #1d1533; border-radius: 6.4cqw;
+    background: linear-gradient(145deg, var(--light), var(--c) 24%, var(--deep) 50%, var(--c) 76%, var(--light));
+    box-shadow: inset 0 0 0 .6cqw #ffffff59, 0 1.2cqw 0 #1d1533, 0 3cqw 5cqw #1d153340;
+  }
+  .face { position: relative; display: block; isolation: isolate; width: 100%; height: 100%; overflow: hidden; border-radius: 3cqw; background: var(--light);
+    box-shadow: 0 0 0 .8cqw var(--gold), 0 0 0 1.5cqw #1d1533; }
+  .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+  .stud { position: absolute; z-index: 3; width: 4.6cqw; height: 4.6cqw; rotate: 45deg; border: .7cqw solid #1d1533; border-radius: .8cqw; background: linear-gradient(135deg, #fff6d2, var(--gold) 45%, #b98a3c); }
+  .stud:nth-of-type(1) { left: .1cqw; top: .1cqw; }
+  .stud:nth-of-type(2) { right: .1cqw; top: .1cqw; }
+  .stud:nth-of-type(3) { left: .1cqw; bottom: .1cqw; }
+  .stud:nth-of-type(4) { right: .1cqw; bottom: .1cqw; }
+
+  .title { position: absolute; inset: 0 0 auto; display: grid; place-items: center; height: 18.5cqw; padding: 0 3cqw;
+    background: linear-gradient(var(--c), var(--deep)); border-bottom: 1cqw solid var(--gold); box-shadow: 0 .8cqw 0 #1d1533, inset 0 .5cqw 0 #ffffff40; }
+  .title b { color: #fff8e4; font-family: "Hahmlet", "Nanum Myeongjo", serif; font-size: var(--size, 9.8cqw); font-weight: 900; line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; text-shadow: 0 .6cqw 0 #1d1533aa; }
+
+  .info { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 11cqw minmax(0, 1fr); align-items: center; gap: 3cqw; min-height: 20cqw; padding: 3cqw 4cqw;
+    background: linear-gradient(#fffaf0, #fbeed4); border-top: 1cqw solid var(--gold); box-shadow: 0 -.8cqw 0 #1d1533; }
+  .emblem { display: grid; place-items: center; width: 11cqw; height: 11cqw; border-radius: 50%; background: linear-gradient(150deg, var(--c), var(--deep)); box-shadow: 0 0 0 .7cqw var(--gold), 0 0 0 1.4cqw #1d1533; }
+  .emblem svg { width: 64%; height: 64%; fill: none; stroke: #fff8e4; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .info strong { color: var(--deep); font-size: 7cqw; font-weight: 900; line-height: 1.15; }
+
+  .sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, transparent 30%, #fff6 45%, #fff9 50%, #fff6 55%, transparent 70%); mix-blend-mode: soft-light; opacity: 0; animation: sheen 10s ease-in-out infinite; }
+
+  /* back */
+  .face--back { background:
+    repeating-linear-gradient(45deg, #ffffff14 0 .7cqw, transparent .7cqw 6cqw),
+    repeating-linear-gradient(-45deg, #ffffff14 0 .7cqw, transparent .7cqw 6cqw),
+    linear-gradient(var(--c), var(--deep)); }
+  .sheet { position: absolute; inset: 24cqw 4.5cqw 4.5cqw; display: flex; flex-direction: column; gap: 2.6cqw; padding: 4cqw; border-radius: 3cqw; background: linear-gradient(#fffaf0, #fbeed4);
+    box-shadow: 0 0 0 .8cqw var(--gold), 0 0 0 1.5cqw #1d1533; }
+  .sheet h3 { display: flex; align-items: center; justify-content: center; gap: 2.4cqw; margin: 0; color: var(--deep); font-family: "Hahmlet", "Nanum Myeongjo", serif; font-size: 5.8cqw; font-weight: 900; line-height: 1.3; white-space: nowrap; }
+  .sheet h3::before, .sheet h3::after { content: ""; width: 9cqw; height: .6cqw; background: currentColor; opacity: .45; }
+  .sheet p { margin: 0; font-size: 5.8cqw; font-weight: 550; line-height: 1.5; }
+  .glossary { display: grid; gap: 1.2cqw; margin-top: auto; padding: 2.8cqw 3cqw; border-left: .8cqw solid var(--c); border-radius: 1.4cqw; background: color-mix(in srgb, var(--c) 10%, #fff); font-size: 5.5cqw; line-height: 1.45; }
+  .glossary dfn { color: var(--deep); font-size: 6cqw; font-weight: 850; font-style: normal; line-height: 1.3; }
+
+  /* Enlarge the labels on hand-sized cards. */
+  @container (max-width: 170px) {
+    .title b { font-size: calc(var(--size, 9.8cqw) * 1.12); }
+    .info { grid-template-columns: 13cqw minmax(0, 1fr); gap: 3cqw; min-height: 19cqw; padding-inline: 3cqw; }
+    .emblem { width: 12cqw; height: 12cqw; }
+    .info strong { font-size: 10cqw; }
+  }
+
+  .stage { perspective: 1100px; }
+  .flipper { position: relative; display: block; width: 100%; aspect-ratio: 360 / 504; border-radius: 18px; transform-style: preserve-3d; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; will-change: transform; }
+  .flipper:active { cursor: grabbing; }
+  .side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .side--back { transform: rotateY(180deg); }
+  .hint { margin: 20px 0 0; font-size: 13px; font-weight: 700; }
+  .close { width: 100%; min-height: 44px; margin-top: 10px; border: 0; border-radius: 12px; background: #fffaf0; color: #1b2350; font-weight: 800; }
+
+  @media (prefers-reduced-motion: reduce) { .sheen { animation: none; } }
+}
+
+@keyframes sheen { 0%, 20% { transform: translateX(-100%); opacity: 0; } 30%, 48% { opacity: .8; } 60%, 100% { transform: translateX(100%); opacity: 0; } }
+
+.attack-card-dialog { width: min(272px, calc(100vw - 48px)); padding: 0; border: 0; background: none; overflow: visible; color: #fff; text-align: center; }
+@media (max-height: 490px) {
+  .attack-card-dialog { max-height: calc(100dvh - 24px); padding: 5px; overflow: auto; }
+}
+.attack-card-dialog:focus { outline: none; }
+.attack-card-dialog::backdrop { background: #1a1634cc; }
+
+.attack-card-dialog button { font: inherit; cursor: pointer; }
+.attack-card-dialog :focus-visible { outline: 3px solid #2f6bff; outline-offset: 4px; }

@@ -2,10 +2,19 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { isKrxSessionOpen } from '../src/fortfolio/market-hours.js';
 import { BLOCKS_BY_ID, P, W, cameraLimits, damageState, frameCamera, levelFor, planStreet, screen, spriteRect, streetBounds } from '../src/fortfolio/street/layout.js';
 
 const root = new URL('../', import.meta.url);
 const hash = path => createHash('sha256').update(readFileSync(new URL(path, root))).digest('hex');
+
+for (const [kst, open] of [
+  ['2026-12-08T08:59:59', false], ['2026-12-08T09:00:00', true],
+  ['2026-12-08T15:29:59', true], ['2026-12-08T15:30:00', false],
+  ['2026-12-12T10:00:00', false], ['2026-12-25T10:00:00', false], ['2026-12-31T10:00:00', false],
+  ['2026-11-19T09:30:00', false], ['2026-11-19T16:00:00', true],
+  ['2027-02-09T10:00:00', false],
+]) assert.equal(isKrxSessionOpen(new Date(`${kst}+09:00`)), open, kst);
 
 // ── 자산: 승인본과 바이트가 같아야 해요
 const manifest = JSON.parse(readFileSync(new URL('docs/building-damage/manifest.json', root)));

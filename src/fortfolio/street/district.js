@@ -31,12 +31,19 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
   const stocks = holdings.filter(item => item.value > 0).map(makeStock);
   const projected = preview && {...makeStock(preview), hide: preview.value <= 0};
   const home = interactive && layout === 'home';
-  const inspectBuildings = layout === 'learn' || layout === 'battle';
-  const markup = `<div class="ff-street ff-street--district ff-street--${layout}${home && !tutorial ? ' ff-street--home-gestures' : ''}" ${preview?'aria-hidden="true"':`role="group" aria-label="키움 거리, 건물 ${stocks.length}채"`}><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && !home && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
+  const inspectBuildings = ['learn','battle','self'].includes(layout);
+  const gestures = (home && !tutorial) || inspectBuildings;
+  const markup = `<div class="ff-street ff-street--district ff-street--${layout}${(home && !tutorial ? ' ff-street--home-fixed' : '') + (gestures ? ' ff-street--gestures' : '')}" ${preview?'aria-hidden="true"':`role="group" aria-label="키움 거리, 건물 ${stocks.length}채"`}><div class="district-frame"><canvas aria-hidden="true"></canvas><div class="district-buildings"></div></div>${interactive && !home && stocks.length ? '<div class="ff-st-zoom" aria-label="거리 보기"><button type="button" data-zoom="in" aria-label="확대">+</button><button type="button" data-zoom="out" aria-label="축소">−</button><button type="button" data-zoom="fit" aria-label="전체 보기">전체</button></div>' : ''}<p class="ff-st-error" hidden>그림을 불러오지 못했어요</p></div>`;
   function mount(root, signal) {
     const frame = root.querySelector('.district-frame');
     const layer = root.querySelector('.district-buildings');
     const canvas = root.querySelector('canvas');
+    const fountain = inspectBuildings ? document.createElement('span') : null;
+    if (fountain) {
+      fountain.className = 'district-fountain-anchor';
+      fountain.setAttribute('aria-hidden', 'true');
+      frame.append(fountain);
+    }
     let selectedId, camera;
     let current, zoom = 1, generation = 0, paintFrame = 0, damageUpdate = 0;
     async function paintCanvas(force = false) {
@@ -46,7 +53,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const displayScale = root.getBoundingClientRect().width / root.clientWidth;
       const ratio = Math.min(
         Math.max(MIN_PIXEL_RATIO, (window.devicePixelRatio || 1) * displayScale) * zoom,
-        (home && !tutorial ? 3000 : MAX_CANVAS_EDGE) / Math.max(width, height),
+        (gestures ? 3000 : MAX_CANVAS_EDGE) / Math.max(width, height),
       );
       const pixelsWide = Math.max(1, Math.round(width * ratio));
       const pixelsHigh = Math.max(1, Math.round(height * ratio));
@@ -90,23 +97,32 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       // Keep the battle's safe area fixed across selection, processing and results.
       const launchHead = layout === 'launch' && stage.querySelector('.ff-launch-head');
       const launchCopy = layout === 'launch' && stage.querySelector('.ff-launch-copy');
-      // 학습·전투는 위쪽 둥근 줄(.ff-hud)이 마을 위에 떠 있어요. 그 아래부터 마을을 둬요.
+      // 모험·전투는 위쪽 둥근 줄(.ff-hud)이 마을 위에 떠 있어요. 그 아래부터 마을을 둬요.
       const hud = stage?.querySelector(':scope > .ff-hud, :scope > .ff-battle-part > .ff-hud');
-      const below = hud ? hud.offsetTop + hud.offsetHeight + 6 : 0;
+      const chips = stage?.querySelector('.scoutc');
+      const below = chips ? chips.offsetTop + chips.offsetHeight + 6 : hud ? hud.offsetTop + hud.offsetHeight + 6 : 0;
+      // Adventure damage labels rise above the building instead of taking space inside its sprite.
+      const damageLabelSpace = stage?.dataset.mode === 'adventure' ? 14 : 0;
+      // 끌고 줄이는 화면은 frame이 더 크니, 아래 여백은 보이는 높이를 기준으로 잡아요.
+      const view = root.clientHeight;
       const margins = {
-        home: controls ? [header.offsetTop + header.querySelector('h1').offsetHeight + 8, root.clientHeight - controls.offsetTop + 8] : [10, Math.min(height * .55, 225)],
-        self: [10, Math.min(height * .55, 225)],
-        sample: [10, Math.min(height * .39, 240)],
+        home: controls ? [header.offsetTop + header.querySelector('h1').offsetHeight + 8, root.clientHeight - controls.offsetTop + 8] : [10, Math.min(view * .55, 225)],
+        self: [10, Math.min(view * .55, 225)],
+        sample: [10, Math.min(view * .39, 240)],
         launch: [launchHead ? launchHead.offsetHeight - 14 : 20, height - (launchCopy ? launchCopy.offsetTop : height) + 6],
-        learn: [Math.max(10, below), Math.min(height * .46, 232)],
-        battle: [hud ? below + 48 : 54, Math.min(height * .46, 252)],
+        learn: [Math.max(10, below), Math.min(view * .46, 232)],
+        battle: [hud ? below + damageLabelSpace : 54, Math.min(view * .46, 252)],
         scout: [8, 10],
-        'product-preview': [60, 12],
+        'product-preview': [8, 30],
       };
       const [top, bottom] = margins[layout].map(margin => margin + spare);
       const plan = scene.layout(stocks, width, height, top, bottom,
         cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, fountainCenter, projected, layout === 'launch', side, Boolean(seats));
       current = plan;
+      if (fountain && plan.fountain) {
+        fountain.style.left = `${plan.fountain.x}px`;
+        fountain.style.top = `${plan.fountain.y}px`;
+      }
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;
         const tagged = change != null && !piece;
@@ -136,14 +152,13 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       y=clamp(y, root.clientHeight*(zoom-1)/2);
       frame.style.transform = `translate(${x}px,${y}px) scale(${zoom})`;
     };
-    if (home && !tutorial) {
+    if (gestures) {
       camera = mountHomeCamera(root, frame, signal, (scale, offsetX, offsetY) => {
         zoom = scale;
         frame.style.transform = `translate(${offsetX}px,${offsetY}px) scale(${zoom})`;
-        placeCard();
-      }, scheduleCanvasPaint);
+      }, scheduleCanvasPaint, home);
     }
-    if (!home && interactive && stocks.length) {
+    if (!gestures && !home && interactive && stocks.length) {
       const pointers=new Map();
       frame.addEventListener('pointerdown',event=>{
         if(event.button!==0||pointers.size>=2)return;
@@ -196,9 +211,8 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const picked = current.sprites.find(sprite => (sprite.town ?? sprite.id) === selectedId);
       if (!picked) return null;
       const group = current.sprites.filter(sprite => picked.town ? sprite.town === picked.town : sprite.zone === picked.zone);
-      const {zoom: scale, x, y} = camera.state;
-      const toX = value => root.clientWidth / 2 + (value - frame.clientWidth / 2) * scale + x;
-      const toY = value => root.clientHeight / 2 + (value - frame.clientHeight / 2) * scale + y;
+      const toX = value => value + frame.offsetLeft;
+      const toY = value => value + frame.offsetTop;
       return {
         left: toX(Math.min(...group.map(s => Math.min(s.left, s.plot?.left ?? s.left)))),
         right: toX(Math.max(...group.map(s => Math.max(s.left + s.width, s.plot?.right ?? 0)))),
@@ -211,7 +225,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const head = stage.querySelector('.ff-home-head'), acts = stage.querySelector('.acts');
       return {top: head ? head.offsetTop + head.querySelector('h1').offsetHeight + 8 : 8, bottom: acts ? acts.offsetTop - 18 : root.clientHeight - 12};
     }
-    // 정보창은 색 필지 바로 아래에 붙어서 지도를 따라다녀요. 아래 자리가 없으면 건물 위로 올려 필지를 가리지 않아요.
+    // 정보창은 색 필지 바로 아래에 붙어요. 아래 자리가 없으면 건물 위로 올려 필지를 가리지 않아요.
     function placeCard() {
       const card = root.querySelector('.vmembers');
       const box = card && selectedBox();
@@ -222,21 +236,6 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const below = box.bottom + 10, above = box.top - card.offsetHeight - 30;
       const top = below + card.offsetHeight <= safe.bottom + 1 || above < safe.top ? below : above;
       card.style.top = `${Math.max(safe.top, Math.min(safe.bottom - card.offsetHeight, top))}px`;
-    }
-    // 아래·위쪽 건물을 고르면 건물과 정보창이 함께 보이게 시점을 옮겨요.
-    function revealSelected() {
-      const card = root.querySelector('.vmembers');
-      if (!card || !camera) return;
-      camera.reveal(() => {
-        const box = selectedBox(), safe = safeArea();
-        const lowest = safe.bottom - card.offsetHeight - 10 - box.bottom;
-        const highest = safe.top + 24 - box.top;
-        const middle = (box.left + box.right) / 2;
-        return [
-          Math.max(0, 80 - middle) + Math.min(0, root.clientWidth - 80 - middle),
-          Math.min(lowest, Math.max(0, highest)),
-        ];
-      });
     }
     function renderHomeLabel() {
       const stock = current.sprites.filter(sprite => (sprite.town ?? sprite.id) === selectedId).sort((a, b) => a.top - b.top)[0];
@@ -273,7 +272,6 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       });
       renderHomeLabel();
       paintCanvas(true);
-      if (id) revealSelected();
     }
     function snapshot() {
       const {fitted, framing, sprites} = current;
@@ -319,6 +317,19 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         tag.textContent = tag.hidden ? '' : sg(stock.change);
         tag.className = `vtag ${cl(stock.change)}`;
       });
+      const stage = root.closest('.ff-stage');
+      const view = camera?.state;
+      if (layout === 'battle' && stage?.dataset.mode === 'adventure' && view
+          && (view.zoom !== 1 || view.x || view.y) && changes.size) {
+        const bounds = root.getBoundingClientRect();
+        const chips = stage.querySelector('.scoutc').getBoundingClientRect();
+        const clipped = Array.from(layer.querySelectorAll('.vtag:not([hidden])')).some(tag => {
+          const badge = tag.getBoundingClientRect();
+          return badge.top < chips.bottom + 4 || badge.left < bounds.left
+            || badge.right > bounds.right || badge.bottom > bounds.bottom;
+        });
+        if (clipped) camera.fit();
+      }
       ++generation;
       scene.paintReady(canvas, current, selectedId ? {buildingId: selectedId} : undefined);
     }
@@ -365,7 +376,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       return true;
     }
 
-    return {ready, pick, selectHome, scene: snapshot, prepareDamage, resetDamage, inspect, clearInspect};
+    return {ready, pick, selectHome, scene: snapshot, prepareDamage, resetDamage, inspect, clearInspect, repaint: () => paintCanvas(true)};
   }
   return {markup,mount};
 }

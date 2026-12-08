@@ -66,7 +66,7 @@ function ServerResult({ wonFight, reward, change, details }: {
   wonFight: boolean; reward: string; change: string; details?: AttackDetails
 }) {
   return <section className="battle-panel" aria-label="서버 전투 결과">
-    <h2>{wonFight ? '공격 성공' : '마을이 버텼어요'}</h2>
+    {wonFight && <h2>공격 성공</h2>}
     <p>마을 변화 {sg(Number(change) * 100)} · 보상 {won(Number(reward))}</p>
     {details && <details><summary>종목별 영향</summary>
       <ul className="battle-list">{details.impact_details.map(row =>
