@@ -729,7 +729,7 @@ function playLivePractice(){
   // 서버 결과로도 같은 공격 연출을 돌리고, 연출과 파손 그림 준비가 둘 다 끝나면 바꿔요
   stopFx();
   const info=tutorialCards?.find(c=>c.code===code);
-  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:serverCardKey(code)||code,type:info?.category,name:info?.name||result.result.card_name,targets:damage.map(d=>({id:d.id,loss:-d.returnPercent}))});
+  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:code,key:serverCardKey(code),type:info?.category,name:info?.name||result.result.card_name,targets:damage.map(d=>({id:d.id,loss:-d.returnPercent}))});
   const [reveal]=await Promise.all([mountedStreet?.prepareDamage(damage),mine.done]);
   reveal?.();
   if(fx===mine)mine.aftermath();
@@ -826,7 +826,7 @@ async function playRaid(){
  // 학습 한 판과 같은 공격 연출: 연출과 파손 그림 준비가 둘 다 끝나면 바꾸고, 결과 위에 연기·잔해를 남겨요
  stopFx();
  const info=connectedAccount?serverCards?.find(c=>c.code===z.card):null;
- const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:serverCardKey(z.card)||z.card,type:info?.category,name:info?.name??CARD[z.card]?.[0],targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,key:serverCardKey(z.card),type:info?.category,name:info?.name??CARD[z.card]?.[0],targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
  const [reveal]=await Promise.all([mount.prepareDamage(z.result.buildings),mine.done]);
  if(raid!==z||mount!==mountedStreet||!reveal?.())return;
  z.phase='end';draw();
@@ -1136,7 +1136,7 @@ pick:c=>{if(R.s==='battle'){if(raid?.phase!=='pick'||!raid.cards.includes(c))ret
  // 실제 계정은 서버 결과가 와야 어느 건물이 얼마나 맞는지 알아서, 결과를 받은 뒤 연출을 돌려요
  const req=connectedAccount?selfTest(f):Promise.resolve();
  req.then(()=>{if(R!==run)return;const sc=connectedAccount?selfRun?.card:null;
-  const mine=fx=playAttack({stage:()=>$('.ff-stage'),card:connectedAccount?serverCardKey(f)||f:f,type:sc?.category,name:sc?.name,targets:connectedAccount?held().map(h=>({id:h.k,loss:-selfRun.imp(h.k)})):fxTargets(f)});draw();
+  const mine=fx=playAttack({stage:()=>$('.ff-stage'),card:f,key:connectedAccount?serverCardKey(f):undefined,type:sc?.category,name:sc?.name,targets:connectedAccount?held().map(h=>({id:h.k,loss:-selfRun.imp(h.k)})):fxTargets(f)});draw();
   return mine.done.then(()=>{if(R!==run||fx!==mine)return;delete R.fx;R.hit=1;draw();mine.aftermath();timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f})},2200)})},
  ()=>{if(R===run){delete R.fx;toast('결과를 불러오지 못했어요');draw()}})},
 node:id=>{if(R.s==='map'&&S.tut==null)slide(id)},step:d=>{const s=STAGES[STAGES.indexOf(sel())+ +d];if(s)slide(s.id)},play:id=>{if(R.s==='map'&&String(sel().id)===id&&(id==='p'||open(+id))){if(guidedServer())startLivePractice();else startSes(id)}},quit:()=>{if(S.tut!=null)return;if(ses.phase!=='processing'&&!Object.keys(ses.used).length)return A.go('map');R.quit=1;draw();$('[data-a="close"].ff-btn')?.focus()},
@@ -1173,7 +1173,7 @@ async function playCard(){
  // 연출과 파손 그림 준비를 함께 기다려요. 나가기 창이 떠 있으면 revealCard가 보류하고, 계속하기에서 이어가요.
  stopFx();
  const info=connectedAccount?serverCards?.find(c=>c.code===z.card):null;
- const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:serverCardKey(z.card)||z.card,type:info?.category,name:info?.name,targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,key:serverCardKey(z.card),type:info?.category,name:info?.name,targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
  const [reveal]=await Promise.all([mount.prepareDamage(z.result.buildings),mine.done]);
  if(ses!==z||mount!==mountedStreet)return;
  z.reveal=reveal;

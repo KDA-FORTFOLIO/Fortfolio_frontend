@@ -2,7 +2,7 @@
 import { playAttack } from '../attack-fx/index.js'
 
 export type FxHit = { id: string; loss: number }
-export type FxCard = { card?: string; type?: string; name?: string; targets: FxHit[] }
+export type FxCard = { card?: string; key?: string; type?: string; name?: string; targets: FxHit[] }
 type Playing = { done: Promise<unknown>; aftermath: () => void; stop: () => void }
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -17,7 +17,7 @@ export function playBattleCards(stage: () => HTMLElement | null, cards: FxCard[]
   const run = (async () => {
     for (const [i, card] of cards.entries()) {
       if (!alive) return
-      current = playAttack({ stage, card: card.card ?? '', type: card.type, name: card.name, targets: card.targets }) as Playing
+      current = playAttack({ stage, card: card.card ?? '', key: card.key, type: card.type, name: card.name, targets: card.targets }) as Playing
       await current.done
       if (!alive) return
       reveal(i)
