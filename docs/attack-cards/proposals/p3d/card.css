@@ -1,0 +1,30 @@
+@import "card-skin.css";
+
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 16px 40px; background: #eef1e6; color: #1b2350; font-family: "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif; word-break: keep-all; }
+main { max-width: 760px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 22px; }
+h2 { margin: 0; font-size: 16px; }
+main > p { margin: 0; color: #5e6480; font-size: 13px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #2f6bff; outline-offset: 4px; }
+
+.phone { position: relative; width: min(320px, 100%); height: 520px; margin: 16px auto 0; overflow: hidden; border: 6px solid #0b0e1f; border-radius: 34px; background: url(village-bg.jpg) center top / cover; box-sizing: content-box; }
+.hand { position: absolute; inset: auto 0 0; display: flex; gap: 10px; padding: 10px 12px 22px; overflow-x: auto; scrollbar-width: none; }
+.pick { flex: 0 0 90px; padding: 0; border: 0; background: none; transition: transform .15s ease-out; }
+.pick .card { aspect-ratio: 90 / 128; }
+.pick .info strong { font-size: 11px; }
+.pick:active { transform: scale(.97); }
+.bar { display: flex; align-items: center; justify-content: space-between; margin: 26px 0 14px; }
+.bar button { min-height: 38px; padding: 0 14px; border: 2px solid #b7c4b6; border-radius: 12px; background: #fffdf8; box-shadow: 0 3px 0 #b7c4b6; font-size: 13px; font-weight: 800; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 105px), 1fr)); gap: 18px 14px; }
+.grid--backs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 218px), 1fr)); }
+.grid button { justify-self: start; width: 100%; max-width: 144px; padding: 0; border: 0; background: none; }
+.grid--backs button { max-width: 272px; }
+section + section { margin-top: 30px; }
+section > h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 3px solid var(--c); font-size: 15px; }
+section > h3 .emblem { --deep: color-mix(in srgb, var(--c) 62%, #140f2b); --gold: #f3d58c; width: 26px; height: 26px; box-shadow: none; }
+section > h3 small { margin-left: auto; color: #5e6480; font-size: 12px; font-weight: 700; }
+.grid .sheen { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .pick { transition: none; } }

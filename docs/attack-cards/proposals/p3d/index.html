@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공격 카드</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@800;900&display=swap">
+<link rel="stylesheet" href="card.css">
+<main class="attack-card-skin">
+ <h1>공격 카드</h1>
+ <p>카드를 누른 뒤 옆으로 밀면 뒷면이 나와요.</p>
+ <div class="phone"><div class="hand" id="hand" aria-label="손패"></div></div>
+ <div class="bar">
+  <h2>전체 카드</h2>
+  <button type="button" id="turn" aria-pressed="false">뒷면 보기</button>
+ </div>
+ <div id="grid"></div>
+</main>
+<script src="cards-data.js"></script>
+<script src="card-skin.js"></script>
+<script src="card.js"></script>
+</html>

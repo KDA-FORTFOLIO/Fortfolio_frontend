@@ -8,6 +8,7 @@ import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './st
 import { ApiError, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getStocks, getVillage, getVillages, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
 import { enablePush, pushPermission, signOut } from '../push';
 import { artSector, serverCardKey } from './battle/art';
+import { animatePreviewUse, attackCardPreview, previewCard, previewCardPlaying, previewDeck, previewFace, snapshotPreviewHand, syncPreviewSelection } from './battle/card-preview.js';
 import { tutorialCheckpoint, tutorialVillage } from './tutorial.js';
 import waitPose from '../../prototypes/gudgun/fortfolio/img/pose-wait.png?url';
 import { playAttack } from './attack-fx/index.js';
@@ -24,7 +25,7 @@ const params = new URLSearchParams(location.search);
 const webview = params.get('webview') === '1' ||
   (!params.has('webview') && matchMedia('(max-width: 560px)').matches);
 const connectedAccount = params.get('demo') !== '1';
-const KEY = connectedAccount ? 'ff1203' : 'ff-game-prototype';
+const KEY = connectedAccount ? 'ff1203' : attackCardPreview ? 'ff-attack-card-preview' : 'ff-game-prototype';
 // 입장 화면에도 적용되도록 시작 전에 붙인다
 if(webview)document.documentElement.dataset.webview='';
 const lightModes={auto:'자동',day:'낮',night:'밤'};
@@ -113,6 +114,8 @@ function waitOnScreen(title,isCurrent=()=>true){
   if(loadingNotice===notice)loadingNotice=undefined;
  };
 }
+let previewOrigin;
+const previewBattle=()=>R.s==='battle'?raid:R.s==='ses'?ses:null;
 const villageNameKey = 'ff-village-name:' + nickname;
 let accountVillageName;
 if(connectedAccount)try{accountVillageName=localStorage.getItem(villageNameKey)}catch{}
@@ -795,6 +798,8 @@ if(connectedAccount)getMe().then(me=>{if(!iconChanged){profileIcon=me.icon;refre
 const CK=Object.keys(CARD);
 function hand(cards,sel,act,used={},serverCards){
  return globalThis.renderLearningHand(cards,sel,act,used,{esc,btn,ic,describe:c=>{
+  const face=act!=='selfuse'&&previewFace(c);
+  if(face)return face;
   const serverCard=serverCards?.find(card=>card.code===c);
   const key=serverCard?serverCardKey(c):c;
   const color=secColor(artSector[key]??'finance');
@@ -812,7 +817,7 @@ const needCards=()=>{
  if(!serverCards&&!cardsLoad&&!cardsError)loadCards().then(()=>{if(R.s==='self')draw()},()=>{cardsError=true;if(R.s==='self')draw()});
  return serverCards;
 };
-const cardName=c=>serverCards?.find(x=>x.code===c)?.name??CARD[c]?.[0]??'카드';
+const cardName=c=>serverCards?.find(x=>x.code===c)?.name??previewCard(c)?.card.name??CARD[c]?.[0]??'카드';
 async function selfTest(f){
  const res=await stressTest(f,held().map(h=>({symbol:STOCKS[h.k][4]??h.k,name:h.n,weight:h.v})));
  const by=new Map(res.impact_details.map(d=>[d.symbol,d])),row=k=>by.get(STOCKS[k][4]??k);
@@ -1042,7 +1047,7 @@ function startSes(id,resuming=false){const s=id==='p'?PRACTICE:STAGES.find(x=>x.
    .finally(()=>{if(stageCardsPending===pending)stageCardsPending=undefined;finishWaiting()});
   return;
  }
- const rest=CK.filter(c=>c!==s.best),seed=s.id==='p'?3:s.id;let cards=[s.best];if(connectedAccount)cards=serverDeal(s);else if(s.id==='p')cards=['chip','oil','rate','virus','china','ad'];else{for(let i=0;cards.length<6;i++){const c=rest[(seed*3+i)%rest.length];cards.push(c)}const at=seed%6;[cards[0],cards[at]]=[cards[at],cards[0]]}
+ const rest=CK.filter(c=>c!==s.best),seed=s.id==='p'?3:s.id;let cards=[s.best];if(connectedAccount)cards=serverDeal(s);else if(attackCardPreview)cards=previewDeck(s.best);else if(s.id==='p')cards=['chip','oil','rate','virus','china','ad'];else{for(let i=0;cards.length<6;i++){const c=rest[(seed*3+i)%rest.length];cards.push(c)}const at=seed%6;[cards[0],cards[at]]=[cards[at],cards[0]]}
  if(!cards.length){toast('사용할 카드가 없어요');return}
  let line=s.tip;if(s.id!=='p'&&!S.ch.includes(s.c)){S.ch.push(s.c);line=CH[s.c][1]}
  ses={s,cards,line,sel:null,card:null,phase:'pick',used:{},results:{},holdings:learningHoldings(s),id:++battleSession,attempt:0};
@@ -1156,7 +1161,8 @@ const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floo
 function newRaid(){
  const t=shuffle(RAID_NAMES.filter(n=>n!==raid?.s.t))[0],picks=shuffle(BASE.filter(c=>c!=='gk'&&STOCKS[c][1]!=='etf')).slice(0,3+Math.floor(Math.random()*4));
  const weights=r100(picks.map(()=>1+Math.random()*3)),s={id:'raid'+(++battleSession),t,hold:picks.map((c,i)=>[STOCKS[c][0],STOCKS[c][1],weights[i]])};
- return {s,holdings:learningHoldings(s),cards:shuffle(connectedAccount?serverCards.map(c=>c.code):CK).slice(0,6),phase:'scout',sel:null};
+ const cards=attackCardPreview?previewDeck():shuffle(connectedAccount?serverCards.map(c=>c.code):CK).slice(0,6);
+ return {s,holdings:learningHoldings(s),cards,phase:'scout',sel:null};
 }
 // GET /villages는 건물이 있는 다른 마을을 무작위로 20곳까지 줘요. 다 보면 새로 받아요
 let raidQueue=[];
@@ -1413,6 +1419,9 @@ function draw(keep) {
  const previousHand=$('.battle-hand-row'), handScroll=previousHand?.scrollLeft, activeCard=previousHand?.contains(document.activeElement)?document.activeElement.dataset.card:null;
  const mapScroll=$('.ff-adventure-scroll')?.scrollTop;
  const friendScroll=$('.ff-home-dialog .ff-dialog-body')?.scrollTop;
+ const previewRun=attackCardPreview?previewBattle():null;
+ const previewKey=previewRun?.phase==='pick'&&!R.quit?previewRun.sel:null;
+ const previousCards=attackCardPreview?snapshotPreviewHand(previousHand,previewKey):null;
  const previousPageScroll = $('.pg')?.scrollTop;
  const sheetSelector='.ff-sheet-full';
  const previousSheetScroll=$(sheetSelector)?.scrollTop;
@@ -1486,8 +1495,12 @@ function draw(keep) {
  const nextHand=$('.battle-hand-row');
  if(nextHand&&previousHand){nextHand.scrollLeft=handScroll;if(activeCard)nextHand.querySelector(`[data-card="${CSS.escape(activeCard)}"]`)?.focus({preventScroll:true})}
  if(nextHand&&R.s==='ses'&&(S.tut!=null||!previousHand||ses.sel))center(ses.sel||ses.cards.find(c=>!Object.hasOwn(ses.used,c)),!!previousHand);
- if(nextHand&&R.s==='battle')center(raid.sel||raid.cards[0],!!previousHand);
+ if(nextHand&&R.s==='battle'&&(!attackCardPreview||!previousHand))center(raid.sel||raid.cards[0],!!previousHand);
  if(nextHand&&R.s==='self'&&R.f)center(R.f,!!previousHand);
+ if(attackCardPreview){
+  syncPreviewSelection($('.battle-preview-host'),previewKey,{origin:previewOrigin,previousCards,onPlay:playRaisedCard});
+  previewOrigin=null;
+ }
  coach();
  placeLoadingNotice();
 
@@ -1558,6 +1571,12 @@ function toast(a,b=''){toastMsg=`<div class="toast" role="status"><span>${a}</sp
 // 모험을 하나 깰 때마다 시세가 조금 움직인다(시제품)
 function tick(){const k=Object.keys(S.done).length;BASE.forEach((c,i)=>{if(c==='gk'||live.has(c))return;const m=((i*7+k*5)%9-3.4)/100;S.px[c]=Math.max(100,Math.round(S.px[c]*(1+m)/100)*100)})}
 let quietHomeProgress=false;
+async function playRaisedCard(){
+ const run=previewBattle(),route=R;
+ if(run?.phase!=='pick'||!previewCard(run.sel)||R.quit)return;
+ if(!await animatePreviewUse()||route!==R||run!==previewBattle())return;
+ return R.s==='battle'?playRaid():playCard();
+}
 const A={
  vlight:mode=>{
   if(!Object.hasOwn(lightModes,mode))return;
@@ -1682,7 +1701,16 @@ fill:()=>{
  nav(S.tut!=null?{s:'home'}:{s:'order',c,done:{sell,first:!h,n,q,p,a,pl,cost:sell?h.a:undefined,left:ownedQty(c),avg:S.hold[c]?.a,growth}});
 },
 rename:()=>{S.name=NAMES[(NAMES.indexOf(S.name)+1)%NAMES.length];draw()},confok:()=>{const n=$('#nm').value.trim();if(n)S.name=n;const welcome=S.log.length<3;nav({s:'home'});toast(welcome?`${esc(S.name)}에 온 걸 환영해요`:'저장했어요')},
-pick:c=>{if(R.s==='battle'){if(raid?.phase!=='pick'||!raid.cards.includes(c))return;raid.sel=c}else if(R.s==='self'){if(R.hit)return;R.f=c}else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=9;}else return;draw()},selfuse:()=>{if(!R.f||R.fx||R.hit)return;const run=R,f=R.f;clearTimeout(timer);stopFx();R.fx=1;draw();
+
+pick:(c,button)=>{
+ if(previewCardPlaying())return;
+ if(R.s==='battle'){if(raid?.phase!=='pick'||!raid.cards.includes(c))return;raid.sel=c}
+ else if(R.s==='self'){if(R.hit)return;R.f=c}
+ else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!R.quit){ses.sel=c;if(ses.server)S.tut=9;}
+ else return;
+ if(button.matches('.attack-card-button'))previewOrigin={rect:button.getBoundingClientRect(),keyboard:button.matches(':focus-visible')};
+ draw();
+},selfuse:()=>{if(!R.f||R.fx||R.hit)return;const run=R,f=R.f;clearTimeout(timer);stopFx();R.fx=1;draw();
  // 실제 계정은 서버 결과가 와야 어느 건물이 얼마나 맞는지 알아서, 결과를 받은 뒤 연출을 돌려요
  const req=connectedAccount?selfTest(f):Promise.resolve();
  req.then(()=>{if(R!==run)return;const sc=connectedAccount?selfRun?.card:null;
@@ -1810,6 +1838,13 @@ document.addEventListener('keydown',e=>{
  }
  if(e.key==='Escape'&&S.tut==null){
   if($('.detp'))return A.detail();
+  const preview=$('.battle-preview-focus');
+  if(preview&&previewBattle()?.sel&&!previewCardPlaying()){
+   const run=previewBattle(),code=run.sel;
+   run.sel=null;draw();
+   $(`.battle-hand-row [data-card="${CSS.escape(code)}"]`)?.focus({preventScroll:true});
+   return;
+  }
   if($('.vinfo'))return mountedStreet?.clearInspect();
   A.close();
  }
@@ -1919,7 +1954,10 @@ function scheduleVillageLight(){
 refreshVillageLight();
 scheduleVillageLight();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVillageLight()});
-if(!connectedAccount&&S.began&&S.tut==null)R={s:'home'};
+if(attackCardPreview){
+ S.began=true;S.tut=null;raid=newRaid();R={s:'battle'};
+}
+else if(!connectedAccount&&S.began&&S.tut==null)R={s:'home'};
 else if(!connectedAccount&&S.tut!=null)resume();
 draw();
 }

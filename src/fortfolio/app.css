@@ -366,9 +366,59 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .server-hand .battle-hand-row.has-selection{padding-block:10px 8px}
 .server-hand .battle-card-symbol{font-size:12px}
 .server-hand .battle-card-symbol img{width:100%;height:100%;object-fit:cover;min-height:0}
+.battle-card-slot:has(> .attack-card-button){flex-basis:84px}
+.battle-card-slot--empty{flex-basis:70px;height:118px}
+.battle-hand-row .attack-card-button{
+ display:block;height:118px;padding:0;border:0;background:none;box-shadow:none;
+}
+.attack-card-button .attack-card-skin,.attack-card-button .holder{display:block;height:100%}
+.attack-card-button .card{height:100%}
+.attack-card-button .info strong,.battle-preview-return .info strong{font-size:8.5px;font-weight:750}
+.battle-hand-row .attack-card-button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.battle-preview-host{
+ position:absolute;inset:0;pointer-events:none;
+}
+.battle-preview-host:has(.stage[inert]){overflow:hidden}
+.battle-preview-return{position:absolute;z-index:4}
+.battle-preview-return .holder,.battle-preview-return .card{height:100%}
+.battle-preview-focus{
+ position:absolute;z-index:4;bottom:var(--preview-dock-bottom,156px);left:50%;translate:-50%;
+ width:min(126px,calc(100% - 48px));
+}
+.battle-preview-focus:has(.stage[inert]){z-index:2}
+.battle-preview-focus .stage{width:100%;pointer-events:auto}
+.battle-preview-focus .flipper{aspect-ratio:84 / 118}
+.battle-preview-focus .info strong{font-size:9px;font-weight:750}
+.battle-preview-focus .flipper:focus-visible{outline:2px solid var(--focus);outline-offset:5px}
+.battle-preview-focus .sheet{
+ inset:22cqw 4.5cqw 4.5cqw;gap:3px;padding:4px 5px;
+}
+.battle-preview-focus .sheet h3{font-size:11px}
+.battle-preview-focus .sheet h3::before,.battle-preview-focus .sheet h3::after{width:7cqw}
+.battle-preview-focus .sheet p{font-size:11px;line-height:1.38}
+.battle-preview-focus .glossary{gap:1px;padding:3px;font-size:10.5px;line-height:1.35}
+.battle-preview-focus .glossary dfn{font-size:11px}
+.battle-preview-screen-flash{position:absolute;z-index:4;inset:0;overflow:hidden;pointer-events:none}
+.battle-preview-screen-flash i{
+ position:absolute;translate:-50% -50%;opacity:0;
+ background:radial-gradient(circle,#fffdf2 8%,#ffefbd 38%,#ffe6a8dc 68%,#fff2d190 88%,#fff2d100);
+}
+.battle-preview-burst{
+ position:absolute;translate:-50% -50%;width:88px;height:88px;
+ opacity:0;border-radius:50%;border:1px solid #fff1c7;
+ background:radial-gradient(circle,#fffdf2 6%,#fff2c5 18%,#ffe2a14d 42%,transparent 66%);
+ box-shadow:0 0 12px #ffdd90,inset 0 0 10px #ffedbb;
+}
+.battle-preview-burst::before{content:"";position:absolute;inset:-12%;border:1px solid #ffedbb99;border-radius:50%}
+.battle-preview-burst::after{
+ content:"";position:absolute;inset:-60%;
+ background:repeating-conic-gradient(from 16deg,transparent 0deg,#fff9e5 2deg,transparent 5deg 45deg);
+ mask-image:radial-gradient(circle,transparent 8%,#000 22%,#0008 43%,transparent 68%);
+}
 
 .district-frame,.district-buildings{position:absolute;inset:0}
 .district-frame{transform-origin:50% 42%}
+.district-fountain-anchor{position:absolute;width:0;height:0;pointer-events:none}
 .ff .ff-street--district .ff-vt:focus-visible{outline:2px solid var(--focus)}
 
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

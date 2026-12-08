@@ -38,6 +38,12 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     const frame = root.querySelector('.district-frame');
     const layer = root.querySelector('.district-buildings');
     const canvas = root.querySelector('canvas');
+    const fountain = inspectBuildings ? document.createElement('span') : null;
+    if (fountain) {
+      fountain.className = 'district-fountain-anchor';
+      fountain.setAttribute('aria-hidden', 'true');
+      frame.append(fountain);
+    }
     let selectedId, camera;
     let current, zoom = 1, generation = 0, paintFrame = 0, damageUpdate = 0;
     async function paintCanvas(force = false) {
@@ -113,6 +119,10 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const plan = scene.layout(stocks, width, height, top, bottom,
         cash/(total+cash||1), true, seats?.map(value => value && zone(value)), cash, fountainCenter, projected, layout === 'launch', side, Boolean(seats));
       current = plan;
+      if (fountain && plan.fountain) {
+        fountain.style.left = `${plan.fountain.x}px`;
+        fountain.style.top = `${plan.fountain.y}px`;
+      }
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;
         const tagged = change != null && !piece;
