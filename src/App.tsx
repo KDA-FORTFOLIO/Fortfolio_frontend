@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ApiError, debugUser, getMe, getToken, logout } from './api'
+import { ApiError, debugUser, getMe, getToken } from './api'
+import { signOut } from './push'
 import EnterScreen, { Gate } from './EnterScreen'
 import Home, { type HomeView } from './fortfolio/Home'
 import './fortfolio/battle/battle.css'
@@ -85,7 +86,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
                 ) : (
                   <Gate pose="worry" title={<>서버에 연결하지<br />못했어요</>}>
                     <div className="row2" role="alert">
-                      <button type="button" className="ff-btn ff-btn--flat" onClick={logout}>로그아웃</button>
+                      <button type="button" className="ff-btn ff-btn--flat" onClick={signOut}>로그아웃</button>
                       <button type="button" className="ff-btn ff-btn--pri" onClick={() => setScreen('checking')}>다시 시도</button>
                     </div>
                   </Gate>
