@@ -1334,7 +1334,17 @@ function tutNext(){S.tut++;const t=TUT[S.tut];if(t&&t[0]!==R.s)R={s:t[0]};save()
 // 새로고침해도 튜토리얼은 하던 단계에서 이어간다
 function resume(){const t=S.tut;if(!TUT[t]){S.tut=null;S.began=true;R={s:'home'};return}
  const at=q=>TUT.findIndex(x=>x[1]===`[data-a="${q}"]`),use=at('use'),buying=t<at('play:p');
- if(TUT[t][0]==='ses'){startSes('p',true);if(t===use)ses.sel='chip';if(t>use){ses.card='chip';ses.result=learningResult(`p:${ses.id}:${++ses.attempt}`,PRACTICE,'chip',ses.holdings);ses.used.chip=-ses.result.villageReturnPercent;ses.phase=t>at('finish')?'end':'show'}return}
+ if(TUT[t][0]==='ses'){
+  startSes('p',true);
+  if(t===use)ses.sel='chip';
+  if(t>use){
+   ses.card='chip';
+   ses.result=ses.results.chip=learningResult(`p:${ses.id}:${++ses.attempt}`,PRACTICE,'chip',ses.holdings);
+   ses.used.chip=-ses.result.villageReturnPercent;
+   ses.phase=t>at('finish')?'end':'show';
+  }
+  return;
+ }
  R={s:TUT[t][0]};if(R.s==='stock'){R.c='gk';R.from=buying?'go:trade':'go:home';if(TUT[t][1].includes('fill')){R.o=buying?'buy':'sell';R.n=1}}}
 let guideFrame=0;
 function visibleGuideRect(el, ph, bounds){
