@@ -59,7 +59,7 @@ export const CARD_FX = {
   drug: 'flood',        // 약값 인하 (반도체 골짜기 패에서 6개가 겹치지 않게)
   fx: TYPE_FX.fx, order: TYPE_FX.cycle,
 };
-// 서버 카드 48장(최종 덱, 2026-12-08)은 사건 내용에 맞춰 연출을 한 장씩 정했어요. 카드 그림·색(art.ts)과는 따로예요.
+// 서버 카드 46장(최종 덱, 2026-12-08. 김정일 사망·이집트 시위는 빠짐)은 사건 내용에 맞춰 연출을 한 장씩 정했어요. 카드 그림·색(art.ts)과는 따로예요.
 //   지진: 금융 시스템·땅이 무너진 사건   미사일: 전쟁·테러·북한   홍수: 금리가 차오름   불: 유가·과열·거품이 타 버림
 //   번개: 갑자기 내리친 기술·정치 충격   태풍: 중국·무역에서 몰려온 바람   가스: 감염병   돈다발: 환율·외국인 돈이 빠져나감
 //   쇠사슬: 규제·제재·정책이 발을 묶음
@@ -67,16 +67,14 @@ export const CODE_FX = {
   // 지진 (7)
   financial_crisis: 'quake', subprime_2007: 'quake', bear_stearns_funds_2007: 'quake', svb_collapse: 'quake',
   card_crisis: 'quake', pf_credit_crunch: 'quake', tohoku_quake: 'quake',
-  // 미사일 (6)
-  war_outbreak: 'missile', sept11: 'missile', mideast_missile_2006: 'missile', iran_israel_2024: 'missile',
-  kim_jongil_death_2011: 'missile', fire_and_fury_2017: 'missile',
+  // 미사일 (5)
+  war_outbreak: 'missile', sept11: 'missile', mideast_missile_2006: 'missile', iran_israel_2024: 'missile', fire_and_fury_2017: 'missile',
   // 홍수 (4)
   tightening_shock: 'flood', taper_tantrum: 'flood', higher_for_longer_2023: 'flood', fed_tightening_2018: 'flood',
-  // 불 (4)
-  arab_spring_2011: 'fire', dotcom_crash: 'fire', ai_bubble_fear_2025: 'fire', retail_frenzy_2021: 'fire',
-  // 번개 (6)
-  volatility_shock_2018: 'lightning', memory_winter: 'lightning', midterm_ai_rout_2026: 'lightning',
-  note7_turmoil_2016: 'lightning', brexit_vote: 'lightning', us_election_2020: 'lightning',
+  // 불 (4): AI 거품이 타오르다 꺼지는 두 장(AI 거품 우려·중간선거 주간 AI 폭락)을 함께 불로
+  dotcom_crash: 'fire', ai_bubble_fear_2025: 'fire', midterm_ai_rout_2026: 'fire', retail_frenzy_2021: 'fire',
+  // 번개 (5)
+  volatility_shock_2018: 'lightning', memory_winter: 'lightning', note7_turmoil_2016: 'lightning', brexit_vote: 'lightning', us_election_2020: 'lightning',
   // 태풍 (5)
   china_shock_2004: 'typhoon', shanghai_crash_2007: 'typhoon', china_crash_2016: 'typhoon', trade_war: 'typhoon', trade_talks_2019: 'typhoon',
   // 가스 (4)
