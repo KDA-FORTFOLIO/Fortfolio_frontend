@@ -210,19 +210,29 @@ export interface AttackDetails {
   }[]
   baseline_pct?: number             // 같은 카드의 평균 마을 피해(기준선). "평균보다 얼마나 더 맞았나" 표시용
 }
+// 공격에 낸 카드 한 장. 마을이 시장 평균보다 더 빠지면 star예요.
+export interface AttackCardResult extends AttackDetails {
+  play_order: number
+  weighted_return_pct: Decimal
+  market_return_pct: Decimal
+  star: boolean
+}
 export interface AttackResult {
   id: string
   defender_id: string
   weighted_return_pct: Decimal
   equal_weight_return_pct: Decimal
-  won: boolean
+  destruction_pct: Decimal
+  stars: number
+  fee: Decimal
   reward: Decimal
-  card_results: AttackDetails[]
+  loss: Decimal
+  card_results: AttackCardResult[]
 }
 export interface ReceivedAttack {
   id: string
   attacker_id: string
-  card_name: string
+  card_names: string[]
   weighted_return_pct: Decimal
   attacked_at: string
   attacker_icon: string | null
@@ -255,7 +265,7 @@ export const getGameCards = () => api<GameCard[]>('/cards')
 // Without q: 20 random villages. With q: nicknames containing q.
 export const getVillages = (q = '') =>
   api<{ owner_id: string; buildings: number }[]>('/villages' + (q ? '?q=' + encodeURIComponent(q) : ''))
-// The 6 cards the server dealt for my next attack; the same until an attack uses them.
+// The 8 cards the server dealt for my next attack; the same until an attack uses them.
 export const getHand = () => api<GameCard[]>('/hand/me')
 // Plays one card on any holdings (weights are relative). Saves nothing; asset_group is a KRICS group code for unmodeled symbols.
 export const stressTest = (card_code: string, holdings: { symbol: string; name: string; weight: number; asset_group?: string }[]) =>
@@ -263,8 +273,21 @@ export const stressTest = (card_code: string, holdings: { symbol: string; name: 
 export const getVillage = (id: string) => api<Portfolio>('/villages/' + encodeURIComponent(id))
 export const getReceivedAttacks = () => api<ReceivedAttack[]>('/attacks/received')
 export const getAttack = (id: string) => api<AttackResult>('/attacks/' + encodeURIComponent(id))
-export const submitAttack = (defender_id: string, card_code: string) =>
-  api<AttackResult>('/attacks', { method: 'POST', body: JSON.stringify({ defender_id, card_code }) })
+// An attack plays three different cards from my hand, in order, and uses the hand up.
+export const submitAttack = (defender_id: string, card_codes: string[]) =>
+  api<AttackResult>('/attacks', { method: 'POST', body: JSON.stringify({ defender_id, card_codes }) })
+// Learning mode: NPC villages with my best stars. An attack plays three hand cards like PvP; only new stars pay, with no fee.
+export type Quest = {
+  code: string; title: string; chapter: number; star_reward: Decimal; stars: number
+  holdings: { symbol: string; name: string; weight: number }[]
+}
+export type QuestAttack = {
+  quest: Quest; stars: number; reward: Decimal; cash_balance: Decimal
+  weighted_return_pct: Decimal; destruction_pct: Decimal; card_results: AttackCardResult[]
+}
+export const getQuests = () => api<Quest[]>('/quests')
+export const attackQuest = (code: string, card_codes: string[]) =>
+  api<QuestAttack>(`/quests/${encodeURIComponent(code)}/attack`, { method: 'POST', body: JSON.stringify({ card_codes }) })
 export const getTutorial = () => api<TutorialState>('/tutorial')
 export const advanceTutorial = (step: 'start' | 'buy' | 'sell') =>
   api<TutorialState>('/tutorial/' + step, { method: 'POST' })

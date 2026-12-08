@@ -2,7 +2,7 @@
 export const MIN_ZOOM = .65;
 const MAX_ZOOM = 2.5;
 
-export function mountHomeCamera(root, frame, signal, update, onZoomEnd, fixed = false) {
+export function mountHomeCamera(root, frame, signal, update, onZoomEnd) {
   const pointers = new Map();
   let zoom = 1, x = 0, y = 0, moved = false, wheelEnd;
   const options = {signal};
@@ -43,7 +43,6 @@ export function mountHomeCamera(root, frame, signal, update, onZoomEnd, fixed = 
     moved = true;
     if (!frame.hasPointerCapture(event.pointerId)) frame.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, next);
-    if (fixed) return;
 
     const {scale} = local(0, 0);
     if (pointers.size === 2) {
@@ -66,14 +65,14 @@ export function mountHomeCamera(root, frame, signal, update, onZoomEnd, fixed = 
       const pinching = pointers.size === 2;
       if (!pointers.delete(event.pointerId)) return;
       if (type !== 'pointerup') moved = true;
-      if (pinching && !fixed) onZoomEnd();
+      if (pinching) onZoomEnd();
     }, options);
   }
   frame.addEventListener('click', event => {
     if (moved && event.detail) event.stopPropagation();
   }, options);
   root.addEventListener('wheel', event => {
-    if (fixed || event.target.closest('.vmembers')) return;
+    if (event.target.closest('.vmembers')) return;
     event.preventDefault();
     const mid = local(event.clientX, event.clientY);
     zoomTo(zoom * Math.exp(-event.deltaY * (event.ctrlKey ? .01 : .0015)), mid.x, mid.y);
@@ -81,8 +80,23 @@ export function mountHomeCamera(root, frame, signal, update, onZoomEnd, fixed = 
     wheelEnd = setTimeout(onZoomEnd, 160);
   }, {signal, passive: false});
 
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let gliding;
+
   return {
     get state() { return {zoom, x, y}; },
+    // 가려진 곳이 보이도록 지도를 (dx, dy)만큼 부드럽게 옮겨요. 여백이 허락한 만큼만 움직이고 그 값을 돌려줘요.
+    reveal(dx, dy) {
+      if (!dx && !dy) return [0, 0];
+      const fromX = x, fromY = y;
+      clearTimeout(gliding);
+      if (!still()) frame.style.transition = 'transform .28s ease-out';
+      x += dx;
+      y += dy;
+      apply();
+      gliding = setTimeout(() => { frame.style.transition = ''; }, 300);
+      return [x - fromX, y - fromY];
+    },
     fit() {
       zoom = 1;
       x = y = 0;

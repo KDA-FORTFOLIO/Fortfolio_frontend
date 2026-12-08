@@ -50,9 +50,22 @@ async function enter(page) {
   await page.goto(base + '/?demo=1');
 }
 
+// 올라온 카드를 손가락으로 위로 밀어 써요.
+async function swipeCard(page) {
+  const card = page.locator('.battle-preview-focus .flipper');
+  await card.evaluate(node => Promise.all(node.closest('.stage').getAnimations().map(animation => animation.finished)));
+  const {x, y, width, height} = await card.boundingBox();
+  const at = {x: x + width / 2, y: y + height / 2};
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: points});
+  await touch('touchStart', at);
+  for (let step = 1; step <= 6; step++) await touch('touchMove', {x: at.x, y: at.y - 15 * step});
+  await touch('touchEnd');
+  await cdp.detach();
+}
 async function playCard(page, id) {
   await tap(page, 'pick:' + id);
-  await tap(page, 'use');
+  await swipeCard(page);
 }
 async function assertResult(page, states, frameKinds, normalImage) {
   await page.locator('.ses:is([data-phase="show"],[data-phase="end"])').waitFor();
@@ -71,36 +84,26 @@ async function assertResult(page, states, frameKinds, normalImage) {
   return end;
 }
 
-async function checkFixedHomeCamera(context, page) {
+async function checkHomeCamera(context, page) {
   const home = page.locator('.ff-street--home');
   const frame = home.locator('.district-frame');
-  const picture = frame.locator('canvas').first();
-  const resolution = () => picture.evaluate(canvas => canvas.width);
-  const originalWidth = await resolution();
-  const transform = await frame.evaluate(node => node.style.transform);
+  const scale = () => frame.evaluate(node => new DOMMatrixReadOnly(getComputedStyle(node).transform).a);
   const {x, y, width, height} = await building(page, 'ss').boundingBox();
   const center = {x: x + width / 2, y: y + height / 2};
   const cdp = await context.newCDPSession(page);
   const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: points});
   const pair = spread => [-spread, spread].map((dx, id) => ({x: center.x + dx, y: center.y, id}));
 
-  await touch('touchStart', ...pair(20));
-  await touch('touchMove', ...pair(40));
+  // 두 손가락을 오므리면 마을이 작아지고, 건물은 눌리지 않아요.
+  await touch('touchStart', ...pair(60));
+  await touch('touchMove', ...pair(30));
   await touch('touchEnd');
-  assert.equal(await resolution(), originalWidth);
-  assert.equal(await frame.evaluate(node => node.style.transform), transform);
+  assert.ok(await scale() < .9);
   assert.equal(await home.locator('[aria-pressed="true"]').count(), 0);
 
-  await touch('touchStart', {...center, id: 0});
-  await touch('touchMove', {...center, x: center.x + 18, y: center.y + 12, id: 0});
-  await touch('touchEnd');
-  assert.equal(await frame.evaluate(node => node.style.transform), transform);
-  assert.equal(await home.locator('[aria-pressed="true"]').count(), 0);
-
-  await page.touchscreen.tap(center.x, center.y);
+  const small = await building(page, 'ss').boundingBox();
+  await page.touchscreen.tap(small.x + small.width / 2, small.y + small.height / 2);
   assert.deepEqual(await home.locator('[aria-pressed="true"]').evaluateAll(nodes => nodes.map(n => n.dataset.k)), ['ss']);
-  assert.equal(await frame.evaluate(node => node.style.transform), transform);
-  assert.equal(await resolution(), originalWidth);
   await home.getByRole('region', {name: '정보기술 종목'}).waitFor();
   await cdp.detach();
 }
@@ -112,6 +115,7 @@ try {
   const gameExit = inAppPage.getByRole('button', {name: '게임 종료', exact: true});
   const ended = inAppPage.getByRole('heading', {name: '게임을 종료했어요'});
   async function endGame() {
+    await inAppPage.getByRole('button', {name: '메뉴', exact: true}).tap();
     await gameExit.tap();
     await inAppPage.getByRole('dialog').getByRole('button', {name: '종료', exact: true}).tap();
     await ended.waitFor();
@@ -138,7 +142,6 @@ try {
   await sceneReady(inAppPage, 'home');
   assert.equal(await inAppPage.locator('.ff-host').count(), 0);
   const homeLedger = await ledger(inAppPage);
-  await tap(inAppPage, 'go:acct');
   await endGame();
   assert.deepEqual(await ledger(inAppPage), homeLedger);
   await reopen();
@@ -171,7 +174,7 @@ try {
     await page.getByRole('button', {name: '내 자산'}).tap();
     await sceneReady(page, 'home');
 
-    await checkFixedHomeCamera(context, page);
+    await checkHomeCamera(context, page);
 
     await tap(page, 'go:map');
     const map = page.locator('.ff-adventure-map');
@@ -261,11 +264,13 @@ try {
     await page.getByRole('button', {name: '스트레스 테스트', exact: true}).tap();
     await sceneReady(page, 'self');
     assert.equal(await building(page, 'ss').getAttribute('data-site'), homeSite);
-    assert.equal(await page.locator('.tst .battle-hand-row .battle-card-symbol svg').count(), 6);
-    assert.equal(await page.locator('.tst .grid6, .tst .battle-card-symbol img').count(), 0);
-    await tap(page, 'pick:chip');
-    assert.equal(await page.locator('.tst [data-card=chip]').getAttribute('aria-pressed'), 'true');
-    await tap(page, 'selfuse');
+    // 스트레스 테스트도 승인된 카드 그림만 쓰고, 옛 '사용' 단추는 없어요.
+    // 알림에서 오면 맞았던 카드가 미리 올라와 있어 손패에는 빈자리가 하나 있어요.
+    assert.equal(await page.locator('.tst .battle-hand-row .battle-card-slot').count(), 6);
+    assert.equal(await page.locator('.tst .battle-hand-row .attack-card-button, .tst .battle-preview-focus').count(), 6);
+    assert.equal(await page.locator('.tst .battle-card-symbol, .tst .battle-use').count(), 0);
+    if (await page.locator('.tst [data-lifted-card="chip"]').count()) await swipeCard(page);
+    else await playCard(page, 'chip');
     await sceneReady(page, 'self');
     await page.locator('.ff-street--self [data-k=ss][data-damage=severe]').waitFor();
     await page.getByRole('button', {name: '마을로', exact: true}).tap();
@@ -277,7 +282,7 @@ try {
     assert.equal(await page.locator('.ff-market-modal input').count(), 0);
     await tap(page, 'kind:it');
     await tap(page, 'quick:buy:ss');
-    await page.getByRole('dialog', {name: '삼성전자 매수'}).waitFor();
+    await page.getByRole('dialog', {name: '삼성전자', exact: true}).waitFor();
     await tap(page, 'fill');
     await page.getByRole('heading', {name: '증축 완료'}).waitFor();
     await tap(page, 'finishOrder');
@@ -329,7 +334,8 @@ try {
   for (const action of ['go:map', 'play:p']) await tutorialTap(action);
   await sceneReady(page, 'battle');
   await advance();
-  for (const action of ['pick:chip', 'use']) await tutorialTap(action);
+  await tutorialTap('pick:chip');
+  await swipeCard(page);
   await assertResult(page, ['severe', 'normal'], ['damage-png', 'atlas']);
   await page.reload();
   await sceneReady(page, 'battle');

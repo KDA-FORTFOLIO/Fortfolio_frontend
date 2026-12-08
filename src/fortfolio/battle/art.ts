@@ -1,19 +1,5 @@
-import type { GameCard } from '../../api'
-import ad from '../../../prototypes/gudgun/fortfolio/img/cards/ad.png'
-import chip from '../../../prototypes/gudgun/fortfolio/img/cards/chip.png'
-import china from '../../../prototypes/gudgun/fortfolio/img/cards/china.png'
-import crisis from '../../../prototypes/gudgun/fortfolio/img/cards/crisis.png'
-import drug from '../../../prototypes/gudgun/fortfolio/img/cards/drug.png'
-import fx from '../../../prototypes/gudgun/fortfolio/img/cards/fx.png'
-import oil from '../../../prototypes/gudgun/fortfolio/img/cards/oil.png'
-import order from '../../../prototypes/gudgun/fortfolio/img/cards/order.png'
-import rate from '../../../prototypes/gudgun/fortfolio/img/cards/rate.png'
-import virus from '../../../prototypes/gudgun/fortfolio/img/cards/virus.png'
-
-export const learningCardArt = { ad, chip, china, crisis, drug, fx, oil, order, rate, virus }
-
-// Each of the server's 48 cards borrows the learning art closest to its event; the art key also picks the card color.
-const artCards: Record<keyof typeof learningCardArt, string[]> = {
+// 공격 연출(attack-fx)과 스테이지 손패가 쓰는 사건 갈래예요. 카드 그림은 card-preview.js의 46장이에요.
+const eventCards: Record<string, string[]> = {
   rate: ['tightening_shock', 'taper_tantrum', 'higher_for_longer_2023', 'fed_tightening_2018', 'volatility_shock_2018', 'emerging_selloff_2006'],
   crisis: ['financial_crisis', 'us_downgrade', 'svb_collapse', 'card_crisis', 'subprime_2007', 'bear_stearns_funds_2007',
     'euro_debt_2010', 'euro_debt_2011', 'euro_debt_2012', 'pf_credit_crunch', 'brexit_vote', 'sept11', 'kim_jongil_death_2011',
@@ -25,29 +11,7 @@ const artCards: Record<keyof typeof learningCardArt, string[]> = {
   china: ['china_shock_2004', 'shanghai_crash_2007', 'china_crash_2016', 'china_tightening_2010', 'trade_war', 'trade_talks_2019'],
   order: ['tariff_shock_2025', 'tohoku_quake'],
   ad: ['retail_frenzy_2021'],
-  drug: [],
 }
-const artKey = Object.fromEntries(Object.entries(artCards).flatMap(([key, codes]) =>
-  codes.map(code => [code, key as keyof typeof learningCardArt])))
-export const serverCardKey = (code: string) => artKey[code]
-
-// The art key also gives the card its color (a village sector) and its type label.
-export const artSector = {
-  chip: 'it', oil: 'energy', rate: 'finance', fx: 'finance', crisis: 'finance', virus: 'health',
-  china: 'materials', ad: 'media', drug: 'health', order: 'industrial',
-} as const satisfies Record<keyof typeof learningCardArt, string>
-export const artType: Record<keyof typeof learningCardArt, string> = {
-  rate: '금리', crisis: '금융 불안', virus: '감염병', oil: '유가·전쟁', fx: '환율',
-  chip: '반도체·기술', china: '중국·무역', order: '공급망', ad: '소비 위축', drug: '제약',
-}
-
-export function serverCardArt(code: string) {
-  const key = serverCardKey(code)
-  return key && learningCardArt[key]
-}
-
-export const cardType = (card?: GameCard) => {
-  const key = card && serverCardKey(card.code)
-  return key ? artType[key] : '유형 미확인'
-}
-export const cardLabel = (card?: GameCard) => card ? `${card.name} · ${cardType(card)}` : '카드 정보 없음'
+const eventKey = Object.fromEntries(Object.entries(eventCards).flatMap(([key, codes]) =>
+  codes.map(code => [code, key])))
+export const serverCardKey = (code: string): string | undefined => eventKey[code]

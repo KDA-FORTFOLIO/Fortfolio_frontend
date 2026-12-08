@@ -15,8 +15,20 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="FortFolio" />
     <title>FortFolio</title>
+    <!-- iOS 26부터 홈 화면에 설치한 웹앱은 상태바 아래가 흐려져요. 맨 위에 색을 가진 고정 띠(10px 초과, 전체 폭)가
+         있으면 흐림 대신 그 색으로 채워요. 글자 모양으로만 칠해서 화면에는 보이지 않아요. -->
+    <style>
+      #ios-top-edge { display: none; }
+      @media (display-mode: standalone) {
+        #ios-top-edge {
+          display: block; position: fixed; top: 0; right: 0; left: 0; height: 11px; z-index: 2147483647; pointer-events: none;
+          background-color: #ffffff; -webkit-background-clip: text; background-clip: text;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="ios-top-edge" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

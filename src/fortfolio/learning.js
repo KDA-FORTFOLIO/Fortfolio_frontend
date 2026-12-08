@@ -1,5 +1,4 @@
-import { stressTest } from '../api.ts';
-import { STOCKS, impact, total } from './data.js';
+import { impact, total } from './data.js';
 import { damageState } from './street/layout.js';
 import { sampleHoldings } from './street/sample.js';
 
@@ -21,44 +20,79 @@ export function learningResult(attemptId, stage, cardId, holdings) {
   });
 }
 
-// 실제 계정: 서버 카드를 같은 마을에 서버에서 적용해요(저장 없음). KODEX 200처럼 모델이 없는 종목은 시장 평균으로 계산돼요.
-const CODES = { ...Object.fromEntries(Object.values(STOCKS).map(([name, , , , code]) => [name, code])), 삼성전기: '009150' };
-// A real attack (POST /attacks) on another player's village, in the same shape as the results above.
-export function attackServerResult(stage, cardId, holdings, attack) {
-  const rows = attack.card_results[0]?.impact_details ?? [];
-  const bySymbol = new Map(rows.map(row => [row.symbol, row]));
-  const buildings = holdings.map(({ id }) => {
-    const returnPercent = (bySymbol.get(id)?.impact_pct ?? 0) * 100;
-    return Object.freeze({ id, returnPercent, fromStage: 'normal', toStage: damageState(-returnPercent) });
-  });
-  return Object.freeze({
-    source: 'attack',
-    attemptId: attack.id,
-    targetId: String(stage.id),
-    cardId,
-    villageReturnPercent: Number(attack.weighted_return_pct) * 100,
-    buildings: Object.freeze(buildings),
-    details: rows,
-    won: attack.won,
-    reward: Number(attack.reward),
+// 전투·모험은 카드를 한 장 낼 때마다 피해를 더해 가며 보여 줘요. 한 건물의 피해는 100%를 넘지 않아요.
+export function stack(holdings, plays) {
+  const total = new Map(holdings.map(({ id }) => [id, 0]));
+  return plays.map(({ card, hit }) => {
+    const targets = holdings.map(({ id }) => ({ id, loss: -(hit.get(id) ?? 0) }));
+    const buildings = holdings.map(({ id }) => {
+      const returnPercent = Math.max(-100, total.get(id) + (hit.get(id) ?? 0));
+      total.set(id, returnPercent);
+      return Object.freeze({ id, returnPercent, fromStage: 'normal', toStage: damageState(-returnPercent) });
+    });
+    return { card, targets, buildings };
   });
 }
 
-export async function learningServerResult(attemptId, stage, cardId, holdings) {
-  const run = await stressTest(cardId, holdings.map(({ id, name, value }) => ({ symbol: CODES[name] ?? id, name, weight: value })));
-  const byName = new Map(run.impact_details.map(row => [row.name, row]));
-  const details = holdings.map(({ name, value }) => ({ name, weight: value, ...byName.get(name) }));
-  const buildings = holdings.map(({ id, name }) => {
-    const returnPercent = (byName.get(name)?.impact_pct ?? 0) * 100;
-    return Object.freeze({ id, returnPercent, fromStage: 'normal', toStage: damageState(-returnPercent) });
-  });
-  return Object.freeze({
-    source: 'server',
-    attemptId,
+// 낸 카드 한 장의 영향. 첫째·둘째 장은 저장·정산이 없는 stress-test로 먼저 보여 줘요(서버 공격과 같은 계산이에요).
+export function serverPlay(card, result) {
+  return {
+    card,
+    change: Number(result.weighted_return_pct) * 100,
+    hit: new Map(result.impact_details.map(row => [row.symbol, row.impact_pct * 100])),
+  };
+}
+export function practicePlay(stage, card, holdings, order) {
+  const play = learningResult(`${stage.id}:${order}`, stage, card, holdings);
+  return { card, change: play.villageReturnPercent, hit: new Map(play.buildings.map(b => [b.id, b.returnPercent])) };
+}
+
+// 서버가 기록한 3장 공격(POST /attacks, POST /quests/{code}/attack)을 화면에서 쓰는 모양으로 바꿔요.
+function serverResult(stage, holdings, run) {
+  const results = [...run.card_results].sort((a, b) => a.play_order - b.play_order);
+  const steps = stack(holdings, results.map(result => ({
+    card: result.card_code,
+    hit: new Map(result.impact_details.map(row => [row.symbol, row.impact_pct * 100])),
+  })));
+  return {
     targetId: String(stage.id),
-    cardId,
-    villageReturnPercent: Number(run.weighted_return_pct) * 100,
-    buildings: Object.freeze(buildings),
-    details,
+    villageReturnPercent: Math.max(-100, Number(run.weighted_return_pct) * 100),
+    buildings: Object.freeze(steps.at(-1).buildings),
+    steps,
+    cards: results.map(result => ({
+      card: result.card_code,
+      change: Number(result.weighted_return_pct) * 100,
+      market: Number(result.market_return_pct) * 100,
+      star: result.star,
+      rows: result.impact_details.map(row => ({ name: row.name, change: row.impact_pct * 100 })),
+    })),
+    stars: run.stars,
+    reward: Number(run.reward),
+  };
+}
+export const attackServerResult = (stage, holdings, attack) =>
+  Object.freeze({ ...serverResult(stage, holdings, attack), source: 'attack', attemptId: attack.id, fee: Number(attack.fee) });
+export const questServerResult = (stage, holdings, run) =>
+  Object.freeze({ ...serverResult(stage, holdings, run), source: 'quest', attemptId: run.quest.code, best: run.quest.stars });
+
+// 체험 모드 전투: 같은 3장 규칙을 교육용 영향표로 계산해요.
+export function practiceRaidResult(stage, cards, holdings) {
+  const plays = cards.map((card, i) => learningResult(`${stage.id}:${i}`, stage, card, holdings));
+  const steps = stack(holdings, plays.map((play, i) => ({
+    card: cards[i],
+    hit: new Map(play.buildings.map(b => [b.id, b.returnPercent])),
+  })));
+  return Object.freeze({
+    source: 'education',
+    attemptId: String(stage.id),
+    targetId: String(stage.id),
+    villageReturnPercent: Math.max(-100, plays.reduce((sum, play) => sum + play.villageReturnPercent, 0)),
+    buildings: Object.freeze(steps.at(-1).buildings),
+    steps,
+    cards: plays.map((play, i) => ({
+      card: cards[i],
+      change: play.villageReturnPercent,
+      rows: holdings.map(({ name }, at) => ({ name, change: play.buildings[at].returnPercent })),
+    })),
   });
 }

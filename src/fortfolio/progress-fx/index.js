@@ -2,13 +2,13 @@
 // 개별 건물의 레벨 변화는 주문 결과에서 처리해요.
 import './progress.css';
 
-// 티어 순서(낮은 → 높은). 시제품의 '영웅'과 서버의 '마스터'를 같은 칸으로 봐요
-const ORDER = ['브론즈', '실버', '골드', '플래티넘', '다이아몬드', '마스터'];
-const rankOf = label => (label === '영웅' ? 5 : ORDER.indexOf(label));
+// 티어 순서(낮은 → 높은). 예전에 '마스터'로 저장한 기록은 영웅과 같은 칸이에요.
+const ORDER = ['브론즈', '실버', '골드', '플래티넘', '다이아몬드', '영웅'];
+const rankOf = label => ORDER.indexOf(label === '마스터' ? '영웅' : label);
 const COLOR = {
   브론즈: ['#f3c29a', '#c47a45', '#7d4520'], 실버: ['#ffffff', '#c3ccd8', '#7c8798'],
   골드: ['#fff3b0', '#f5b93a', '#b06d0a'], 플래티넘: ['#e9fffb', '#7fdcd0', '#2c8f86'],
-  다이아몬드: ['#eef5ff', '#8fb6ff', '#3f5fd6'], 마스터: ['#fbe9ff', '#d58bff', '#7a2fb8'], 영웅: ['#fbe9ff', '#d58bff', '#7a2fb8'],
+  다이아몬드: ['#eef5ff', '#8fb6ff', '#3f5fd6'], 영웅: ['#fbe9ff', '#d58bff', '#7a2fb8'],
 };
 const COOLDOWN = 60_000;     // 시세가 경계에서 오르내릴 때 같은 연출이 반복되지 않게, 1분 안에 또 바뀌면 조용히 반영해요
 

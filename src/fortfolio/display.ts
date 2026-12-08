@@ -33,18 +33,47 @@ const tierMarks: Record<string, string> = {
   골드: 'm12 5 2 5 5 .4-4 3.3 1.3 5-4.3-2.8-4.3 2.8 1.3-5-4-3.3 5-.4z',
   플래티넘: 'm12 5 5.5 3.2v7.6L12 19l-5.5-3.2V8.2z|M9.5 12h5m-2.5-2.5v5',
   다이아몬드: 'm5 10 3-4h8l3 4-7 8z|M5 10h14m-9 0 2 8 2-8',
-  영웅: 'm13 5-7 8h5l-1 6 8-9h-6z',
-  마스터: I.crown,
+  영웅: I.crown,
 }
 
-function tierEmblem(tier: string) {
-  const mark = Object.hasOwn(tierMarks, tier) ? tierMarks[tier] : tierMarks.브론즈
-  return `<svg class="ff-tier-emblem" viewBox="0 0 48 52" aria-hidden="true">
-    <path class="ff-tier-ribbon" d="m15 35-3 14 12-5 12 5-3-14z"/>
-    <path class="ff-tier-frame" d="M24 3 43 9v15c0 10-8 16-19 21C13 40 5 34 5 24V9z"/>
-    <path class="ff-tier-face" d="m24 7 15 5v12c0 8-6 13-15 17-9-4-15-9-15-17V12z"/>
-    <path class="ff-tier-shine" d="m11 13 13-4 11 4c-8 0-15 5-24 15z"/>
-    <g class="ff-tier-mark" transform="translate(7.8 7.8) scale(1.35)">${mark.split('|').map(path => `<path d="${path}"/>`).join('')}</g>
+// 티어가 오를수록 문장이 커지고 장식이 늘어요: 방패 → 어깨 날 → 장식 → 날개 → 큰 날개와 보석 → 후광과 왕관(영웅).
+// 왼쪽 반만 그리고 거울처럼 뒤집어 좌우를 맞춰요.
+const mirrored = (paths: string) => `${paths}<g transform="matrix(-1 0 0 1 120 0)">${paths}</g>`
+const feather = (d: string, className = 'ff-tier-wing') => `<path class="${className}" d="${d}"/>`
+const wingTop = feather('M40 34 4 6l7 24 27 18z')
+const wingHigh = feather('M40 40 2 28l13 18 23 10z')
+const wingMid = feather('M40 50 7 51l15 13 20 3z', 'ff-tier-wing ff-tier-wing--hi')
+const wingLow = feather('M42 61 18 72l17 7 13-7z')
+const blade = feather('M36 30 20 22l6 22 10 6z')
+const bladeLow = feather('M36 48 22 54l8 12 12 0z', 'ff-tier-wing ff-tier-wing--hi')
+const gem = (x: number, y: number, r: number) => `<path class="ff-tier-gem" d="M${x} ${y - r}l${r * .8} ${r}-${r * .8} ${r}-${r * .8}-${r}z"/>`
+
+const tierOrnaments = [
+  { size: .7, back: '', front: '' },
+  { size: .76, back: mirrored(blade), front: '' },
+  { size: .82, back: mirrored(blade + bladeLow), front: `<path class="ff-tier-crest" d="M45 25 43 9l10 8 7-13 7 13 10-8-2 16z"/>` },
+  { size: .88, back: mirrored(wingHigh + wingMid), front: `<path class="ff-tier-crest" d="M45 25 41 8l11 7 8-14 8 14 11-7-4 17z"/>${gem(60, 17, 6)}` },
+  { size: .94, back: mirrored(wingTop + wingHigh + wingMid), front: `<path class="ff-tier-crest" d="M42 27 38 9l13 8 9-16 9 16 13-8-4 18z"/>${gem(60, 17, 9)}<path class="ff-tier-crest" d="M60 100 49 79h22z"/>` },
+  { size: 1, back: `<circle class="ff-tier-halo" cx="60" cy="48" r="47"/><path class="ff-tier-rays" d="M60 1v10M22 14l9 9M98 14l-9 9M10 76l12-5M110 76l-12-5M30 96l7-10M90 96l-7-10"/>` + mirrored(wingTop + wingHigh + wingMid + wingLow + feather('M44 28 24 2l2 24 14 14z', 'ff-tier-wing ff-tier-wing--hi')), front: `<path class="ff-tier-crown" d="M37 29 33 3l15 13L60 0l12 16 15-13-4 26z"/>${gem(60, 17, 10)}${gem(43, 17, 5)}${gem(77, 17, 5)}<path class="ff-tier-crown" d="M60 104 42 76h36z"/>${gem(60, 86, 8)}` },
+]
+const tierRank = ['브론즈', '실버', '골드', '플래티넘', '다이아몬드', '영웅']
+
+/** compact: 작은 아이콘 자리. 크기 차이 없이 방패를 크게 두고 장식만 달라요. */
+function tierEmblem(tier: string, compact = false) {
+  const rank = Math.max(0, tierRank.indexOf(tier))
+  const mark = tierMarks[tierRank[rank]]
+  const { size, back, front } = tierOrnaments[rank]
+  const scale = compact ? 1 : size
+  return `<svg class="ff-tier-emblem" viewBox="${compact ? '6 0 108 104' : '0 0 120 104'}" aria-hidden="true">
+    <g transform="translate(${60 * (1 - scale)} ${52 * (1 - scale)}) scale(${scale})">
+      ${back}
+      <path class="ff-tier-ribbon" d="m48 70-6 24 18-8 18 8-6-24z"/>
+      <path class="ff-tier-frame" d="m60 16 29 10v23c0 16-12 26-29 35-17-9-29-19-29-35V26z"/>
+      <path class="ff-tier-face" d="m60 22 23 8v19c0 12-9 20-23 28-14-8-23-16-23-28V30z"/>
+      <path class="ff-tier-shine" d="m40 31 20-6 17 6c-12 0-23 8-37 23z"/>
+      <g class="ff-tier-mark" transform="translate(41 29) scale(1.58)">${mark.split('|').map(path => `<path d="${path}"/>`).join('')}</g>
+      ${front}
+    </g>
   </svg>`
 }
 const won = (value: number) => {

@@ -1884,6 +1884,14 @@ function glowBuilding(stock) {
   // 바닥에 번지는 빛, 건물 둘레의 빛
   lampGlow(gx, gy + 1, FOOT * 1.1 * size, FOOT * .54 * size, .4);
   lampGlow(s.x + s.w / 2, s.y + s.h * .6, s.w * .85, s.h * .62, .24);
+  // 부서진 건물은 멀쩡한 그림으로 덮지 않고 파손된 모습을 밝혀 다시 그려요.
+  if (stock.damage || damageFrame(stock)?.image.naturalWidth) {
+    ctx.save();
+    ctx.filter = 'sepia(.16) brightness(.9)';
+    building(stock, false);
+    ctx.restore();
+    return;
+  }
   // 건물 그림은 반투명하게 덧씌우지 않고, 따뜻한 빛을 머금은 불투명한 그림으로 다시 그려요.
   const warm = warmSprite(stock.atlas, levelFor(stock));
   if (warm) ctx.drawImage(warm, s.x, s.y, s.w, s.h);
@@ -1894,10 +1902,39 @@ function glowFountain(item) {
   waterGlow(x, y - 2, HUB.ring * 1.7, HUB.ring * .85, .24);
   waterGlow(x, y - 20, 22, 20, .2);
   // 분수 자체는 불투명하게, 밤빛에 맞춰 살짝만 밝혀 다시 그려요.
+  paintToned('brightness(.82) saturate(1.1)', itemBounds(item), () => item.draw());
+}
+
+// ctx.filter를 켠 채 그리면 그리기 명령마다 캔버스 전체를 다시 합성해 몇 초씩 멈춰요.
+// 작은 판에 필터 없이 그린 뒤 필터는 한 번만 걸어요.
+const toned = document.createElement('canvas');
+function paintToned(filter, bounds, paint) {
+  const {a, d, e, f} = ctx.getTransform();
+  const x = Math.floor(bounds.x * a + e), y = Math.floor(bounds.y * d + f);
+  toned.width = Math.ceil(bounds.w * a) + 1;
+  toned.height = Math.ceil(bounds.h * d) + 1;
+  onto(toned.getContext('2d'), () => { ctx.setTransform(a, 0, 0, d, e - x, f - y); paint(); });
   ctx.save();
-  ctx.filter = 'brightness(.82) saturate(1.1)';
-  item.draw();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.filter = filter;
+  ctx.drawImage(toned, x, y);
   ctx.restore();
+}
+
+// 물체 하나가 차지하는 범위(넉넉히 잡아요). 범위를 모르는 물체는 캔버스 전체를 써요.
+function itemBounds(item) {
+  if (item.stock) {
+    const {x, y, w, h} = spriteRect(item.stock);
+    return {x: x - w / 2, y: y - h / 4, w: w * 2, h: h * 1.6};
+  }
+  if (item.scenery) {
+    const [x, y] = P(item.scenery.u, item.scenery.v);
+    return {x: x - 24, y: y - 44, w: 48, h: 60};
+  }
+  if (item.plaza) {
+    const [x, y] = P(HUB.u, HUB.v);
+    return {x: x - 72, y: y - 100, w: 144, h: 144};
+  }
 }
 
 // 뒤 건물의 빛이 앞 건물·나무를 뚫고 나오지 않도록, 깊이 순서대로 빛을 그리고 뒤따르는 물체로 지워요.
@@ -2248,7 +2285,8 @@ function worldTransform() {
 }
 
 function dimOthers(objects) {
-  for (const layer of [mask, stamp]) { layer.width = canvas.width; layer.height = canvas.height; }
+  mask.width = canvas.width;
+  mask.height = canvas.height;
   const m = mask.getContext('2d');
   const o = stamp.getContext('2d');
   const zoneKey = selected === 'cash' ? null : selected.zone;
@@ -2261,10 +2299,20 @@ function dimOthers(objects) {
     for (const points of selectedPolygons()) poly(points.map(([u, v]) => P(u, v, 2)), '#000');
   });
   const first = zoneKey ? objects.findIndex(inZone) : 0;
+  let world;
+  onto(m, () => { worldTransform(); world = ctx.getTransform(); });
+  const {a, d, e, f} = world;
   objects.slice(first).forEach(item => {
-    o.setTransform(1, 0, 0, 1, 0, 0);
-    o.clearRect(0, 0, stamp.width, stamp.height);
-    onto(o, () => { worldTransform(); item.draw(); });
+    // 물체마다 캔버스 전체를 합성하지 않고, 그 물체가 있는 자리만 다뤄요.
+    const bounds = itemBounds(item);
+    const x = bounds ? Math.max(0, Math.floor(bounds.x * a + e)) : 0;
+    const y = bounds ? Math.max(0, Math.floor(bounds.y * d + f)) : 0;
+    const width = (bounds ? Math.min(mask.width, Math.ceil((bounds.x + bounds.w) * a + e)) : mask.width) - x;
+    const height = (bounds ? Math.min(mask.height, Math.ceil((bounds.y + bounds.h) * d + f)) : mask.height) - y;
+    if (width <= 0 || height <= 0) return;
+    stamp.width = width;
+    stamp.height = height;
+    onto(o, () => { ctx.setTransform(a, 0, 0, d, e - x, f - y); item.draw(); });
     const lit = inZone(item) || (!zoneKey && item.plaza);   // 광장을 고르면 광장 소품도 밝게
     if (!lit) {
       o.save();
@@ -2276,7 +2324,7 @@ function dimOthers(objects) {
     }
     m.setTransform(1, 0, 0, 1, 0, 0);
     m.globalCompositeOperation = lit ? 'destination-out' : 'source-over';
-    m.drawImage(stamp, 0, 0);
+    m.drawImage(stamp, x, y);
   });
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2413,7 +2461,8 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
       else if (!projection.hide) placed.push(previewTarget);
     }
   }
-  const preview = previewTarget && spriteRect(previewTarget);
+  // 주문 화면은 가장 높은 3단계 건물이 다 들어오는 크기로 잡아요.
+  const preview = previewTarget && spriteRect(previewTarget, 3);
   if (focusBuildings && placed.length) {
     const sprites = placed.map(stock => spriteRect(stock));
     const left = Math.min(...sprites.map(rect => rect.x));
@@ -2429,8 +2478,8 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     const centerX = x + w / 2, centerY = y + h / 2;
     const visibleHeight = height - top - bottom;
     // Keep the zoom fixed as the target changes level so the other buildings keep their size.
-    const zoom = Math.min(visibleHeight / (96 * scale), width / (132 * scale));
-    framing = {zoom, x: W / 2 - centerX * zoom, y: H / 2 - centerY * zoom};
+    const zoom = Math.min(visibleHeight / ((h + 36) * scale), width / (220 * scale));
+    framing = {zoom, x: W / 2 - centerX * zoom, y: (top + visibleHeight / 2 - fitted.y) / scale - centerY * zoom};
   } else if (town) {
     // 광장은 좌우 한가운데 두고, 보유 구역과 건물이 화면을 채울 만큼 가까이 봐요. 건물 없는 들판은 잘려도 돼요.
     const [hubX, hubY] = P(HUB.u, HUB.v);

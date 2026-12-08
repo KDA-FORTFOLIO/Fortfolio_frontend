@@ -2,36 +2,26 @@ import '../../../docs/attack-cards/proposals/p3d/cards-data.js'
 import '../../../docs/attack-cards/proposals/p3d/card-skin.js'
 import '../../../docs/attack-cards/proposals/p3d/card-skin.css'
 
-const params = new URLSearchParams(location.search)
-export const attackCardPreview = params.get('demo') === '1' && params.get('cards') === '1'
-
-// The playable sample uses the matching scenarios in the offline learning model.
-const scenarios = {
-  chip: ['memory_winter', new URL('../../../docs/attack-cards/proposals/p3d/art/memory_winter.jpg', import.meta.url).href],
-  oil: ['war_outbreak', new URL('../../../docs/attack-cards/proposals/p3d/art/war_outbreak.jpg', import.meta.url).href],
-  rate: ['tightening_shock', new URL('../../../docs/attack-cards/proposals/p3d/art/tightening_shock.jpg', import.meta.url).href],
-  crisis: ['financial_crisis', new URL('../../../docs/attack-cards/proposals/p3d/art/financial_crisis.jpg', import.meta.url).href],
-  virus: ['pandemic', new URL('../../../docs/attack-cards/proposals/p3d/art/pandemic.jpg', import.meta.url).href],
-  china: ['china_shock_2004', new URL('../../../docs/attack-cards/proposals/p3d/art/china_shock_2004.jpg', import.meta.url).href],
-}
-const cardsByCode = new Map(globalThis.CARDS.map(card => [card.code, card]))
-const cardsByScenario = new Map(Object.entries(scenarios).map(([key, [code, art]]) => [key, { card: cardsByCode.get(code), art }]))
+// 서버 카드 코드로 승인된 46장을 찾아요. 그림은 빌드할 때 함께 묶여서 하위 경로 배포에서도 열려요.
+const art = import.meta.glob('../../../docs/attack-cards/proposals/p3d/art/*.jpg', { eager: true, query: '?url', import: 'default' })
 const design = globalThis.AttackCardDesign
-
-export function previewDeck(best) {
-  const deck = Object.keys(scenarios)
-  return best ? [...new Set([best, ...deck])].slice(0, 6) : deck
+const cards = new Map(globalThis.CARDS.map(card => [card.code, {
+  card, art: art[`../../../docs/attack-cards/proposals/p3d/art/${card.code}.jpg`],
+}]))
+// 체험 모드의 교육용 영향표 10종은 가장 가까운 승인 카드의 모습으로 보여요.
+const demoCards = {
+  chip: 'memory_winter', oil: 'war_outbreak', rate: 'tightening_shock',
+  crisis: 'financial_crisis', virus: 'pandemic', china: 'china_shock_2004',
+  fx: 'msci_outflow_2019', ad: 'covid_korea_2020', drug: 'us_election_2020', order: 'trade_war',
 }
 
 export function previewCard(key) {
-  return attackCardPreview ? cardsByScenario.get(key) : undefined
+  return cards.get(demoCards[key] ?? key)
 }
 
 export function previewFace(key) {
-  const sample = previewCard(key)
-  if (!sample) return undefined
-  const { card, art } = sample
-  return { title: card.name, face: design.front(card, art) }
+  const entry = previewCard(key)
+  return entry && { title: entry.card.name, face: design.front(entry.card, entry.art) }
 }
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -283,9 +273,8 @@ export async function animatePreviewUse() {
   return entry === selection
 }
 
-if (attackCardPreview) {
-  const font = document.createElement('link')
-  font.rel = 'stylesheet'
-  font.href = 'https://fonts.googleapis.com/css2?family=Hahmlet:wght@800;900&display=swap'
-  document.head.append(font)
-}
+// 카드 제목 글꼴
+const font = document.createElement('link')
+font.rel = 'stylesheet'
+font.href = 'https://fonts.googleapis.com/css2?family=Hahmlet:wght@800;900&display=swap'
+document.head.append(font)

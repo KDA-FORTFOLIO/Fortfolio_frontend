@@ -88,8 +88,10 @@ function HomeDialog({ title, body, back, foot, dismiss }: HomeDialogView) {
   )
 }
 
-function HomeHeader({ villageName, alerts, renameVillage, emblem, icon, icons, changeIcon }: Pick<HomeView, 'villageName' | 'alerts' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon'>) {
+function HomeHeader({ villageName, alerts, renameVillage, emblem, icon, icons, changeIcon, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon' | 'canLogout'>) {
   const [picked, setPicked] = useState(icon)
+  const [menu, setMenu] = useState(false)
+  const exitDialog = useRef<HTMLDialogElement>(null)
   const renameDialog = useRef<HTMLDialogElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
   const name = <><span className="ff-home-emblem" aria-hidden="true" dangerouslySetInnerHTML={{ __html: emblem }} /><span>{villageName}</span></>
@@ -109,11 +111,29 @@ function HomeHeader({ villageName, alerts, renameVillage, emblem, icon, icons, c
       </h1>
       <div className="ff-home-tools">
         {renameVillage && (
-          <button type="button" className="ff-home-tool" data-a="go:conf" aria-label="테마 설정" aria-haspopup="dialog">
-            <svg width={22} height={22} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <circle cx="12" cy="5" r="2.1" /><circle cx="12" cy="12" r="2.1" /><circle cx="12" cy="19" r="2.1" />
-            </svg>
-          </button>
+          <div className="ff-home-more" onKeyDown={event => {
+            if (event.key !== 'Escape' || !menu) return
+            event.stopPropagation()
+            setMenu(false)
+            event.currentTarget.querySelector<HTMLButtonElement>('.ff-menu-tool')?.focus()
+          }}>
+            <button type="button" className="ff-home-tool ff-menu-tool" aria-label="메뉴" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              <svg width={22} height={22} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5" r="2.1" /><circle cx="12" cy="12" r="2.1" /><circle cx="12" cy="19" r="2.1" />
+              </svg>
+            </button>
+            {menu && (
+              <>
+                <div className="ff-home-menu-veil" aria-hidden="true" onClick={() => setMenu(false)} />
+                <div className="ff-home-menu" role="group" aria-label="메뉴">
+                  <button type="button" data-a="go:conf" aria-haspopup="dialog">테마 설정</button>
+                  <button type="button" data-a="go:log" aria-haspopup="dialog">거래 내역</button>
+                  {canLogout && <button type="button" onClick={signOut}>로그아웃</button>}
+                  <button type="button" aria-haspopup="dialog" onClick={() => { setMenu(false); exitDialog.current?.showModal() }}>게임 종료</button>
+                </div>
+              </>
+            )}
+          </div>
         )}
         {renameVillage && <button type="button" className="ff-home-tool ff-friends-tool" data-a="go:friends" aria-label="친구" aria-haspopup="dialog">
           <Icon paths={I.friends} />
@@ -123,6 +143,18 @@ function HomeHeader({ villageName, alerts, renameVillage, emblem, icon, icons, c
           <Icon paths={I.bell} />{alerts > 0 && <i>{alerts}</i>}
         </button>
       </div>
+      {renameVillage && (
+        <dialog className="ff-name-dialog ff-exit-dialog" ref={exitDialog} aria-labelledby="ff-exit-title"
+          onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
+          <form method="dialog">
+            <h2 id="ff-exit-title">게임을 종료할까요?</h2>
+            <div className="row2">
+              <button type="submit" className="ff-btn ff-btn--flat">취소</button>
+              <button type="button" className="ff-btn ff-btn--pri" onClick={exitGame}>종료</button>
+            </div>
+          </form>
+        </dialog>
+      )}
       {renameVillage && (
         <dialog className="ff-name-dialog" ref={renameDialog} aria-labelledby="ff-name-title"
           onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
@@ -162,8 +194,7 @@ function HomeHeader({ villageName, alerts, renameVillage, emblem, icon, icons, c
 }
 
 function AssetSheet({ view }: { view: HomeView }) {
-  const { open, holdings, buildingValue, cash, profit, profitRate, tier, tutorialHolding, renameVillage, canLogout } = view
-  const exitDialog = useRef<HTMLDialogElement>(null)
+  const { open, holdings, buildingValue, cash, profit, profitRate, tier, tutorialHolding, renameVillage } = view
   const total = buildingValue + cash
   const buildingShare = total ? buildingValue / total * 100 : 0
 
@@ -177,7 +208,7 @@ function AssetSheet({ view }: { view: HomeView }) {
           <div className="hs-t">
             <span className="l"><small>총자산</small><b>{won(total)}</b></span>
             <button type="button" className="tier" data-tier={tier} data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기`}>
-              <span className="ff-tier-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tierEmblem(tier) }} />{tier}
+              <span className="ff-tier-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tierEmblem(tier, true) }} />{tier}
             </button>
           </div>
           <div className="hs-profit">
@@ -234,23 +265,6 @@ function AssetSheet({ view }: { view: HomeView }) {
             </div>
           ) : <span className="mut">보유 종목이 없어요</span>}
         </section>
-        {open && renameVillage && (
-          <div className="row2">
-            <button type="button" className="ff-btn ff-btn--flat" data-a="go:log" aria-haspopup="dialog">거래 내역</button>
-            {canLogout && <button type="button" className="ff-btn ff-btn--flat" onClick={signOut}>로그아웃</button>}
-            <button type="button" className="ff-btn ff-btn--flat" aria-haspopup="dialog" onClick={() => exitDialog.current?.showModal()}>게임 종료</button>
-            <dialog className="ff-name-dialog ff-exit-dialog" ref={exitDialog} aria-labelledby="ff-exit-title"
-              onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
-              <form method="dialog">
-                <h2 id="ff-exit-title">게임을 종료할까요?</h2>
-                <div className="row2">
-                  <button type="submit" className="ff-btn ff-btn--flat">취소</button>
-                  <button type="button" className="ff-btn ff-btn--pri" onClick={exitGame}>종료</button>
-                </div>
-              </form>
-            </dialog>
-          </div>
-        )}
       </div>
     </div>
   )

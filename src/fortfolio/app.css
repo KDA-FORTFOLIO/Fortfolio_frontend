@@ -115,6 +115,14 @@
  background:var(--brand-soft);color:var(--brand);
 }
 .ff-home-tools{display:flex;flex-direction:column;align-items:center;flex:none;gap:10px}
+/* 3점 메뉴: 테마 설정 · 거래 내역 · 로그아웃 · 게임 종료 */
+.ff-home-more{position:relative;pointer-events:auto}
+.ff-home-menu-veil{position:fixed;inset:0;z-index:1;pointer-events:auto}
+.ff-home-menu{position:absolute;z-index:2;top:0;right:calc(100% + 8px);display:grid;width:max-content;min-width:136px;padding:6px;border:1.5px solid var(--v-edge);border-radius:16px;background:var(--panel);box-shadow:0 4px 0 var(--v-side),var(--shadow-tip)}
+.ff .ff-home-menu button{min-height:44px;padding:0 14px;border:0;border-radius:11px;background:none;color:var(--ink);font:800 14px var(--font-sans);text-align:left;cursor:pointer}
+.ff .ff-home-menu button+button{border-top:1px solid var(--line);border-radius:0 0 11px 11px}
+.ff .ff-home-menu button:active{background:var(--brand-soft)}
+.ff .ff-home-menu button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .ff-home-tool{
  position:relative;display:grid;place-items:center;width:46px;height:46px;
  padding:0;border-radius:16px;pointer-events:auto;cursor:pointer;
@@ -129,7 +137,7 @@
  background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sheet);pointer-events:auto;
 }
 .ff-name-dialog::backdrop,.ff-home-dialog::backdrop{background:var(--scrim-result)}
-.ff-name-dialog form{display:grid;gap:14px;padding:16px}
+.ff-name-dialog form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px}
 .ff-name-dialog h2{margin:0;font-size:17px}
 .ff-exit-dialog h2{padding-block:6px;font-weight:800;text-align:center}
 .ff-home-dialog{
@@ -137,10 +145,11 @@
 }
 html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transform:translate(-50%,-50%)}
 .ff-home-dialog-panel{
- display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:var(--home-dialog-height,calc(100dvh - 96px));gap:12px;padding:14px 16px;
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;max-height:var(--home-dialog-height,calc(100dvh - 96px));gap:12px;padding:14px 16px;
 }
 .ff-home-dialog-panel h2{flex:1;margin:0;font-size:17px}
 .ff-home-dialog-panel .ff-dialog-body{overscroll-behavior:contain;padding:0 2px}
+.ff-home-dialog-panel .ff-dialog-body:has(>.ff-light-options){overflow:visible;padding-bottom:4px}
 .ff-home-dialog-panel .ln{min-height:54px;font-size:13px}
 .ff-home-dialog-panel .ln b{overflow-wrap:anywhere}
 .ff-home-dialog-panel .ln:focus-visible{outline-offset:-2px}
@@ -386,6 +395,8 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
  width:min(126px,calc(100% - 48px));
 }
 .battle-preview-focus:has(.stage[inert]){z-index:2}
+/* 뒷면 설명은 승인된 글 그대로 읽히게, 뒤집어 보는 동안만 카드를 키워요(220px면 46장 모두 들어가요). */
+.battle-preview-focus:has(.flipper>:nth-child(2)[aria-hidden="false"]){width:min(220px,calc(100% - 48px))}
 .battle-preview-focus .stage{width:100%;pointer-events:auto}
 .battle-preview-focus .flipper{aspect-ratio:84 / 118}
 .battle-preview-focus .info strong{font-size:9px;font-weight:750}
@@ -466,7 +477,7 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff-dialog h3{margin:0;font-size:16px}
 .ff-dialog-x{all:unset;box-sizing:border-box;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--track);color:var(--ink-muted);font-size:13px;cursor:pointer}
 .ff-dialog-x:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.ff-dialog-body{min-height:0;overflow:auto;scrollbar-width:none;display:grid;gap:10px;align-content:start}
+.ff-dialog-body{min-height:0;overflow:auto;scrollbar-width:none;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
 .ff-dialog-foot{display:grid}
 .ff-dialog .ff-card2{padding:0;background:none;box-shadow:none;border:0;gap:6px}
 .ff-dialog .ff-card2 h4{margin:0 0 2px}
@@ -561,6 +572,22 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
  font-size:12px;font-weight:800;line-height:22px;font-variant-numeric:tabular-nums;
 }
 /* 전투: 흰 구름이 화면을 쓸고 지나가며 다른 마을로 넘어가요. */
+.raid-wipe{position:fixed;inset:0;z-index:60;width:auto;height:auto;margin:0;padding:0;border:0;overflow:hidden;background:transparent}
+.raid-wipe i{position:absolute;inset:0 -12%;background:#fff;transform:translateX(130%)}
+.raid-wipe i::before,.raid-wipe i::after{content:"";position:absolute;top:-20px;bottom:-20px;width:96px;background:radial-gradient(closest-side,#fff 96%,transparent) 0 0/96px 78px repeat-y}
+.raid-wipe i::before{left:-48px}
+.raid-wipe i::after{right:-48px;background-position:0 39px}
+/* 서버가 늦어 흰 화면이 오래 갈 때만, 멈춘 게 아니라고 알려요. */
+.raid-wipe span{position:absolute;left:50%;top:50%;translate:-50% -50%;white-space:nowrap;color:#4a5573;font-size:14px;font-weight:700;opacity:0;animation:raid-wipe-note .25s 1.2s forwards}
+@keyframes raid-wipe-note{to{opacity:1}}
+.ff .raid-count{position:absolute;z-index:2;left:50%;bottom:calc(162px * var(--learning-hand-scale,1));translate:-50% 0;pointer-events:none;display:grid;justify-items:center;gap:3px;width:max-content;max-width:calc(100% - 20px);padding:7px 14px;border-radius:16px;background:var(--panel);box-shadow:0 2px 8px rgba(30,34,53,.18);font-size:12px;text-align:center}
+html:not([data-webview]) .ff .raid-count{bottom:162px}
+.ff .ff-stage:has(.battle-preview-focus) .raid-count{visibility:hidden}
+.ff .raid-count p{margin:0}
+.ff .raid-count b{margin-left:6px;color:var(--brand);font-variant-numeric:tabular-nums}
+.ff .raid-count em{font-style:normal;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}
+.ff .raid-count span{margin-left:8px;padding-left:8px;border-left:1px solid var(--line);white-space:nowrap}
+.ff .raid-count span em{font-size:15px}
 .ff .raid-actions{position:absolute;z-index:3;inset-inline:14px;bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
 .ff .raid-actions .ff-btn{min-height:56px;font-size:17px}
 .ff .raid-result{gap:8px;padding-bottom:14px}.raid-result .big{display:block}.raid-result .say{grid-template-columns:56px minmax(0,1fr);align-items:center}.raid-result .say img{width:56px}
@@ -678,14 +705,12 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff-market-modal{position:absolute;inset:0;display:flex;flex-direction:column;outline:none}
 .ff-market-modal::before{content:"";position:absolute;inset:0;z-index:2;background:rgb(12 21 32 / .42);pointer-events:none}
 .ff-market-panel{position:relative;z-index:3;display:flex;flex-direction:column;min-height:0;margin:auto 10px 12px;border:1.5px solid var(--v-edge);border-radius:22px;background:var(--panel);color:var(--ink);box-shadow:0 4px 0 var(--v-side),0 14px 30px rgb(13 19 37 / .28);overflow:hidden}
-.ff-market-stage:is([data-market=catalog],[data-market=firms]) .ff-market-modal{justify-content:center;padding:14px 12px 18px}
-.ff-market-stage:is([data-market=catalog],[data-market=firms]) .ff-market-panel{width:100%;max-width:400px;max-height:100%;margin:0 auto}
-.ff-market-stage[data-market=firms] .ff-market-panel:has(.ff-shop-tools){height:min(100%,660px)}
+.ff-market-stage:is([data-market=catalog],[data-market=firms]) .ff-market-modal{justify-content:center;padding:16px}
+.ff-market-stage:is([data-market=catalog],[data-market=firms]) .ff-market-panel{width:100%;max-width:360px;max-height:100%;margin:0 auto}
+.ff-market-stage[data-market=firms] .ff-market-panel:has(.ff-shop-tools){height:min(100%,560px)}
 .ff-market-banner{display:flex;flex:none;align-items:center;gap:9px;padding:10px 10px 11px;background:var(--brand);color:#fff;box-shadow:inset 0 -4px 0 var(--brand-side)}
 .ff-market-banner h2{display:-webkit-box;flex:1;min-width:0;margin:0;overflow:hidden;font-size:17px;font-weight:800;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ff-market-banner h2:first-child{padding-left:5px}
-.ff-market-back{display:grid;flex:none;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:13px;background:var(--brand-soft);color:var(--brand-side);box-shadow:0 3px 0 var(--brand-side);cursor:pointer}
-.ff-market-back svg{stroke-width:2.2}
 .ff-shop-cash{display:flex;flex:none;align-items:baseline;align-content:center;gap:6px;min-height:36px;padding:0 12px;line-height:36px;border-radius:13px;background:#fff;color:var(--ink);box-shadow:0 3px 0 var(--brand-side);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ff-shop-cash small{font-size:11px;color:var(--ink-muted)}
 .ff-shop-cash b{font-size:14px}
@@ -696,12 +721,13 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff-market-heading>span,.ff-receipt header small{color:var(--ink-muted);font-size:11px;font-weight:700}
 .ff-market-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 12px 13px;scrollbar-width:thin;scrollbar-color:var(--v-side) transparent}
 .ff-market-stage[data-market=firms] .ff-market-scroll{flex:1}
-.ff-market-stage .shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ff-market-stage .shelf{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .ff-market-stage .shelf>.bd:only-child{grid-column:1 / -1;justify-self:center;width:min(100%,168px)}
 .ff-market-stage .bd{padding:4px 4px 0;background:var(--surface);border-color:var(--v-edge);box-shadow:0 3px 0 var(--v-side);text-align:center}
-.ff-market-stage .bd .plot{height:82px;overflow:hidden}
-.ff-market-stage .bd .cap{justify-content:center;min-height:32px;padding:2px 3px}
-.ff-market-stage .bd .cap b{font-size:13px;line-height:1.2;white-space:normal;word-break:keep-all}
+.ff-market-stage .bd .plot{height:62px;overflow:hidden}
+@media (max-height:600px){.ff-market-stage .bd .plot{height:52px}.ff-market-stage .bd .bart{zoom:.84}.ff-market-stage .shelf{gap:6px}}
+.ff-market-stage .bd .cap{justify-content:center;min-height:30px;padding:2px 2px}
+.ff-market-stage .bd .cap b{font-size:12px;line-height:1.2;white-space:normal;word-break:keep-all}
 
 .ff-shop-tools{display:grid;flex:none;gap:8px;padding:6px 12px 8px;border-bottom:1px solid var(--line)}
 .ff-shop-search{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 12px;border:1.5px solid var(--v-edge);border-radius:14px;background:var(--surface);color:var(--ink-muted)}
@@ -747,11 +773,19 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff .ff-market-panel .ff-btn:not(:disabled):active{translate:0 2px;box-shadow:0 1px 0 var(--btn-side,var(--v-side))}
 .ff-acct-trade{grid-column:1 / -1;margin-top:5px}
 
-.ff-market-stage[data-market=order] .ff-village{position:relative;inset:auto;flex:1 0 210px;min-height:0;background:#5a5a5a;overflow:hidden}
+/* 마을은 화면 전체에 두고 주문 창만 아래에 띄워서 옆과 아래에도 마을이 보여요. */
+.ff-market-stage[data-market=order] .ff-village{position:absolute;inset:0;background:#5a5a5a;overflow:hidden}
 .ff-market-stage[data-market=order] .ff-market-modal::before{display:none}
-.ff-market-stage[data-market=order] .ff-market-panel{margin-top:-14px}
-.ff-order-preview-label{position:absolute;z-index:1;left:50%;bottom:20px;display:flex;align-items:center;gap:6px;transform:translateX(-50%);padding:4px 9px;border-radius:100px;background:var(--surface);color:var(--ink);white-space:nowrap}
+.ff-market-stage[data-market=order] .ff-market-panel{margin-top:0;max-height:calc(100% - 236px)}
+.ff-order-preview-label{position:relative;z-index:3;flex:none;display:flex;align-items:center;gap:6px;margin:auto auto 8px;padding:4px 9px;border-radius:100px;background:var(--surface);color:var(--ink);white-space:nowrap}
 .ff-order-preview-label span{color:var(--ink-muted)}
+/* 낮은 화면: 차트를 낮춰 수량과 매수 단추가 한 화면에 들어오게 해요. */
+@media (max-height:620px){
+ [data-webview] .ff-market-stage[data-market=order] .ff-market-panel{max-height:calc(100% - 196px)}
+ [data-webview] .ff-order-body{gap:7px;padding-block:6px}
+ [data-webview] .ff-order-chart svg{height:40px}
+ [data-webview] .ff-chart-empty{min-height:44px}
+}
 .ff-order-body{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px}
 .ff-order-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
 .ff-order-meta>span{display:grid;gap:2px}
@@ -799,12 +833,8 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 }
 @keyframes ff-order-grow{from{transform:translateY(4px) scale(.88);opacity:.65}to{transform:none;opacity:1}}
 
-/* 결과 별 왼쪽의 키우마: 별은 가운데 그대로 두고, 캐릭터만 왼쪽에 살짝 들썩여요 */
+/* 결과 별은 가운데에 */
 .ff .star-line{position:relative;display:flex;justify-content:center}
-.ff .star-km{position:absolute;left:-6px;bottom:-8px;width:clamp(46px,16vw,62px);pointer-events:none}
-.ff .star-km img{display:block;width:100%;height:auto;transform-origin:50% 100%}
-@media (prefers-reduced-motion:no-preference){.ff .star-km img{animation:star-km-bob 2.6s ease-in-out .5s infinite}}
-@keyframes star-km-bob{0%,100%{transform:none}30%{transform:translateY(-3px) rotate(-3deg)}60%{transform:translateY(0) rotate(2deg)}}
 
 /* Village settings, attack history, and friends */
 .ff .ff-settings-stage .ff-dialog{max-height:calc(100% - 32px)}
@@ -847,18 +877,24 @@ html:not([data-webview]) .ff .ff-settings-stage .ff-dialog{max-height:calc(100% 
 .ff [data-tier="플래티넘"]{--tier-hi:#e7fff6;--tier-mid:#a0e5d9;--tier-edge:#409485;--tier-ink:#184d46}
 .ff [data-tier="다이아몬드"]{--tier-hi:#f4f8ff;--tier-mid:#b8d1ff;--tier-edge:#617cc5;--tier-ink:#273d80}
 .ff [data-tier="영웅"]{--tier-hi:#fff0eb;--tier-mid:#f8b4d4;--tier-edge:#ab497e;--tier-ink:#702650}
-.ff [data-tier="마스터"]{--tier-hi:#f8eeff;--tier-mid:#d7b5fa;--tier-edge:#8752ba;--tier-ink:#51247e}
 .ff .hs .tier,.ff .tier-now{
  display:flex;align-items:center;border:1.5px solid var(--tier-edge,var(--v-edge));
  background:linear-gradient(155deg,var(--tier-hi,var(--panel)),var(--tier-mid,var(--track)));
  color:var(--tier-ink,var(--ink))
 }
 .ff .hs .tier{gap:5px;padding:2px 9px 2px 4px;font-weight:800}
-.ff-tier-icon{display:grid;width:24px}
+.ff-tier-icon{display:grid;width:30px}
 .ff-tier-emblem{display:block;width:100%;height:auto;flex:none;overflow:visible}
 .ff-tier-ribbon{fill:var(--tier-edge,var(--v-edge));stroke:var(--tier-ink,var(--ink));stroke-width:1.4}
 .ff-tier-frame{fill:var(--tier-edge,var(--v-edge));stroke:var(--tier-ink,var(--ink));stroke-width:1.8;stroke-linejoin:round}
 .ff-tier-face{fill:var(--tier-mid,var(--track));stroke:var(--tier-hi,var(--panel));stroke-width:1.2}
+.ff-tier-wing{fill:var(--tier-edge,var(--v-edge));stroke:var(--tier-ink,var(--ink));stroke-width:1.6;stroke-linejoin:round}
+.ff-tier-wing--hi{fill:var(--tier-mid,var(--track))}
+.ff-tier-crest{fill:var(--tier-mid,var(--track));stroke:var(--tier-ink,var(--ink));stroke-width:1.6;stroke-linejoin:round}
+.ff-tier-crown{fill:#ffd95a;stroke:var(--tier-ink,var(--ink));stroke-width:1.8;stroke-linejoin:round}
+.ff-tier-gem{fill:var(--tier-hi,var(--panel));stroke:var(--tier-ink,var(--ink));stroke-width:1.4;stroke-linejoin:round}
+.ff-tier-halo{fill:var(--tier-hi,var(--panel));fill-opacity:.55;stroke:var(--tier-edge,var(--v-edge));stroke-width:1.6;stroke-dasharray:3 5}
+.ff-tier-rays{fill:none;stroke:#e9b92f;stroke-width:3;stroke-linecap:round}
 .ff-tier-shine{fill:var(--tier-hi,var(--panel));opacity:.75}
 .ff-tier-mark{fill:none;stroke:var(--tier-ink,var(--ink));stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
 .ff .tier-now{gap:12px;padding:10px;border-radius:var(--radius-lg)}
@@ -965,18 +1001,17 @@ html:not([data-webview]) .ff .ff-settings-stage .ff-dialog{max-height:calc(100% 
 /* 장 자체에 filter를 걸면 길이 단계·간판 위로 올라와요. 바탕은 안쪽 그림자로, 내용은 따로 어둡게 해요. */
 [data-ff-time="night"] .ff .ff-chapter{box-shadow:inset 0 0 0 9999px rgb(8 10 20 / .14)}
 [data-ff-time="night"] .ff .ff-chapter>:is(.ff-adventure-step,.ff-chapter-sign,.ff-map-scene,.ff-map-landscape){filter:brightness(.86) saturate(.92)}
-.ff-practice-hint{position:absolute;z-index:2;bottom:calc(146px * var(--learning-hand-scale,1));inset-inline:8px;
+.ff-practice-hint{position:absolute;z-index:2;bottom:calc(162px * var(--learning-hand-scale,1));inset-inline:8px;
  padding:8px;border-radius:var(--radius-md);background:var(--panel);font-size:12px;text-align:center}
 
 /* Camera and layers */
 html,body{touch-action:pan-x pan-y}
 .ff-street--gestures :is(.district-frame,canvas){touch-action:none}
-.ff-street--gestures:not(.ff-street--home-fixed) :is(.district-frame,canvas){cursor:grab}
+.ff-street--gestures :is(.district-frame,canvas){cursor:grab}
 .ff-street--gestures .district-frame:active{cursor:grabbing}
 .ff-afx{position:absolute;inset:0;z-index:1}
 .ff-afx-ctl{top:auto;bottom:14px}
 .ff .star-line{isolation:isolate}
-.ff .star-km{left:-12px;bottom:0;width:clamp(40px,12vw,54px)}
 .ff .stars svg{overflow:hidden}
 @keyframes star-in{from{opacity:0;transform:rotate(-24deg) scale(.45)}}
 
@@ -1017,8 +1052,8 @@ html,body{touch-action:pan-x pan-y}
 .ff .ff-avatar--badge svg{width:62%;height:62%}
 .ff .ff-home-emblem{overflow:hidden;background:none}
 .ff .ff-home-emblem .ff-avatar{width:100%;height:100%;margin:0;border:0}
-.ff .ff-name-dialog .ff-icon-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px;max-height:min(232px,34vh);margin:0;padding:3px;overflow-y:auto}
-.ff .ff-name-dialog .ff-icon-options button{display:grid;place-items:center;aspect-ratio:1;min-width:0;padding:3px;border:2px solid transparent;border-radius:50%;background:none;cursor:pointer}
+.ff .ff-name-dialog .ff-icon-options{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-height:calc(100dvh - 240px);margin:0;padding:2px;overflow-y:auto}
+.ff .ff-name-dialog .ff-icon-options button{display:grid;place-items:center;aspect-ratio:1;min-width:0;min-height:0;padding:2px;border:2px solid transparent;border-radius:50%;background:none;cursor:pointer}
 .ff .ff-name-dialog .ff-icon-options button[aria-pressed=true]{border-color:var(--brand);background:var(--brand-soft)}
 .ff .ff-name-dialog .ff-icon-options .ff-avatar{width:100%;height:100%;margin:0}
 
@@ -1029,7 +1064,7 @@ html,body{touch-action:pan-x pan-y}
 .ff .ff-market-foot{display:flex;gap:8px}
 .ff .ff-market-foot .ff-btn{flex:1;width:auto}
 .ff .ff-market-foot .ff-btn--flat:not(:disabled){--btn-side:#d5a5bd;border-color:var(--btn-side);background:var(--brand-soft);color:var(--brand-side)}
-.ff .ff-market-foot .ff-btn--flat[data-a="go:home"]:not(:disabled){--btn-side:var(--v-side);border-color:var(--v-edge);background:var(--track);color:var(--ink)}
+.ff .ff-market-foot .ff-btn--flat[data-a="go:home"]:not(:disabled){--btn-side:var(--brand-side);border-color:var(--brand-side);background:var(--brand);color:#fff}
 
 /* 티어: 옆으로 넘기는 카드와 아래 티어 길 */
 .ff .ff-tier-view{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -1038,10 +1073,8 @@ html,body{touch-action:pan-x pan-y}
 .ff .ff-tier-track[data-drag]{scroll-snap-type:none;cursor:grabbing}
 .ff .ff-tier-track::-webkit-scrollbar{display:none}
 .ff .ff-tier-card{display:grid;flex:0 0 100%;justify-items:center;align-content:start;gap:3px;padding:14px 10px 12px;border:2px solid var(--tier-edge);border-radius:22px;background:radial-gradient(circle at 50% 28%,#fff 0 18%,var(--tier-hi) 34%,var(--tier-mid) 100%);color:var(--tier-ink);text-align:center;scroll-snap-align:center;box-shadow:0 4px 0 var(--tier-edge);user-select:none}
-.ff .ff-tier-art{position:relative;width:112px;height:118px;display:grid;place-items:center}
-.ff .ff-tier-art .ff-tier-emblem{width:104px;filter:drop-shadow(0 6px 5px rgb(32 20 45 / .24))}
-.ff .ff-tier-art>i{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff}
-.ff .ff-tier-card[data-state=locked] .ff-tier-emblem{filter:grayscale(.65) opacity(.7)}
+.ff .ff-tier-art{position:relative;width:148px;height:126px;display:grid;place-items:center}
+.ff .ff-tier-art .ff-tier-emblem{width:144px;filter:drop-shadow(0 6px 5px rgb(32 20 45 / .24))}
 .ff .ff-tier-card strong{font-size:22px;font-weight:900;line-height:1.2}
 .ff .ff-tier-card small{min-height:17px;font-size:12px;font-weight:700}
 .ff .ff-tier-card span{margin-top:6px;padding:4px 12px;border-radius:99px;background:rgb(255 255 255 / .82);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -1053,8 +1086,11 @@ html,body{touch-action:pan-x pan-y}
 .ff .ff-tier-road{position:relative;display:flex;justify-content:space-between;padding:0 4px}
 .ff .ff-tier-road::before{content:"";position:absolute;left:16px;right:16px;top:50%;height:4px;translate:0 -50%;border-radius:2px;background:var(--track)}
 .ff .ff-tier-road button{position:relative;width:36px;height:40px;padding:3px;border:0;border-radius:12px;background:none;cursor:pointer}
-.ff .ff-tier-road button[data-state=locked] .ff-tier-emblem{filter:grayscale(1) opacity(.55)}
 .ff .ff-tier-road button[aria-pressed=true]{background:var(--tier-mid);box-shadow:0 0 0 2px var(--tier-edge)}
+.ff .ff-tier-top{display:grid;gap:4px;justify-items:center;padding:12px;border:1.5px solid #ab497e;border-radius:16px;background:#fff0eb;color:#702650;text-align:center}
+.ff .ff-tier-top h4{margin:0;font-size:16px;font-weight:900}
+.ff .ff-tier-top p{margin:0;font-size:12px;word-break:keep-all}
+.ff .ff-tier-view>section[hidden]{display:none}
 .ff .ff-tier-goal{display:grid;gap:6px;padding:10px 12px;border:1.5px solid var(--v-edge);border-radius:16px;background:#fff}
 .ff .ff-tier-goal p{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px;margin:0;font-size:12px;color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .ff .ff-tier-goal p:first-child b{font-size:17px;color:var(--ink)}
@@ -1064,14 +1100,21 @@ html,body{touch-action:pan-x pan-y}
 .ff .ff-tier-goal>div i{display:block;height:100%;min-width:6px;border-radius:99px;background:linear-gradient(90deg,#f08ab9,var(--brand))}
 @media (max-height:700px){
   .ff .ff-tier-view{gap:8px}
-  .ff .ff-tier-art{width:88px;height:90px}
-  .ff .ff-tier-art .ff-tier-emblem{width:80px}
+  .ff .ff-tier-art{width:112px;height:96px}
+  .ff .ff-tier-art .ff-tier-emblem{width:108px}
   .ff .ff-tier-card{padding:8px 10px}
 }
 /* 데스크톱 데모의 작은 폰(270×560)도 같은 크기로 줄여요 */
+@media (max-height:600px){
+  [data-webview] .ff .ff-tier-art{width:88px;height:68px}
+  [data-webview] .ff .ff-tier-art .ff-tier-emblem{width:76px}
+  [data-webview] .ff .ff-tier-card{gap:1px;padding:4px 8px}
+  [data-webview] .ff .ff-tier-card strong{font-size:18px}
+  [data-webview] .ff .ff-tier-card span{margin-top:2px}
+}
 html:not([data-webview]) .ff .ff-tier-view{gap:6px}
-html:not([data-webview]) .ff .ff-tier-art{width:70px;height:72px}
-html:not([data-webview]) .ff .ff-tier-art .ff-tier-emblem{width:64px}
+html:not([data-webview]) .ff .ff-tier-art{width:92px;height:80px}
+html:not([data-webview]) .ff .ff-tier-art .ff-tier-emblem{width:90px}
 html:not([data-webview]) .ff .ff-tier-card{gap:1px;padding:6px 8px}
 html:not([data-webview]) .ff .ff-tier-card strong{font-size:18px}
 html:not([data-webview]) .ff .ff-tier-card span{margin-top:3px;padding:3px 7px;font-size:10.5px;white-space:nowrap}
@@ -1087,7 +1130,7 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .ff-friend-tabs em.new{background:var(--brand);color:#fff}
 .ff .ff-friend-form{margin-bottom:10px}
 .ff .ff-friend-note{margin:0 0 8px;font-size:12px;color:var(--brand);font-weight:700}
-.ff .ff-friend-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-height:232px;align-content:start}
+.ff .ff-friend-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-height:150px;align-content:start}
 .ff .ff-friend-list h3{margin:6px 0 0;font-size:13px}
 .ff .ff-friend-row{display:grid;gap:9px;padding:11px;border:1px solid #e3e6ee;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgb(20 28 60 / .06)}
 .ff .ff-friend-head{display:flex;align-items:center;gap:10px;min-width:0}
