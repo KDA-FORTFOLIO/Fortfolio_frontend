@@ -247,6 +247,24 @@ export function playAttack({ stage, card, type, name, targets }) {
     }), { duration: ms });
   }
 
+  // 글씨가 있는 창(상단 버튼·결과 창·팝업) 자리는 매 프레임 지워서, 연출이 글씨를 덮지 않게 해요
+  const COVER = '.ff-hud > *, .ff-pop, .ff-popsheet, [role="dialog"]';
+  function keepClear() {
+    const el = stage();
+    if (!el) return;
+    for (const u of el.querySelectorAll(COVER)) {
+      const r = u.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const x = (r.left - box.x) / box.k, y = (r.top - box.y) / box.k, w = r.width / box.k, h = r.height / box.k;
+      const cs = getComputedStyle(u), rad = parseFloat(cs.borderTopLeftRadius) || 0;
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      if (rad && ctx.roundRect) ctx.roundRect(x, y, w, h, rad); else ctx.rect(x, y, w, h);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
   function loop(now) {
     if (stopped) return;
     const dt = Math.min(100, now - (last || now));    // 프레임이 떨어지는 웹뷰에서도 연출 시간이 늘어지지 않게
@@ -255,6 +273,7 @@ export function playAttack({ stage, card, type, name, targets }) {
       ctx.clearRect(0, 0, box.w, box.h);
       live = live.filter(e => e.update(dt) !== false).concat(spawned.splice(0));
       live.sort((a, b) => (a.z || 0) - (b.z || 0)).forEach(e => e.draw(ctx));
+      keepClear();
     }
     raf = requestAnimationFrame(loop);
   }
@@ -393,40 +412,57 @@ export function playAttack({ stage, card, type, name, targets }) {
     });
   }
 
-  // ── 지진: 약한 떨림·지진파 → 크게 흔들리며 진앙에서 금이 퍼지고, 금이 닿은 건물이 무너져요
+  // ── 지진: 약한 떨림·지진파 → 크게 흔들리며 가장 크게 맞은 건물 밑에서 금이 가고, 지진파가 닿은 건물마다 그 둘레로 금이 번져요
+  //    (마을 가운데에서 길게 뻗으면 건물이 구석에 있는 마을에서 금이 빈 길·분수·결과 창으로 지나가 보여요)
   let crackSet = null;
-  const quakeCenter = a => ({ x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 6 });
-  function cracks() {                        // 금: 진앙에서 6갈래 + 잔가지. W.crack(0~1)만큼 그려요
-    return groundPaint(1, (c, a) => {
+  function quakePlan() {                     // 진앙 = 가장 크게 맞은 건물. 지진파 반경은 가장 먼 표적까지
+    const aims = aimsOf().slice(0, 4).map(h => ({ h, s: spot(h) })).filter(x => x.s);
+    if (!aims.length) { const a = town(); return { o: { x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 6 }, R: 120, aims }; }
+    const o = { x: aims[0].s.x, y: aims[0].s.ground + 4 };
+    return { o, R: Math.max(110, ...aims.map(x => isoDist(o, x.s.x, x.s.ground) + 60)), aims };
+  }
+  function cracks() {                        // 금: 맞은 건물마다 둘레로 5갈래 + 잔가지. 지진파가 닿은 만큼 W.crack(0~1)로 자라요
+    return groundPaint(1, c => {
       if (W.crack <= 0) return;
-      const o = quakeCenter(a), R = Math.hypot(a.x1 - a.x0, (a.g1 - a.g0 + 60) * 2) * 0.62;
+      const { o, R, aims } = quakePlan();
       if (!crackSet) {
         let seed = 7; const srnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-        crackSet = [];
-        const grow = (x, y, ang, len, d0, w0, depth) => {   // 평면에서 자라고 그릴 때 세로를 반으로 눌러 아이소메트릭으로
-          const pts = [{ x, y, d: d0 }]; let d = d0, an = ang;
-          for (let i = 0; i < len / 8; i++) {
-            an += (srnd() - 0.5) * 0.9; x += Math.cos(an) * 8; y += Math.sin(an) * 8; d += 8; pts.push({ x, y, d });
-            if (depth < 1 && srnd() < 0.12) grow(x, y, an + (srnd() < 0.5 ? -1 : 1) * (0.6 + srnd() * 0.5), 25 + srnd() * 40, d, w0 * 0.55, depth + 1);
-          }
-          crackSet.push({ pts, w0, d0, len: d - d0 });
-        };
-        for (let i = 0; i < 6; i++) grow(0, 0, i * Math.PI / 3 + srnd() * 0.6, R * (0.55 + srnd() * 0.45), 0, 3.4, 0);
+        crackSet = new Map();
+        const roots = aims.length ? aims : [{ h: { id: '' }, s: { w: 90 } }];
+        roots.forEach(({ h, s }, n) => {
+          const set = [], size = s.w * (n ? 1.0 : 1.35);
+          const grow = (x, y, ang, len, d0, w0, depth) => {   // 평면에서 자라고 그릴 때 세로를 반으로 눌러 아이소메트릭으로
+            const pts = [{ x, y, d: d0 }]; let d = d0, an = ang;
+            for (let i = 0; i < len / 7; i++) {
+              an += (srnd() - 0.5) * 0.9; x += Math.cos(an) * 7; y += Math.sin(an) * 7; d += 7; pts.push({ x, y, d });
+              if (depth < 1 && srnd() < 0.14) grow(x, y, an + (srnd() < 0.5 ? -1 : 1) * (0.6 + srnd() * 0.5), size * (0.2 + srnd() * 0.25), d, w0 * 0.55, depth + 1);
+            }
+            set.push({ pts, w0, d0, len: d - d0 });
+          };
+          for (let i = 0; i < 5; i++) grow(0, 0, i * Math.PI * 0.4 + srnd() * 0.7, size * (0.6 + srnd() * 0.4), 0, n ? 2.6 : 3.4, 0);
+          crackSet.set(h.id, { set, len: size });
+        });
       }
-      const reach = W.crack * R;
       c.lineCap = 'round'; c.lineJoin = 'round';
-      for (const cr of crackSet) for (let i = 1; i < cr.pts.length; i++) {
-        const p = cr.pts[i - 1], q = cr.pts[i];
-        if (p.d > reach) break;
-        const k = Math.min(1, (reach - p.d) / (q.d - p.d)), w = Math.max(0.7, cr.w0 * (1 - (p.d - cr.d0) / (cr.len + 8)));
-        const x1 = o.x + p.x, y1 = o.y + p.y / 2, x2 = o.x + p.x + (q.x - p.x) * k, y2 = o.y + (p.y + (q.y - p.y) * k) / 2;
-        c.strokeStyle = 'rgba(255,240,220,.55)'; c.lineWidth = w + 1.6; c.beginPath(); c.moveTo(x1, y1 + 1); c.lineTo(x2, y2 + 1); c.stroke();
-        c.strokeStyle = '#2B211C'; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      const roots = aims.length ? aims : [{ h: { id: '' }, s: { x: o.x, ground: o.y } }];
+      for (const { h, s } of roots) {
+        const cs = crackSet.get(h.id);
+        if (!cs) continue;
+        const d = isoDist(o, s.x, s.ground), local = Math.max(0, Math.min(1, (W.crack * R - d) / Math.max(1, R - d)));
+        const reach = local * cs.len, ox = s.x, oy = s.ground + 2;
+        for (const cr of cs.set) for (let i = 1; i < cr.pts.length; i++) {
+          const p = cr.pts[i - 1], q = cr.pts[i];
+          if (p.d > reach) break;
+          const k = Math.min(1, (reach - p.d) / (q.d - p.d)), w = Math.max(0.7, cr.w0 * (1 - (p.d - cr.d0) / (cr.len + 8)));
+          const x1 = ox + p.x, y1 = oy + p.y / 2, x2 = ox + p.x + (q.x - p.x) * k, y2 = oy + (p.y + (q.y - p.y) * k) / 2;
+          c.strokeStyle = 'rgba(255,240,220,.55)'; c.lineWidth = w + 1.6; c.beginPath(); c.moveTo(x1, y1 + 1); c.lineTo(x2, y2 + 1); c.stroke();
+          c.strokeStyle = '#2B211C'; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+        }
       }
     });
   }
   async function quakeAttack() {
-    const a = town(), o = quakeCenter(a), R = Math.hypot(a.x1 - a.x0, (a.g1 - a.g0 + 60) * 2) * 0.62;
+    const { o, R } = quakePlan();
     add(vignette('181,101,42', TIMING.alert + 300));
     shake(TIMING.alert + 300, 1.6, 18);
     add(ring(o, 900, R * 0.5, 0.7));
@@ -770,17 +806,20 @@ export function playAttack({ stage, card, type, name, targets }) {
     } };
   }
 
-  // ── 산불·폭염: 하늘·마을이 달아오름 → 왼쪽에서 불이 붙어 들쭉날쭉 번져요.
+  // ── 산불·폭염: 하늘·마을이 달아오름 → 가장 크게 맞은 건물에서 불이 붙어, 맞은 건물들의 부지로 들쭉날쭉 번져요.
   // 땅을 작은 칸으로 나눠 칸마다 불붙는 시각을 다르게 줘요(거친 노이즈). 불꽃 혀가 일렁이다 붉게 사그라들고 검은 재로 남아요.
-  const fireOrigin = a => ({ x: a.x0 + 6, y: (a.g0 + a.g1) / 2 + 10 });
-  const fireR = a => {                       // 크게 내린 건물까지 닿는 거리 + 여유
-    const o = fireOrigin(a), s = hits.map(h => spot(h)).filter(Boolean);
-    return s.length ? Math.max(...s.map(p => isoDist(o, p.x, p.ground))) + 40 : (a.x1 - a.x0) * 0.6;
+  // 건물이 구석에 흩어진 마을에서 마을 전체를 태우면 빈 길·분수가 타 보여서, 맞은 건물 둘레만 태워요.
+  const burnSpots = () => aimsOf().map(h => spot(h)).filter(Boolean);
+  const fireOrigin = a => { const s = burnSpots()[0]; return s ? { x: s.x, y: s.ground + 4 } : { x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 10 }; };
+  const fireR = a => {                       // 맞은 건물 부지 끝까지 닿는 거리 + 여유
+    const o = fireOrigin(a), s = burnSpots();
+    return s.length ? Math.max(...s.map(p => isoDist(o, p.x, p.ground) + p.w * 0.9)) + 20 : (a.x1 - a.x0) * 0.6;
   };
   let field = null;                          // 불이 번질 칸들
   const blazing = new Set();                 // 불이 붙은 건물
   function makeField(a) {
     const o = fireOrigin(a), R = fireR(a), d = diamond(a), cells = [], step = 7;
+    const lots = burnSpots().map(q => ({ x: q.x, y: q.ground, r: q.w * 0.9 }));
     const n = Array.from({ length: 49 }, () => Math.random());                     // 7×7 거친 노이즈
     const noise = (x, y) => {
       const u = (x - (d.cx - d.hw)) / (d.hw * 2) * 6, v = (y - (d.cy - d.hh)) / (d.hh * 2) * 6;
@@ -790,6 +829,7 @@ export function playAttack({ stage, card, type, name, targets }) {
     for (let y = d.cy - d.hh; y <= d.cy + d.hh; y += step * 0.6) for (let x = d.cx - d.hw; x <= d.cx + d.hw; x += step) {
       const px = x + rnd(-2.5, 2.5), py = y + rnd(-1.5, 1.5);
       if (Math.abs(px - d.cx) / d.hw + Math.abs(py - d.cy) / d.hh > 0.97) continue;
+      if (lots.length && !lots.some(q => isoDist(q, px, py) < q.r)) continue;          // 맞은 건물 부지 밖은 안 태워요
       const tIgn = isoDist(o, px, py) / R * (0.7 + noise(px, py) * 0.75 + rnd(-0.08, 0.08)) * TIMING.burn;
       if (tIgn > TIMING.burn * 1.05) continue;                                     // 끝까지 안 타는 칸: 가장자리가 들쭉날쭉해요
       cells.push({ x: px, y: py, t: tIgn, dur: rnd(650, 1050), ph: rnd(0, 6), h: rnd(9, 18), w: rnd(5, 8), st: 0, ember: Math.random() < 0.3 });
