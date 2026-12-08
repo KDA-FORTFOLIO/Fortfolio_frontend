@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { logout } from '../api'
+import { enablePush, pushPermission, signOut } from '../push'
 import { exitGame } from '../GameExit'
 import { I, cl, sg, swon, won } from './display.ts'
 
@@ -90,6 +90,7 @@ function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<Home
   const menuButton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [push, setPush] = useState(pushPermission)
   // 메뉴 밖을 누르거나 Esc를 누르면 닫고, 단추로 초점을 돌려줘요.
   useEffect(() => {
     if (!menuOpen) return
@@ -140,7 +141,13 @@ function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<Home
               <div className="ff-menu" id="ff-home-menu" role="menu" aria-label="메뉴" ref={menu}>
                 <button type="button" role="menuitem" data-a="go:conf"><Icon paths={I.settings} size={18} />마을 설정</button>
                 <button type="button" role="menuitem" data-a="go:log"><Icon paths={I.list} size={18} />거래 내역</button>
-                {canLogout && <button type="button" role="menuitem" onClick={logout}><Icon paths={I.logout} size={18} />로그아웃</button>}
+                {canLogout && push === 'default' && (
+                  <button type="button" role="menuitem" onClick={() => {
+                    setMenuOpen(false)
+                    void enablePush().catch(() => {}).then(() => setPush(pushPermission()))
+                  }}><Icon paths={I.bell} size={18} />공격 알림 켜기</button>
+                )}
+                {canLogout && <button type="button" role="menuitem" onClick={signOut}><Icon paths={I.logout} size={18} />로그아웃</button>}
                 <button type="button" role="menuitem" className="ff-menu-exit" onClick={() => { setMenuOpen(false); exitDialog.current?.showModal() }}>
                   <Icon paths={I.power} size={18} />게임 종료
                 </button>

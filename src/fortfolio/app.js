@@ -5,7 +5,8 @@ import { attackServerResult, learningHoldings, learningResult, learningServerRes
 import { exampleHoldings } from './street/sample.js';
 import { ZONES, levelFor } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
-import { ApiError, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getStocks, getVillage, getVillages, stressTest, submitAttack, getTutorial, logout, playTutorial, submitGameOrder } from '../api';
+import { ApiError, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getStocks, getVillage, getVillages, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
+import { signOut } from '../push';
 import { artSector, serverCardKey } from './battle/art';
 import { tutorialCheckpoint, tutorialVillage } from './tutorial.js';
 import waitPose from '../../prototypes/gudgun/fortfolio/img/pose-wait.png?url';
@@ -113,6 +114,24 @@ const practiceVillage=()=>guidedServer()?tutorialVillage:PRACTICE;
 const stageHoldings=stage=>stage===tutorialVillage?stage.holdings:learningHoldings(stage);
 const safeOrders = {busy:false, rows:null, error:false};
 let received, receivedError=false, attackDetail;
+// 종 배지: 종을 마지막으로 열었을 때의 최신 공격보다 나중에 받은 공격 수예요. 그 공격의 id를 닉네임별로 이 기기에 남겨요.
+const seenAttackKey='ff-attack-seen:'+nickname;
+let unseenAttacks=0;
+function loadReceived(){
+ const before=unseenAttacks;
+ return getReceivedAttacks().then(rows=>{
+  received=rows;receivedError=false;
+  if(R.s==='alerts'||R.s==='serverAttack')localStorage.setItem(seenAttackKey,rows[0]?.id??''); // 종을 열어 두었으면 다 본 거예요
+  const at=rows.findIndex(row=>row.id===localStorage.getItem(seenAttackKey));
+  unseenAttacks=at<0?rows.length:at;
+ },()=>{receivedError=true}).then(()=>{if(R.s==='alerts'||(R.s==='home'&&unseenAttacks!==before))draw()});
+}
+// 공격 푸시가 오거나(public/sw.js가 알려요) 게임으로 돌아오면 종을 다시 맞춰요.
+const refreshAttacks=()=>{if(account&&tutorial?.step==='done')loadReceived()};
+if(connectedAccount){
+ navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='attack')refreshAttacks()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAttacks()});
+}
 async function loadAccount(practice){
  const [portfolio,cash,rank]=await Promise.all([
   getMyPortfolio().catch(error=>{if(error instanceof ApiError&&error.status===404)return null;throw error}),
@@ -147,7 +166,7 @@ async function connect(){
   tutorialError='';
  }catch{accountError=true}
  finally{accountBusy=false;draw()}
- if(account&&tutorial?.step==='done')loadPrices(true);
+ if(account&&tutorial?.step==='done'){loadPrices(true);loadReceived()}
 }
 async function loadTutorialState(next){
  tutorial=next;
@@ -338,7 +357,7 @@ const homeScreen = () => {
    draw();
    $('.ff-home-name')?.focus({preventScroll:true});
   } : undefined,
-  alerts: S.tut == null ? (S.atks || []).filter(a => !a.seen).length : 0,
+  alerts: S.tut != null ? 0 : connectedAccount ? unseenAttacks : (S.atks || []).filter(a => !a.seen).length,
   cash: S.cash,
   buildingValue,
   profit: buildingValue - purchaseValue,
@@ -1019,8 +1038,7 @@ function nav(r){
  }
  if(connectedAccount&&r.s==='alerts'&&R.s!=='serverAttack'){
   received=undefined;receivedError=false;
-  const update=(rows,error)=>{if(R!==r)return;received=rows;receivedError=error;draw()};
-  getReceivedAttacks().then(rows=>update(rows,false),()=>update(undefined,true));
+  loadReceived(); // 응답이 올 때는 아래에서 R이 종 화면으로 바뀐 뒤라, 목록을 그리고 배지를 지워요
  }
  toastMsg='';R=r;save();draw()}
 function toast(a,b=''){toastMsg=`<div class="toast" role="status"><span>${a}</span><span>${b}</span></div>`;draw();clearTimeout(toast.t);toast.t=setTimeout(()=>{toastMsg='';$('.toast')?.remove()},2600)}
@@ -1052,7 +1070,7 @@ go:s=>{
  const focus=s==='home'&&R.s==='trade'?'.acts [data-a="go:trade"]':s==='home'&&R.s==='conf'?'.ff-home-menu .ff-home-tool':null;
  nav({s});if(focus)$(focus)?.focus({preventScroll:true});
 },back:s=>nav({s,custom:R.custom}),close:()=>{if(orderPending)return;if(R.s==='order')return A.cancelOrder();if(R.s==='trade')return A.go('home');if(R.s==='stock')return A.go('trade');const q=R.quit;delete R.o;delete R.n;delete R.orderError;delete R.done;delete R.quit;delete R.acc;draw();if(q&&ses?.phase==='processing')revealCard(ses)},
-leaveTutorial:()=>logout(),
+leaveTutorial:()=>signOut(),
 begin:()=>{if(connectedAccount)return connect();const m=S.market;S=fresh();S.market=m;S.began=true;S.tut=0;nav({s:'home'})},
 soon:()=>toast('공격은 준비 중이에요'),alertd:i=>{if(S.atks?.[i])S.atks[i].seen=true;nav({s:'alertd',i:+i})},retest:f=>nav({s:'self',f}),
 bld:(x,e)=>{
