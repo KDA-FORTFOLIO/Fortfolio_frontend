@@ -43,7 +43,7 @@ const ZONES = {
   health: {sector: '헬스케어', color: '#19b39b', pattern: 'path'},
   consumer: {sector: '소비재', color: '#ef5b9c', pattern: 'tile'},
   energy: {sector: '에너지화학', color: '#dc843f', pattern: 'path'},
-  industry: {sector: '산업재', color: '#667e9a', pattern: 'tile'},
+  industry: {sector: '산업재', color: '#d9a300', tint: .24, pattern: 'tile'},
   etf: {sector: 'ETF', color: '#d3147a', pattern: 'slab'},
 };
 
@@ -2429,7 +2429,7 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     const centerX = x + w / 2, centerY = y + h / 2;
     const visibleHeight = height - top - bottom;
     // Keep the zoom fixed as the target changes level so the other buildings keep their size.
-    const zoom = Math.min(1.8, width / (W * scale), visibleHeight / (120 * scale));
+    const zoom = Math.min(visibleHeight / (96 * scale), width / (132 * scale));
     framing = {zoom, x: W / 2 - centerX * zoom, y: H / 2 - centerY * zoom};
   } else if (town) {
     // 광장은 좌우 한가운데 두고, 보유 구역과 건물이 화면을 채울 만큼 가까이 봐요. 건물 없는 들판은 잘려도 돼요.

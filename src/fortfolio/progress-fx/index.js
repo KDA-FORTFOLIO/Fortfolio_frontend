@@ -169,7 +169,6 @@ function streetFx(stage, events) {
   const layer = document.createElement('div');
   layer.className = 'ff-pfx';
   layer.innerHTML = '<canvas aria-hidden="true"></canvas><div class="ff-pfx-tags" aria-live="polite"></div>';
-  document.body.appendChild(layer);
   const canvas = layer.querySelector('canvas'), ctx = canvas.getContext('2d'), tags = layer.querySelector('.ff-pfx-tags');
   let box = { x: 0, y: 0, w: 1, h: 1 }, raf = 0, last = 0, t = 0, stopped = false;
   const parts = [];
@@ -177,13 +176,15 @@ function streetFx(stage, events) {
   function sync() {
     const el = stage();
     if (!el) return false;
+    if (layer.parentElement !== el) el.appendChild(layer);
     const r = el.getBoundingClientRect();
-    if (r.left !== box.x || r.top !== box.y || r.width !== box.w || r.height !== box.h) {
-      box = { x: r.left, y: r.top, w: r.width, h: r.height };
-      Object.assign(layer.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    const scale = r.width / (el.clientWidth || 1);
+    const width = r.width / scale, height = r.height / scale;
+    if (r.left !== box.x || r.top !== box.y || width !== box.w || height !== box.h || scale !== box.scale) {
+      box = { x: r.left, y: r.top, w: width, h: height, scale };
       const dpr = Math.min(2, devicePixelRatio || 1);
       canvas.width = r.width * dpr; canvas.height = r.height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
     }
     return true;
   }
@@ -193,7 +194,8 @@ function streetFx(stage, events) {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     if (!r.width) return null;
-    return { x: r.left - box.x + r.width / 2, ground: r.top - box.y + r.height * 0.84, w: Math.max(38, r.width), top: r.top - box.y };   // 내 마을은 건물이 작아서 효과 크기는 최소 38px
+    return { x: (r.left - box.x + r.width / 2) / box.scale, ground: (r.top - box.y + r.height * 0.84) / box.scale,
+      w: Math.max(38, r.width / box.scale), top: (r.top - box.y) / box.scale };   // 내 마을은 건물이 작아서 효과 크기는 최소 38px
   }
   sync();
   // 이름표: 건물 위에 떠올랐다 사라져요

@@ -1,4 +1,4 @@
-import { stressTest } from '../api';
+import { stressTest } from '../api.ts';
 import { STOCKS, impact, total } from './data.js';
 import { damageState } from './street/layout.js';
 import { sampleHoldings } from './street/sample.js';
@@ -25,7 +25,8 @@ export function learningResult(attemptId, stage, cardId, holdings) {
 const CODES = { ...Object.fromEntries(Object.values(STOCKS).map(([name, , , , code]) => [name, code])), 삼성전기: '009150' };
 // A real attack (POST /attacks) on another player's village, in the same shape as the results above.
 export function attackServerResult(stage, cardId, holdings, attack) {
-  const bySymbol = new Map((attack.card_results[0]?.impact_details ?? []).map(row => [row.symbol, row]));
+  const rows = attack.card_results[0]?.impact_details ?? [];
+  const bySymbol = new Map(rows.map(row => [row.symbol, row]));
   const buildings = holdings.map(({ id }) => {
     const returnPercent = (bySymbol.get(id)?.impact_pct ?? 0) * 100;
     return Object.freeze({ id, returnPercent, fromStage: 'normal', toStage: damageState(-returnPercent) });
@@ -37,7 +38,7 @@ export function attackServerResult(stage, cardId, holdings, attack) {
     cardId,
     villageReturnPercent: Number(attack.weighted_return_pct) * 100,
     buildings: Object.freeze(buildings),
-    details: holdings.map(({ id, name, value }) => ({ name, weight: value, ...bySymbol.get(id) })),
+    details: rows,
     won: attack.won,
     reward: Number(attack.reward),
   });

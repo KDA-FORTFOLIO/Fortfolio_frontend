@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { logout } from '../api'
 import { exitGame } from '../GameExit'
-import { I, cl, sg, swon, won } from './display.ts'
+import { I, cl, sg, swon, tierEmblem, won } from './display.ts'
 
 interface HoldingRow {
   code: string
@@ -10,7 +10,7 @@ interface HoldingRow {
   color: string
   qty: number
   value: number
-  rate: number
+  rate: number | null
   weight: number
 }
 
@@ -27,14 +27,19 @@ export interface HomeView {
   village: string
   villageName: string
   renameVillage?: (name: string) => void
+  // 이름표의 그림(내 프로필 아이콘)과 고를 수 있는 목록
+  emblem: string
+  icon: string
+  icons: { key: string; label: string; markup: string }[]
+  changeIcon: (key: string) => void
   dialog?: HomeDialogView
   alerts: number
   cash: number
   buildingValue: number
-  profit: number
-  profitRate: number
+  // 오늘(전일 종가 대비) 손익. 시세를 아직 못 받았으면 null
+  profit: number | null
+  profitRate: number | null
   tier: string
-  scope: string
   canLogout: boolean
   holdings: HoldingRow[]
   tutorialHolding?: HoldingRow
@@ -83,89 +88,41 @@ function HomeDialog({ title, body, back, foot, dismiss }: HomeDialogView) {
   )
 }
 
-function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'renameVillage' | 'canLogout'>) {
+function HomeHeader({ villageName, alerts, renameVillage, emblem, icon, icons, changeIcon }: Pick<HomeView, 'villageName' | 'alerts' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon'>) {
+  const [picked, setPicked] = useState(icon)
   const renameDialog = useRef<HTMLDialogElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
-  const exitDialog = useRef<HTMLDialogElement>(null)
-  const menuButton = useRef<HTMLButtonElement>(null)
-  const menu = useRef<HTMLDivElement>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
-  // 메뉴 밖을 누르거나 Esc를 누르면 닫고, 단추로 초점을 돌려줘요.
-  useEffect(() => {
-    if (!menuOpen) return
-    const controller = new AbortController()
-    const close = (focus: boolean) => { setMenuOpen(false); if (focus) menuButton.current?.focus({ preventScroll: true }) }
-    document.addEventListener('pointerdown', event => {
-      const target = event.target as Node
-      if (!menu.current?.contains(target) && !menuButton.current?.contains(target)) close(false)
-    }, { signal: controller.signal, capture: true })
-    document.addEventListener('focusin', event => {
-      const target = event.target as Node
-      if (!menu.current?.contains(target) && target !== menuButton.current) close(false)
-    }, { signal: controller.signal })
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.stopPropagation(); close(true) }
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-      const items = [...menu.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? []]
-      const at = items.indexOf(document.activeElement as HTMLElement)
-      items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
-      event.preventDefault()
-    }, { signal: controller.signal, capture: true })
-    menu.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus({ preventScroll: true })
-    return () => controller.abort()
-  }, [menuOpen])
-  const name = <><span className="ff-home-emblem"><Icon paths={I.build} size={18} /></span><span>{villageName}</span></>
+  const name = <><span className="ff-home-emblem" aria-hidden="true" dangerouslySetInnerHTML={{ __html: emblem }} /><span>{villageName}</span></>
   return (
     <header className="ff-home-head">
       <h1>
         {renameVillage ? (
           <button type="button" className="ff-home-name" aria-haspopup="dialog"
-            aria-label={`마을 이름 변경, ${villageName}`} onClick={() => {
+            aria-label={`마을 이름과 아이콘 변경, ${villageName}`} onClick={() => {
+              setPicked(icon)
               const input = nameInput.current!
               input.value = villageName
               input.setCustomValidity('')
               renameDialog.current?.showModal()
-              input.select()
             }}>{name}</button>
         ) : <span className="ff-home-name">{name}</span>}
       </h1>
       <div className="ff-home-tools">
         {renameVillage && (
-          <div className="ff-home-menu">
-            <button type="button" ref={menuButton} className="ff-home-tool" aria-label="메뉴" aria-haspopup="menu"
-              aria-expanded={menuOpen} aria-controls={menuOpen ? 'ff-home-menu' : undefined} onClick={() => setMenuOpen(open => !open)}>
-              <Icon paths={I.dots} />
-            </button>
-            {menuOpen && (
-              <div className="ff-menu" id="ff-home-menu" role="menu" aria-label="메뉴" ref={menu}>
-                <button type="button" role="menuitem" data-a="go:conf"><Icon paths={I.settings} size={18} />마을 설정</button>
-                <button type="button" role="menuitem" data-a="go:log"><Icon paths={I.list} size={18} />거래 내역</button>
-                {canLogout && <button type="button" role="menuitem" onClick={logout}><Icon paths={I.logout} size={18} />로그아웃</button>}
-                <button type="button" role="menuitem" className="ff-menu-exit" onClick={() => { setMenuOpen(false); exitDialog.current?.showModal() }}>
-                  <Icon paths={I.power} size={18} />게임 종료
-                </button>
-              </div>
-            )}
-          </div>
+          <button type="button" className="ff-home-tool" data-a="go:conf" aria-label="테마 설정" aria-haspopup="dialog">
+            <svg width={22} height={22} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="5" r="2.1" /><circle cx="12" cy="12" r="2.1" /><circle cx="12" cy="19" r="2.1" />
+            </svg>
+          </button>
         )}
+        {renameVillage && <button type="button" className="ff-home-tool ff-friends-tool" data-a="go:friends" aria-label="친구" aria-haspopup="dialog">
+          <Icon paths={I.friends} />
+        </button>}
         <button type="button" className="bell ff-home-tool" data-a="go:alerts"
           aria-label={alerts ? `알림, 새 공격 ${alerts}건` : '알림'}>
           <Icon paths={I.bell} />{alerts > 0 && <i>{alerts}</i>}
         </button>
       </div>
-      {renameVillage && (
-        <dialog className="ff-name-dialog ff-exit-dialog" ref={exitDialog} aria-labelledby="ff-exit-title"
-          onClose={() => menuButton.current?.focus({ preventScroll: true })}
-          onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
-          <form method="dialog">
-            <h2 id="ff-exit-title">게임을 종료할까요?</h2>
-            <div className="row2">
-              <button type="submit" className="ff-btn ff-btn--flat">취소</button>
-              <button type="button" className="ff-btn ff-btn--pri" onClick={exitGame}>종료</button>
-            </div>
-          </form>
-        </dialog>
-      )}
       {renameVillage && (
         <dialog className="ff-name-dialog" ref={renameDialog} aria-labelledby="ff-name-title"
           onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
@@ -179,12 +136,19 @@ function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<Home
               return
             }
             renameDialog.current?.close()
-            renameVillage(next)
+            if (picked !== icon) changeIcon(picked)
+            if (next !== villageName) renameVillage(next)
           }}>
-            <h2 id="ff-name-title">마을 이름 변경</h2>
+            <h2 id="ff-name-title">내 마을 꾸미기</h2>
             <div className="nmf">
               <input ref={nameInput} aria-label="마을 이름" maxLength={12} required
                 onInput={event => event.currentTarget.setCustomValidity('')} />
+            </div>
+            <div className="ff-icon-options" role="group" aria-label="프로필 아이콘">
+              {icons.map(choice => (
+                <button type="button" key={choice.key} aria-label={choice.label} aria-pressed={picked === choice.key}
+                  onClick={() => setPicked(choice.key)} dangerouslySetInnerHTML={{ __html: choice.markup }} />
+              ))}
             </div>
             <div className="row2">
               <button type="button" className="ff-btn ff-btn--flat" onClick={() => renameDialog.current?.close()}>취소</button>
@@ -198,7 +162,8 @@ function HomeHeader({ villageName, alerts, renameVillage, canLogout }: Pick<Home
 }
 
 function AssetSheet({ view }: { view: HomeView }) {
-  const { open, holdings, buildingValue, cash, profit, profitRate, tier, tutorialHolding, renameVillage } = view
+  const { open, holdings, buildingValue, cash, profit, profitRate, tier, tutorialHolding, renameVillage, canLogout } = view
+  const exitDialog = useRef<HTMLDialogElement>(null)
   const total = buildingValue + cash
   const buildingShare = total ? buildingValue / total * 100 : 0
 
@@ -211,16 +176,18 @@ function AssetSheet({ view }: { view: HomeView }) {
         <div className="ff-sheet-peek">
           <div className="hs-t">
             <span className="l"><small>총자산</small><b>{won(total)}</b></span>
-            <button type="button" className="tier" data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기`}>{tier}</button>
+            <button type="button" className="tier" data-tier={tier} data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기`}>
+              <span className="ff-tier-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tierEmblem(tier) }} />{tier}
+            </button>
           </div>
           <div className="hs-profit">
             <div>
-              <small>평가손익</small>
-              <strong className={cl(profit)}>{swon(profit)}</strong>
+              <small>오늘 평가손익</small>
+              <strong className={cl(profit ?? 0)}>{profit == null ? '—' : swon(profit)}</strong>
             </div>
             <div>
-              <small>수익률</small>
-              <strong className={cl(profitRate)}>{sg(profitRate)}</strong>
+              <small>일간 수익률</small>
+              <strong className={cl(profitRate ?? 0)}>{profitRate == null ? '—' : sg(profitRate)}</strong>
             </div>
           </div>
           <div className="mix" style={{ '--b': `${buildingShare}%` } as CSSProperties}><i /><i /></div>
@@ -231,7 +198,7 @@ function AssetSheet({ view }: { view: HomeView }) {
           {tutorialHolding && (
             <div className="tutorial-holding">
               <b>{tutorialHolding.name}</b>
-              <b className={cl(tutorialHolding.rate)}>{sg(tutorialHolding.rate)}</b>
+              <b className={cl(tutorialHolding.rate ?? 0)}>{sg(tutorialHolding.rate ?? 0)}</b>
             </div>
           )}
         </div>
@@ -249,7 +216,7 @@ function AssetSheet({ view }: { view: HomeView }) {
                     <span className="nm"><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></span>
                     <span className="amt num">{won(holding.value)}</span>
                     <span className="meta">{holding.sector} · 비중 <b>{`${holding.weight}%`}</b></span>
-                    <span className={`ret num ${cl(holding.rate)}`}>{sg(holding.rate)}</span>
+                    <span className={`ret num ${cl(holding.rate ?? 0)}`} aria-label={holding.rate == null ? '일간 수익률 확인 중' : `일간 수익률 ${sg(holding.rate)}`}>{holding.rate == null ? '—' : sg(holding.rate)}</span>
                     <span className="cells">
                       {Array.from({ length: 16 }, (_, index) => (
                         <i key={index} style={index < filledCells ? { background: holding.color } : undefined} />
@@ -267,6 +234,23 @@ function AssetSheet({ view }: { view: HomeView }) {
             </div>
           ) : <span className="mut">보유 종목이 없어요</span>}
         </section>
+        {open && renameVillage && (
+          <div className="row2">
+            <button type="button" className="ff-btn ff-btn--flat" data-a="go:log" aria-haspopup="dialog">거래 내역</button>
+            {canLogout && <button type="button" className="ff-btn ff-btn--flat" onClick={logout}>로그아웃</button>}
+            <button type="button" className="ff-btn ff-btn--flat" aria-haspopup="dialog" onClick={() => exitDialog.current?.showModal()}>게임 종료</button>
+            <dialog className="ff-name-dialog ff-exit-dialog" ref={exitDialog} aria-labelledby="ff-exit-title"
+              onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
+              <form method="dialog">
+                <h2 id="ff-exit-title">게임을 종료할까요?</h2>
+                <div className="row2">
+                  <button type="submit" className="ff-btn ff-btn--flat">취소</button>
+                  <button type="button" className="ff-btn ff-btn--pri" onClick={exitGame}>종료</button>
+                </div>
+              </form>
+            </dialog>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -282,7 +266,7 @@ export default function Home({ view, demo, webview }: { view: HomeView; demo: bo
           <>
             <HomeHeader {...view} />
             <nav className="acts" aria-label="마을 메뉴">
-              <button type="button" data-a="go:map"><Icon paths={I.learn} /><span>학습</span></button>
+              <button type="button" data-a="go:map"><Icon paths={I.learn} /><span>모험</span></button>
               <button type="button" data-a="go:trade"><Icon paths={I.store} /><span>상점</span></button>
               <button type="button" data-a="go:battle"><Icon paths={I.attack} /><span>전투</span></button>
             </nav>

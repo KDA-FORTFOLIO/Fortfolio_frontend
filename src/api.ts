@@ -1,8 +1,8 @@
 // fetch와 응답 타입만 둬요. 필드명 기준은 백엔드 http://localhost:8000/docs
-const API = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'
+const API = import.meta.env?.VITE_API_URL ?? 'http://localhost:8000/api/v1'
 const TOKEN_KEY = 'token'
 // 값이 있으면 토큰 대신 X-Debug-User-ID를 쓰고 입장 화면을 건너뛰어요(로컬 개발용).
-export const debugUser: string = import.meta.env.VITE_DEBUG_USER_ID ?? ''
+export const debugUser: string = import.meta.env?.VITE_DEBUG_USER_ID ?? ''
 
 export class ApiError extends Error {
   readonly status: number
@@ -47,6 +47,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 
 export interface Me {
   nickname: string
+  icon: string | null
 }
 
 export interface Entered extends Me {
@@ -62,6 +63,27 @@ export async function enter(nickname: string, pin: string) {
 }
 
 export const getMe = (signal?: AbortSignal) => api<Me>('/auth/me', { signal })
+export const updateProfile = (icon: string) =>
+  api<Me>('/profile/me', { method: 'PUT', body: JSON.stringify({ icon }) })
+
+export interface Friend {
+  nickname: string
+  icon: string | null
+  buildings: number
+}
+export interface Friends {
+  friends: Friend[]
+  incoming: Friend[]
+  outgoing: Friend[]
+}
+export const getFriends = () => api<Friends>('/friends')
+export const requestFriend = (nickname: string) =>
+  api<{ status: 'requested' | 'friends' }>('/friends', { method: 'POST', body: JSON.stringify({ nickname }) })
+export const acceptFriend = (nickname: string) =>
+  api<{ status: 'friends' }>('/friends/' + encodeURIComponent(nickname) + '/accept', { method: 'POST' })
+// pendingOnly: 요청 거절·취소. 그 사이 친구가 됐으면 지우지 않고 409가 와요.
+export const removeFriend = (nickname: string, pendingOnly = false) =>
+  api<{ status: 'removed' }>('/friends/' + encodeURIComponent(nickname) + (pendingOnly ? '?pending=true' : ''), { method: 'DELETE' })
 
 // 숫자는 문자열로 와요. 화면에 보여줄 때만 Number()로 바꿔요.
 type Decimal = string
@@ -127,7 +149,8 @@ export interface Chart {
 }
 
 // 오래된 것부터 와요. 분봉은 약 2거래일치예요.
-export const getChart = (symbol: string) => api<Chart>('/charts/' + symbol)
+export const getChart = (symbol: string, interval: Chart['interval'] = 'minute') =>
+  api<Chart>(`/charts/${symbol}?interval=${interval}`)
 
 export interface Stock {
   symbol: string
@@ -139,10 +162,11 @@ export interface Stock {
   group_name: string
   market_cap: number | null
   market_cap_as_of: string | null
+  holders?: number // 이 종목을 가진 마을 수(새 서버부터)
 }
 
 // 시가총액 큰 순서예요. q는 이름 일부나 코드 앞자리, 다음 페이지는 offset만큼 건너뛰어요.
-export const getStocks = (params: { q?: string; sector_code?: string; group_code?: string; limit: number; offset: number }) =>
+export const getStocks = (params: { q?: string; sector_code?: string; group_code?: string; sort?: 'popular'; limit: number; offset: number }) =>
   api<Stock[]>('/stocks?' + new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)])))
 
 export const getMyPortfolio =(signal?: AbortSignal) => api<Portfolio>('/portfolio/me', { signal })
@@ -180,6 +204,7 @@ export interface AttackDetails {
   card_name: string
   impact_details: {
     symbol: string; name: string; impact_pct: number; reason: string
+    weight?: number
     // 세 몫: contrib_market + contrib_sector + contrib_stock = impact_pct (같은 비율 단위). 신뢰 등급 A~D
     contrib_market?: number; contrib_sector?: number; contrib_stock?: number; confidence?: 'A' | 'B' | 'C' | 'D'
   }[]
@@ -199,6 +224,8 @@ export interface ReceivedAttack {
   attacker_id: string
   card_name: string
   weighted_return_pct: Decimal
+  attacked_at: string
+  attacker_icon: string | null
 }
 export interface TutorialState {
   step: 'start' | 'buy' | 'attack' | 'sell' | 'done'
@@ -219,7 +246,11 @@ export const submitGameOrder = (symbol: string, side: GameOrder['side'], quantit
   api<{ order: GameOrder; cash_balance: Decimal }>('/orders', {
     method: 'POST', body: JSON.stringify({ symbol, side, quantity }),
   })
-export const getGameTier = () => api<{ tier: string; village_value: Decimal; total_assets: Decimal }>('/tier/me')
+// ladder는 낮은 티어부터의 전체 구간이에요. 예전 서버에는 없어요.
+export const getGameTier = () => api<{
+  tier: string; village_value: Decimal; total_assets: Decimal
+  next_tier?: string | null; next_tier_at?: Decimal | null; ladder?: { tier: string; floor: Decimal }[]
+}>('/tier/me')
 export const getGameCards = () => api<GameCard[]>('/cards')
 // Without q: 20 random villages. With q: nicknames containing q.
 export const getVillages = (q = '') =>

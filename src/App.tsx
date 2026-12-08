@@ -56,12 +56,12 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
         <b>게임</b>
         <button type="button" data-j="start">시작 화면</button>
         <button type="button" data-j="home">내 마을</button>
-        <button type="button" data-j="map">학습</button>
+        <button type="button" data-j="map">모험</button>
         <button type="button" data-j="trade">건물 상점</button>
         {demo && <button type="button" data-j="battle">전투</button>}
         <b>확인용</b>
         <button type="button" data-j="market" id="mk">장 시간</button>
-        <button type="button" data-j="full">학습 모두 열기</button>
+        <button type="button" data-j="full">모험 모두 열기</button>
         <button type="button" data-j="reset">처음부터</button>
       </nav>}
       <div id="wrap">
