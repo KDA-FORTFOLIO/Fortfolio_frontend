@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { logout } from '../api'
+import { signOut } from '../push'
 import { exitGame } from '../GameExit'
 import { I, cl, sg, swon, tierEmblem, won } from './display.ts'
 
@@ -237,7 +237,7 @@ function AssetSheet({ view }: { view: HomeView }) {
         {open && renameVillage && (
           <div className="row2">
             <button type="button" className="ff-btn ff-btn--flat" data-a="go:log" aria-haspopup="dialog">거래 내역</button>
-            {canLogout && <button type="button" className="ff-btn ff-btn--flat" onClick={logout}>로그아웃</button>}
+            {canLogout && <button type="button" className="ff-btn ff-btn--flat" onClick={signOut}>로그아웃</button>}
             <button type="button" className="ff-btn ff-btn--flat" aria-haspopup="dialog" onClick={() => exitDialog.current?.showModal()}>게임 종료</button>
             <dialog className="ff-name-dialog ff-exit-dialog" ref={exitDialog} aria-labelledby="ff-exit-title"
               onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>

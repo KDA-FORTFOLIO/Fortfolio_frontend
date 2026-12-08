@@ -184,7 +184,7 @@ export default function ConnectedBattle({ onSettled }: { onSettled: () => Promis
               stage()?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
               stopFx()
               fx.current = playBattleCards(stage, [{
-                card: serverCardKey(selected) ?? selected, type: card?.category, name: card?.name,
+                card: selected, key: serverCardKey(selected), type: card?.category, name: card?.name,
                 targets: outcome.card_results[0]?.impact_details.map(row => ({ id: row.symbol, loss: -row.impact_pct * 100 })) ?? [],
               }], () => setResult(outcome))
               await fx.current.done

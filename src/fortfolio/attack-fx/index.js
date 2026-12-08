@@ -60,6 +60,32 @@ export const CARD_FX = {
   drug: 'flood',        // 약값 인하 (반도체 골짜기 패에서 6개가 겹치지 않게)
   fx: TYPE_FX.fx, order: TYPE_FX.cycle,
 };
+// 서버 카드 46장(최종 덱, 2026-12-08. 김정일 사망·이집트 시위는 빠짐)은 사건 내용에 맞춰 연출을 한 장씩 정했어요. 카드 그림·색(art.ts)과는 따로예요.
+//   지진: 금융 시스템·땅이 무너진 사건   미사일: 전쟁·테러·북한   홍수: 금리가 차오름   불: 유가·과열·거품이 타 버림
+//   번개: 갑자기 내리친 기술·정치 충격   태풍: 중국·무역에서 몰려온 바람   가스: 감염병   돈다발: 환율·외국인 돈이 빠져나감
+//   쇠사슬: 규제·제재·정책이 발을 묶음
+export const CODE_FX = {
+  // 지진 (7)
+  financial_crisis: 'quake', subprime_2007: 'quake', bear_stearns_funds_2007: 'quake', svb_collapse: 'quake',
+  card_crisis: 'quake', pf_credit_crunch: 'quake', tohoku_quake: 'quake',
+  // 미사일 (5)
+  war_outbreak: 'missile', sept11: 'missile', mideast_missile_2006: 'missile', iran_israel_2024: 'missile', fire_and_fury_2017: 'missile',
+  // 홍수 (4)
+  tightening_shock: 'flood', taper_tantrum: 'flood', higher_for_longer_2023: 'flood', fed_tightening_2018: 'flood',
+  // 불 (4): AI 거품이 타오르다 꺼지는 두 장(AI 거품 우려·중간선거 주간 AI 폭락)을 함께 불로
+  dotcom_crash: 'fire', ai_bubble_fear_2025: 'fire', midterm_ai_rout_2026: 'fire', retail_frenzy_2021: 'fire',
+  // 번개 (5)
+  volatility_shock_2018: 'lightning', memory_winter: 'lightning', note7_turmoil_2016: 'lightning', brexit_vote: 'lightning', us_election_2020: 'lightning',
+  // 태풍 (5)
+  china_shock_2004: 'typhoon', shanghai_crash_2007: 'typhoon', china_crash_2016: 'typhoon', trade_war: 'typhoon', trade_talks_2019: 'typhoon',
+  // 가스 (4)
+  pandemic: 'gas', swine_flu_2009: 'gas', covid_second_wave_2020: 'gas', covid_korea_2020: 'gas',
+  // 돈다발 (8)
+  yen_carry_unwind: 'cash', yuan_devaluation: 'cash', msci_outflow_2019: 'cash', emerging_selloff_2006: 'cash',
+  us_downgrade: 'cash', euro_debt_2010: 'cash', euro_debt_2011: 'cash', euro_debt_2012: 'cash',
+  // 쇠사슬 (4)
+  japan_export_curbs: 'chain', tariff_shock_2025: 'chain', china_tightening_2010: 'chain', tax_reform_2025: 'chain',
+};
 /** 카드 → 유형 키. type은 서버 유형(한글 이름 또는 키), 없으면 이름·코드로 추정해요 */
 export function cardType({ card = '', type, name = '' } = {}) {
   const t = type == null ? '' : String(type).trim();
@@ -77,12 +103,13 @@ export const EFFECTS = ['missile', 'gas', 'quake', 'typhoon', 'flood', 'fire', '
 // 개발 서버에서만: 주소에 ?fx=lightning 처럼 붙이면 어떤 카드를 써도 그 연출이 나와요(미리보기용). 배포 빌드에서는 무시해요
 const DEV_FX = import.meta.env?.DEV ? new URLSearchParams(location.search).get('fx') : null;
 /** 카드 → 연출 이름(EFFECTS 중 하나) */
-export function effectFor({ card = '', type, name } = {}) {
+export function effectFor({ card = '', key, type, name } = {}) {
   if (DEV_FX && EFFECTS.includes(DEV_FX)) return DEV_FX;
-  return CARD_FX[card] || TYPE_FX[cardType({ card, type, name })] || 'missile';
+  // 서버 카드 코드 → 정해 둔 연출. 목록에 없는 새 카드는 그림 키(key) → 유형 → 이름 순으로 추정해요
+  return CODE_FX[card] || CARD_FX[card] || CARD_FX[key] || TYPE_FX[cardType({ card, type, name })] || 'missile';
 }
 
-const TIMING = { alert: 650, flight: 900, stagger: 180, spread: 2200, settle: 300, quake: 2400, crack: 1700, pass: 2600, rise: 1500, burn: 2400, inflate: 1100, storm: 2200, chain: 520 };
+const TIMING = { alert: 650, flight: 900, stagger: 180, spread: 2200, settle: 300, quake: 2400, crack: 1700, pass: 2600, rise: 1500, burn: 2400, inflate: 1100, storm: 2200, chain: 900, lock: 1100, focus: 800, drain: 1300 };
 export const HIT_LOSS = 5;                                   // 파손 그림이 시작되는 손실률(%)과 같아요
 
 // ── 그림 준비: 한 번만 받아요
@@ -141,6 +168,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * @param {object} input
  * @param {() => HTMLElement | null} input.stage 마을 영역(.ff-stage)을 찾는 함수. 화면을 다시 그려도 새 요소를 찾아요
  * @param {string} input.card 카드 키(data.js의 CARD) 또는 서버 카드 코드
+ * @param {string} [input.key] 서버 카드가 빌려 쓰는 그림 키(art.ts serverCardKey). CODE_FX에 없는 카드일 때 써요
  * @param {string} [input.type] 서버가 준 카드 유형(예: '금리 급등' 또는 'rate'). 없으면 이름·코드로 추정해요
  * @param {string} [input.name] 카드 이름. 유형을 추정할 때 써요
  * @param {{id: string, loss: number, selector?: string}[]} input.targets 종목별 손실률(%, 내리면 양수).
@@ -149,8 +177,8 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  *   done: 착탄·확산이 끝나면(또는 건너뛰면) 풀려요. 이때 부르는 쪽이 파손 그림으로 다시 그려요.
  *   aftermath: 다시 그린 뒤 불러요. 파손된 건물에 연기·가스·물·잔해를 남겨요.
  */
-export function playAttack({ stage, card, type, name, targets }) {
-  const kind = effectFor({ card, type, name });
+export function playAttack({ stage, card, key, type, name, targets }) {
+  const kind = effectFor({ card, key, type, name });
   const hits = targets.filter(t => t.loss >= HIT_LOSS).sort((a, b) => b.loss - a.loss);
   const layer = document.createElement('div');
   layer.className = 'ff-afx';
@@ -249,6 +277,54 @@ export function playAttack({ stage, card, type, name, targets }) {
     }), { duration: ms });
   }
 
+  // 지진 흔들림: 처음엔 잘게 떨리다(P파) 크게 좌우로 출렁이고(S파) 잦아들어요.
+  // 마을과 연출 판을 같은 궤적으로 흔들어 금·먼지가 땅에 붙어 있고, 건물은 저마다 다른 박자로 밑동을 축으로 휘청여요.
+  function rumble(ms, amp, sway = 0.3) {
+    if (muted || stopped || reduced()) return;
+    const n = Math.max(2, Math.round(ms / 33)), ph = [rnd(0, 6), rnd(0, 6), rnd(0, 6)], TAU = Math.PI * 2;
+    const env = k => k < 0.12 ? 0.25 + k / 0.12 * 0.75 : k < 0.6 ? 1 : Math.pow((1 - k) / 0.4, 1.3);
+    const frames = Array.from({ length: n + 1 }, (_, i) => {
+      const k = i / n, s = i * 0.033, e = i === n ? 0 : env(k) * amp;
+      const x = e * (0.6 * Math.sin(s * TAU * 2.2 + ph[0]) + 0.3 * Math.sin(s * TAU * 4.7 + ph[1]) + rnd(-0.25, 0.25));
+      const y = e * 0.45 * (Math.sin(s * TAU * 3.1 + ph[2]) + rnd(-0.3, 0.3)), r = e * 0.07 * Math.sin(s * TAU * 1.7 + ph[1]);
+      return { transform: `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) rotate(${r.toFixed(3)}deg)` };
+    });
+    const el = stage()?.querySelector('.ff-street, .ff-village');
+    el?.animate(frames, { duration: ms });
+    layer.animate(frames, { duration: ms });
+    swayBuildings(ms, amp * sway, env);
+  }
+  // 건물 휘청임: transform은 파손 그림(납작해짐)이 쓰고 있어서 따로 쓰는 rotate 속성으로 흔들어요
+  function swayBuildings(ms, deg, env = () => 1, lean = 0) {
+    if (muted || stopped || reduced()) return;
+    const n = Math.max(2, Math.round(ms / 33));
+    stage()?.querySelectorAll('.ff-vt').forEach(b => {
+      const p = rnd(0, 6), f = rnd(1.6, 2.6);
+      b.animate(Array.from({ length: n + 1 }, (_, i) => {
+        const k = i / n, e = i === n ? 0 : env(k);
+        return { rotate: `${(e * (lean + deg * Math.sin(i * 0.033 * Math.PI * 2 * f + p))).toFixed(2)}deg` };
+      }), { duration: ms });
+    });
+  }
+
+  // 글씨가 있는 창(상단 버튼·결과 창·팝업) 자리는 매 프레임 지워서, 연출이 글씨를 덮지 않게 해요
+  const COVER = '.ff-hud > *, .ff-pop, .ff-popsheet, [role="dialog"]';
+  function keepClear() {
+    const el = stage();
+    if (!el) return;
+    for (const u of el.querySelectorAll(COVER)) {
+      const r = u.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const x = (r.left - box.x) / box.k, y = (r.top - box.y) / box.k, w = r.width / box.k, h = r.height / box.k;
+      const cs = getComputedStyle(u), rad = parseFloat(cs.borderTopLeftRadius) || 0;
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      if (rad && ctx.roundRect) ctx.roundRect(x, y, w, h, rad); else ctx.rect(x, y, w, h);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
   function loop(now) {
     if (stopped) return;
     const dt = Math.min(100, now - (last || now));    // 프레임이 떨어지는 웹뷰에서도 연출 시간이 늘어지지 않게
@@ -257,6 +333,7 @@ export function playAttack({ stage, card, type, name, targets }) {
       ctx.clearRect(0, 0, box.w, box.h);
       live = live.filter(e => e.update(dt) !== false).concat(spawned.splice(0));
       live.sort((a, b) => (a.z || 0) - (b.z || 0)).forEach(e => e.draw(ctx));
+      keepClear();
     }
     raf = requestAnimationFrame(loop);
   }
@@ -282,10 +359,10 @@ export function playAttack({ stage, card, type, name, targets }) {
   const IMPACT = {
     missile: amp => sfx('boom', amp >= 5 ? 1 : 0.55),
     quake: amp => { if (amp >= 5) sfx('quakeHit'); },
-    typhoon: () => sfx('thud'),
+    typhoon: () => sfx('gust'),
     flood: amp => sfx('splash', amp >= 6 ? 1 : 0.7),
     fire: () => sfx('ignite'),
-    cash: () => sfx('coins', 6),
+    cash: () => sfx('drain'),
     chain: () => sfx('stamp'),
   };
 
@@ -335,10 +412,11 @@ export function playAttack({ stage, card, type, name, targets }) {
   // ── 미사일: 조준 → 양옆 하늘에서 포물선 → 폭발
   async function missileAttack() {
     const aims = hits.length ? hits : targets.slice().sort((a, b) => b.loss - a.loss).slice(0, 1);   // 표적이 없으면 가장 많이 내린 건물에 작게
-    for (const t of aims) { const s = spot(t); if (s) add(reticle(s.x, s.hit, TIMING.alert + 250)); }
-    add(vignette('229,72,77', TIMING.alert));
-    sfx('alarm');
-    await wait(TIMING.alert);
+    for (const t of aims) { const s = spot(t); if (s) add(reticle(s.x, s.hit, TIMING.lock + 250)); }
+    add(vignette('229,72,77', TIMING.lock));
+    sfx('focus', TIMING.focus / 1000);                                             // 조준경이 초점을 맞추다 '철컥' 고정
+    await wait(TIMING.lock);
+    if (muted) return;
     await Promise.all(aims.map((t, i) => new Promise(resolve => {
       setTimeout(() => {
         const s = spot(t);
@@ -395,53 +473,72 @@ export function playAttack({ stage, card, type, name, targets }) {
     });
   }
 
-  // ── 지진: 약한 떨림·지진파 → 크게 흔들리며 진앙에서 금이 퍼지고, 금이 닿은 건물이 무너져요
+  // ── 지진: 약한 떨림·지진파 → 크게 흔들리며 가장 크게 맞은 건물 밑에서 금이 가고, 지진파가 닿은 건물마다 그 둘레로 금이 번져요
+  //    (마을 가운데에서 길게 뻗으면 건물이 구석에 있는 마을에서 금이 빈 길·분수·결과 창으로 지나가 보여요)
   let crackSet = null;
-  const quakeCenter = a => ({ x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 6 });
-  function cracks() {                        // 금: 진앙에서 6갈래 + 잔가지. W.crack(0~1)만큼 그려요
-    return groundPaint(1, (c, a) => {
+  function quakePlan() {                     // 진앙 = 가장 크게 맞은 건물. 지진파 반경은 가장 먼 표적까지
+    const aims = aimsOf().slice(0, 4).map(h => ({ h, s: spot(h) })).filter(x => x.s);
+    if (!aims.length) { const a = town(); return { o: { x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 6 }, R: 120, aims }; }
+    const o = { x: aims[0].s.x, y: aims[0].s.ground + 4 };
+    return { o, R: Math.max(110, ...aims.map(x => isoDist(o, x.s.x, x.s.ground) + 60)), aims };
+  }
+  function cracks() {                        // 금: 맞은 건물마다 둘레로 5갈래 + 잔가지. 지진파가 닿은 만큼 W.crack(0~1)로 자라요
+    return groundPaint(1, c => {
       if (W.crack <= 0) return;
-      const o = quakeCenter(a), R = Math.hypot(a.x1 - a.x0, (a.g1 - a.g0 + 60) * 2) * 0.62;
+      const { o, R, aims } = quakePlan();
       if (!crackSet) {
         let seed = 7; const srnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-        crackSet = [];
-        const grow = (x, y, ang, len, d0, w0, depth) => {   // 평면에서 자라고 그릴 때 세로를 반으로 눌러 아이소메트릭으로
-          const pts = [{ x, y, d: d0 }]; let d = d0, an = ang;
-          for (let i = 0; i < len / 8; i++) {
-            an += (srnd() - 0.5) * 0.9; x += Math.cos(an) * 8; y += Math.sin(an) * 8; d += 8; pts.push({ x, y, d });
-            if (depth < 1 && srnd() < 0.12) grow(x, y, an + (srnd() < 0.5 ? -1 : 1) * (0.6 + srnd() * 0.5), 25 + srnd() * 40, d, w0 * 0.55, depth + 1);
-          }
-          crackSet.push({ pts, w0, d0, len: d - d0 });
-        };
-        for (let i = 0; i < 6; i++) grow(0, 0, i * Math.PI / 3 + srnd() * 0.6, R * (0.55 + srnd() * 0.45), 0, 3.4, 0);
+        crackSet = new Map();
+        const roots = aims.length ? aims : [{ h: { id: '' }, s: { w: 90 } }];
+        roots.forEach(({ h, s }, n) => {
+          const set = [], size = s.w * (n ? 1.0 : 1.35);
+          const grow = (x, y, ang, len, d0, w0, depth) => {   // 평면에서 자라고 그릴 때 세로를 반으로 눌러 아이소메트릭으로
+            const pts = [{ x, y, d: d0 }]; let d = d0, an = ang;
+            for (let i = 0; i < len / 7; i++) {
+              an += (srnd() - 0.5) * 0.9; x += Math.cos(an) * 7; y += Math.sin(an) * 7; d += 7; pts.push({ x, y, d });
+              if (depth < 1 && srnd() < 0.14) grow(x, y, an + (srnd() < 0.5 ? -1 : 1) * (0.6 + srnd() * 0.5), size * (0.2 + srnd() * 0.25), d, w0 * 0.55, depth + 1);
+            }
+            set.push({ pts, w0, d0, len: d - d0 });
+          };
+          for (let i = 0; i < 5; i++) grow(0, 0, i * Math.PI * 0.4 + srnd() * 0.7, size * (0.6 + srnd() * 0.4), 0, n ? 2.6 : 3.4, 0);
+          crackSet.set(h.id, { set, len: size });
+        });
       }
-      const reach = W.crack * R;
       c.lineCap = 'round'; c.lineJoin = 'round';
-      for (const cr of crackSet) for (let i = 1; i < cr.pts.length; i++) {
-        const p = cr.pts[i - 1], q = cr.pts[i];
-        if (p.d > reach) break;
-        const k = Math.min(1, (reach - p.d) / (q.d - p.d)), w = Math.max(0.7, cr.w0 * (1 - (p.d - cr.d0) / (cr.len + 8)));
-        const x1 = o.x + p.x, y1 = o.y + p.y / 2, x2 = o.x + p.x + (q.x - p.x) * k, y2 = o.y + (p.y + (q.y - p.y) * k) / 2;
-        c.strokeStyle = 'rgba(255,240,220,.55)'; c.lineWidth = w + 1.6; c.beginPath(); c.moveTo(x1, y1 + 1); c.lineTo(x2, y2 + 1); c.stroke();
-        c.strokeStyle = '#2B211C'; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      const roots = aims.length ? aims : [{ h: { id: '' }, s: { x: o.x, ground: o.y } }];
+      for (const { h, s } of roots) {
+        const cs = crackSet.get(h.id);
+        if (!cs) continue;
+        const d = isoDist(o, s.x, s.ground), local = Math.max(0, Math.min(1, (W.crack * R - d) / Math.max(1, R - d)));
+        const reach = local * cs.len, ox = s.x, oy = s.ground + 2;
+        for (const cr of cs.set) for (let i = 1; i < cr.pts.length; i++) {
+          const p = cr.pts[i - 1], q = cr.pts[i];
+          if (p.d > reach) break;
+          const k = Math.min(1, (reach - p.d) / (q.d - p.d)), w = Math.max(0.7, cr.w0 * (1 - (p.d - cr.d0) / (cr.len + 8)));
+          const x1 = ox + p.x, y1 = oy + p.y / 2, x2 = ox + p.x + (q.x - p.x) * k, y2 = oy + (p.y + (q.y - p.y) * k) / 2;
+          c.strokeStyle = 'rgba(255,240,220,.55)'; c.lineWidth = w + 1.6; c.beginPath(); c.moveTo(x1, y1 + 1); c.lineTo(x2, y2 + 1); c.stroke();
+          c.strokeStyle = '#2B211C'; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+        }
       }
     });
   }
   async function quakeAttack() {
-    const a = town(), o = quakeCenter(a), R = Math.hypot(a.x1 - a.x0, (a.g1 - a.g0 + 60) * 2) * 0.62;
+    const { o, R } = quakePlan();
     add(vignette('181,101,42', TIMING.alert + 300));
-    shake(TIMING.alert + 300, 1.6, 18);
+    rumble(TIMING.alert + 300, 2.2, 0.25);                                          // 전진: 잘게 떨려요
     add(ring(o, 900, R * 0.5, 0.7));
     await wait(450);
     add(ring(o, 900, R * 0.5, 0.6));
     await wait(TIMING.alert - 150);
     if (muted) return;
-    shake(TIMING.quake, 7, 40);
+    sfx('quakeHit'); sfx('quakeRoar', (TIMING.quake + 400) / 1000);
+    rumble(TIMING.quake + 400, 11);                                                  // 본진: 크게 출렁여요
     add(ring(o, 1100, R * 0.9, 0.8)); add(ring(o, 1500, R * 1.1, 0.5));
     for (let i = 0; i < 10; i++) add(dust(o.x + rnd(-12, 12), o.y + rnd(-4, 6), { alpha: 0.7 }));
     await spread(TIMING.crack, R, o, () => {}, s => {
+      if (s.x > 0) for (let i = 0; i < 4; i++) add(dust(s.x + rnd(-s.w * 0.4, s.w * 0.4), s.ground - s.body * rnd(0.2, 0.9), { alpha: 0.55 }));   // 벽에서 먼지가 터져 나와요
       for (let i = 0; i < 9; i++) add(dust(s.x + rnd(-16, 16), s.hit + rnd(-4, 30)));
-      for (let i = 0; i < 12; i++) add(debris(s.x, s.hit, s.ground + rnd(-2, 4)));
+      for (let i = 0; i < 18; i++) add(debris(s.x, s.hit, s.ground + rnd(-2, 4)));
     }, (c, r) => { W.crack = r / R; });
     await wait(TIMING.quake - TIMING.crack);
   }
@@ -486,12 +583,15 @@ export function playAttack({ stage, card, type, name, targets }) {
   async function typhoonAttack() {
     const a = town();
     add(vignette('60,90,140', TIMING.alert + 200));
-    add(tween('dark', 0.6, TIMING.alert)); add(tween('rain', 0.45, TIMING.alert));
-    for (let i = 0; i < 3; i++) add(wind(a));
+    add(tween('dark', 0.75, TIMING.alert)); add(tween('rain', 0.6, TIMING.alert));
+    for (let i = 0; i < 8; i++) add(wind(a));
+    swayBuildings(TIMING.alert, 1.2, k => k);                                       // 바람이 세지며 건물이 흔들리기 시작해요
     await wait(TIMING.alert);
     if (muted) return;
-    const R = Math.min(175, (a.x1 - a.x0) * 0.55 + 40);              // 태풍 크기: 마을 폭에 맞춰요
-    const C = add(typhoonCloud(R)), bolts = [0.3, 0.6, 0.85], cy = (a.y0 + a.g1) / 2 - 34, struck = new Set();
+    const R = Math.min(240, (a.x1 - a.x0) * 0.75 + 60);              // 태풍 크기: 마을을 거의 덮을 만큼
+    const C = add(typhoonCloud(R)), bolts = [0.2, 0.38, 0.55, 0.72, 0.88], cy = (a.y0 + a.g1) / 2 - 34, struck = new Set();
+    swayBuildings(TIMING.pass, 2.2, k => Math.sin(k * Math.PI), 2.5);               // 지나가는 동안 바람 쪽(오른쪽)으로 기울어 휘청여요
+    rumbleLite(TIMING.pass, 2.4);
     C.gy = (a.g0 + a.g1) / 2;                                          // 그림자가 드리우는 땅 높이
     add(tween('rain', 1, 500)); add(tween('dark', 1, 500));
     await new Promise(resolve => {
@@ -500,19 +600,32 @@ export function playAttack({ stage, card, type, name, targets }) {
         if (muted) { resolve(); return false; }
         t += dt; const k = Math.min(1, t / TIMING.pass);
         C.x = a.x0 - R + (a.x1 - a.x0 + R * 2) * k; C.y = cy + (0.5 - k) * 24; C.alpha = Math.min(1, k * 4, (1 - k) * 4);
-        if (Math.random() < dt / 280) add(wind(a));
-        if (bolts.length && k >= bolts[0]) { bolts.shift(); const h = hits[Math.floor(rnd(0, hits.length))]; const s = h && spot(h); if (s) add(lightning(s.x, s.hit)); else add(flash(120)); }
+        if (Math.random() < dt / 110) add(wind(a));
+        if (bolts.length && k >= bolts[0]) {
+          bolts.shift(); sfx('thunder', 0.7);
+          const h = hits[Math.floor(rnd(0, hits.length))]; const s = h && spot(h); if (s) add(lightning(s.x, s.hit)); else add(flash(120));
+        }
         for (const h of hits) {
           const s = spot(h);
           if (s && !struck.has(h.id) && C.x >= s.x) {
-            struck.add(h.id); shake(220, 3);
-            for (let i = 0; i < 8; i++) add(spray(s.x + rnd(-12, 12), s.hit + rnd(0, 26)));
-            for (let i = 0; i < 10; i++) add(flying(s.x, s.hit));
+            struck.add(h.id); shake(420, 8, 10);
+            add(flash(90));
+            for (let i = 0; i < 14; i++) add(spray(s.x + rnd(-14, 14), s.hit + rnd(0, 30)));
+            for (let i = 0; i < 24; i++) add(flying(s.x, s.hit));
+            for (let i = 0; i < 4; i++) add(dust(s.x + rnd(-12, 12), s.ground + rnd(-6, 4), { alpha: 0.5 }));
           }
         }
         if (k >= 1) { C.update = () => false; resolve(); return false; }
       }, draw() {} });
     });
+  }
+  function rumbleLite(ms, amp) {             // 태풍: 마을 전체가 바람에 계속 덜덜 떨려요(지진보다 잘고 빠르게)
+    if (muted || stopped || reduced()) return;
+    const el = stage()?.querySelector('.ff-street, .ff-village'), n = Math.round(ms / 40);
+    el?.animate(Array.from({ length: n + 1 }, (_, i) => {
+      const e = i === n ? 0 : amp * Math.sin(i / n * Math.PI);
+      return { transform: `translate(${(e * rnd(-1, 1)).toFixed(2)}px,${(e * rnd(-0.4, 0.4)).toFixed(2)}px)` };
+    }), { duration: ms });
   }
   function weather() {                       // 어둠·비·열기(폭염)를 W 값에 따라 그려요
     const drops = Array.from({ length: 160 }, () => ({ x: rnd(-60, 420), y: rnd(-20, 800), v: rnd(0.55, 0.8), l: rnd(9, 15) }));
@@ -545,10 +658,10 @@ export function playAttack({ stage, card, type, name, targets }) {
     return { update(dt) { if (muted) return false; t += dt; const k = Math.min(1, t / ms); W[key] = from + (to - from) * k; return k < 1; }, draw() {} };
   }
   function wind(a) {                         // 바람 줄기
-    let t = 0; const y0 = rnd(a.y0, a.y1), life = rnd(700, 1000), len = rnd(50, 90);
+    let t = 0; const y0 = rnd(a.y0 - 30, a.y1 + 20), life = rnd(450, 750), len = rnd(70, 130);
     return { z: 5, update(dt) { t += dt; return t < life; }, draw(c) {
-      const k = t / life, x = -60 + k * (box.w + 120);
-      c.strokeStyle = `rgba(255,255,255,${0.6 * Math.sin(k * Math.PI)})`; c.lineWidth = 1.4;
+      const k = t / life, x = -120 + k * (box.w + 240);
+      c.strokeStyle = `rgba(255,255,255,${0.7 * Math.sin(k * Math.PI)})`; c.lineWidth = rnd(1.4, 2.4);
       c.beginPath(); c.moveTo(x, y0); c.quadraticCurveTo(x + len / 2, y0 - 8, x + len, y0 + 2); c.stroke();
     } };
   }
@@ -674,17 +787,27 @@ export function playAttack({ stage, card, type, name, targets }) {
       return (g(i, j) * (1 - fu) + g(i + 1, j) * fu) * (1 - fv) + (g(i, j + 1) * (1 - fu) + g(i + 1, j + 1) * fu) * fv;
     };
   }
+  // 물 모양: 건물마다 둘레에 물이 고이는 정도를 겹쳐(메타볼) 이어 붙이고, 거친 노이즈로 가장자리를 들쭉날쭉하게 해요.
+  // 마름모 판 전체를 칠하면 네모난 판처럼 보여서, 건물 사이 낮은 땅을 따라 고인 웅덩이 모양이 되게 했어요.
   function makePool(a) {
     const d = diamond(a), noise = noiseOn(d), top = floodTop(a), bottom = d.cy + d.hh, span = Math.max(30, bottom - top), cells = [], step = 8;
-    for (let y = d.cy - d.hh; y <= bottom; y += step * 0.55) for (let x = d.cx - d.hw; x <= d.cx + d.hw; x += step) {
+    const lots = targets.map(t => spot(t)).filter(Boolean).map(q => ({ x: q.x, y: q.ground + 4, r: q.w * 1.3 }));
+    if (!lots.length) lots.push({ x: d.cx, y: d.cy, r: d.hw * 0.8 });
+    const fine = Array.from({ length: 6 }, () => [rnd(0.05, 0.11), rnd(0.08, 0.16), rnd(0, 6)]);             // 잔물결 같은 작은 굴곡
+    const wetness = (x, y) => lots.reduce((m, q) => m + Math.exp(-((isoDist(q, x, y) / q.r) ** 2)), 0)
+      + (noise(x, y) - 0.5) * 0.75 + fine.reduce((m, [fx, fy, ph]) => m + Math.sin(x * fx + y * fy + ph) * 0.03, 0);
+    const X0 = Math.min(...lots.map(q => q.x - q.r * 1.2)), X1 = Math.max(...lots.map(q => q.x + q.r * 1.2));
+    const Y0 = Math.min(...lots.map(q => q.y - q.r * 0.6)), Y1 = Math.max(...lots.map(q => q.y + q.r * 0.6));
+    for (let y = Y0; y <= Y1; y += step * 0.55) for (let x = X0; x <= X1; x += step) {
       const px = x + rnd(-3, 3), py = y + rnd(-1.5, 1.5);
-      if (Math.abs(px - d.cx) / d.hw + Math.abs(py - d.cy) / d.hh > 0.98) continue;
-      const fromSide = Math.min((px - (d.cx - d.hw)) / d.hw, (d.cx + d.hw - px) / d.hw * 1.15 + 0.08);   // 양옆에서 벽처럼 쓸고 와요. 오른쪽 파도는 조금 늦게
+      const wv = wetness(px, py);
+      if (wv < 0.45) continue;
+      const fromSide = Math.max(0, Math.min((px - (d.cx - d.hw)) / d.hw, (d.cx + d.hw - px) / d.hw * 1.15 + 0.08));   // 양옆에서 벽처럼 쓸고 와요. 오른쪽 파도는 조금 늦게
       const deep = Math.max(0, (bottom - py) / span);                               // 목표 높이 위(뒤쪽)는 늦게·일부만 잠겨요
       let t = (fromSide * 0.75 + Math.max(0, deep - 1) * 0.6) * (0.6 + noise(px, py) * 0.6 + rnd(-0.06, 0.06)) * TIMING.rise;
       if (deep <= 1) t = Math.min(t, TIMING.rise);
       else if (t > TIMING.rise * 1.05) continue;
-      cells.push({ x: px, y: py, t, r: rnd(7, 10), ph: rnd(0, 6), glint: Math.random() < 0.16, left: px < d.cx,
+      cells.push({ x: px, y: py, t, r: rnd(7, 10), ph: rnd(0, 6), glint: Math.random() < 0.16, left: px < d.cx, edge: wv < 0.62,
         junk: Math.random() < 0.05 ? { w: rnd(3, 6), h: rnd(1.6, 3), col: ['#8B6B4A', '#9CA3AF', '#E5E7EB', '#6B4F35'][Math.floor(rnd(0, 4))] } : null });
     }
     const near = {};                         // 건물마다 지면에 가장 가까운 칸: 이 칸이 잠기면 건물도 잠겨요
@@ -703,14 +826,21 @@ export function playAttack({ stage, card, type, name, targets }) {
       const T = pool.clock;
       if (pondCanvas.width !== ground.width || pondCanvas.height !== ground.height) { pondCanvas.width = ground.width; pondCanvas.height = ground.height; }
       pctx.setTransform(ground.width / box.w, 0, 0, ground.height / box.h, 0, 0);
-      pctx.clearRect(0, 0, box.w, box.h);
-      for (const e of pool.cells) {                                                 // 물 덩어리: 불투명하게 겹쳐 그린 뒤 한 번에 반투명으로 얹어요
-        const age = T - e.t; if (age < 0) continue;
-        const g = Math.min(1, age / 220), k = Math.min(1, age / 1400);           // 빠르게 덮치고, 깊어질수록 짙은 파랑
-        pctx.fillStyle = `rgb(${Math.round(96 - 66 * k)},${Math.round(176 - 82 * k)},${Math.round(232 - 66 * k)})`;
-        pctx.beginPath(); pctx.ellipse(e.x, e.y, e.r * g, e.r * 0.55 * g, 0, 0, 7); pctx.fill();
-      }
-      c.globalAlpha = 0.82; c.drawImage(pondCanvas, 0, 0, box.w, box.h); c.globalAlpha = 1;
+      // 물은 세 겹으로 얹어요: 젖은 땅(가장 넓고 옅게) → 얕은 물가(밝고 반투명) → 물(흙탕물 섞인 푸른 회색, 깊을수록 짙게)
+      const layer = (scale, alpha, color) => {
+        pctx.clearRect(0, 0, box.w, box.h);
+        for (const e of pool.cells) {
+          const age = T - e.t; if (age < 0) continue;
+          const g = Math.min(1, age / 220);
+          pctx.fillStyle = color(e, Math.min(1, age / 1400));
+          pctx.beginPath(); pctx.ellipse(e.x, e.y, e.r * g * scale, e.r * 0.55 * g * scale, 0, 0, 7); pctx.fill();
+        }
+        c.globalAlpha = alpha; c.drawImage(pondCanvas, 0, 0, box.w, box.h); c.globalAlpha = 1;
+      };
+      layer(1.9, 0.22, () => 'rgb(64,70,58)');
+      layer(1.4, 0.38, () => 'rgb(150,182,190)');
+      layer(1, 0.84, (e, k) => e.edge ? `rgb(${Math.round(118 - 30 * k)},${Math.round(156 - 36 * k)},${Math.round(166 - 30 * k)})`
+        : `rgb(${Math.round(104 - 52 * k)},${Math.round(150 - 58 * k)},${Math.round(176 - 62 * k)})`);
       for (const e of pool.cells) {                                                 // 물마루: 막 밀려온 칸은 하얗게 부서지는 거품
         const age = T - e.t; if (age < 0 || age > 420) continue;
         const g = Math.min(1, age / 220), k = 1 - age / 420, push = (e.left ? 1 : -1) * (1 - g) * 4;
@@ -751,7 +881,7 @@ export function playAttack({ stage, card, type, name, targets }) {
           const e = pool.cells[Math.floor(rnd(0, pool.cells.length))];
           if (e && T - e.t >= 0 && T - e.t < 260) add(spray(e.x, e.y - 2, true));
         }
-        if (!pool.hit && T > 60) { pool.hit = 1; shake(260, 4); }                     // 양쪽에서 처음 덮칠 때
+        if (!pool.hit && T > 60) { pool.hit = 1; sfx('surge'); shake(260, 4); }                     // 양쪽에서 처음 덮칠 때
         if (!pool.met && T > TIMING.rise * 0.6) { pool.met = 1; shake(420, 6); }      // 가운데서 부딪칠 때
         if (T >= TIMING.rise) { W.water = 0.99; resolve(); return false; }
       }, draw() {} });
@@ -772,17 +902,20 @@ export function playAttack({ stage, card, type, name, targets }) {
     } };
   }
 
-  // ── 산불·폭염: 하늘·마을이 달아오름 → 왼쪽에서 불이 붙어 들쭉날쭉 번져요.
+  // ── 산불·폭염: 하늘·마을이 달아오름 → 가장 크게 맞은 건물에서 불이 붙어, 맞은 건물들의 부지로 들쭉날쭉 번져요.
   // 땅을 작은 칸으로 나눠 칸마다 불붙는 시각을 다르게 줘요(거친 노이즈). 불꽃 혀가 일렁이다 붉게 사그라들고 검은 재로 남아요.
-  const fireOrigin = a => ({ x: a.x0 + 6, y: (a.g0 + a.g1) / 2 + 10 });
-  const fireR = a => {                       // 크게 내린 건물까지 닿는 거리 + 여유
-    const o = fireOrigin(a), s = hits.map(h => spot(h)).filter(Boolean);
-    return s.length ? Math.max(...s.map(p => isoDist(o, p.x, p.ground))) + 40 : (a.x1 - a.x0) * 0.6;
+  // 건물이 구석에 흩어진 마을에서 마을 전체를 태우면 빈 길·분수가 타 보여서, 맞은 건물 둘레만 태워요.
+  const burnSpots = () => aimsOf().map(h => spot(h)).filter(Boolean);
+  const fireOrigin = a => { const s = burnSpots()[0]; return s ? { x: s.x, y: s.ground + 4 } : { x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 10 }; };
+  const fireR = a => {                       // 맞은 건물 부지 끝까지 닿는 거리 + 여유
+    const o = fireOrigin(a), s = burnSpots();
+    return s.length ? Math.max(...s.map(p => isoDist(o, p.x, p.ground) + p.w * 0.9)) + 20 : (a.x1 - a.x0) * 0.6;
   };
   let field = null;                          // 불이 번질 칸들
   const blazing = new Set();                 // 불이 붙은 건물
   function makeField(a) {
     const o = fireOrigin(a), R = fireR(a), d = diamond(a), cells = [], step = 7;
+    const lots = burnSpots().map(q => ({ x: q.x, y: q.ground, r: q.w * 0.9 }));
     const n = Array.from({ length: 49 }, () => Math.random());                     // 7×7 거친 노이즈
     const noise = (x, y) => {
       const u = (x - (d.cx - d.hw)) / (d.hw * 2) * 6, v = (y - (d.cy - d.hh)) / (d.hh * 2) * 6;
@@ -792,6 +925,7 @@ export function playAttack({ stage, card, type, name, targets }) {
     for (let y = d.cy - d.hh; y <= d.cy + d.hh; y += step * 0.6) for (let x = d.cx - d.hw; x <= d.cx + d.hw; x += step) {
       const px = x + rnd(-2.5, 2.5), py = y + rnd(-1.5, 1.5);
       if (Math.abs(px - d.cx) / d.hw + Math.abs(py - d.cy) / d.hh > 0.97) continue;
+      if (lots.length && !lots.some(q => isoDist(q, px, py) < q.r)) continue;          // 맞은 건물 부지 밖은 안 태워요
       const tIgn = isoDist(o, px, py) / R * (0.7 + noise(px, py) * 0.75 + rnd(-0.08, 0.08)) * TIMING.burn;
       if (tIgn > TIMING.burn * 1.05) continue;                                     // 끝까지 안 타는 칸: 가장자리가 들쭉날쭉해요
       cells.push({ x: px, y: py, t: tIgn, dur: rnd(650, 1050), ph: rnd(0, 6), h: rnd(9, 18), w: rnd(5, 8), st: 0, ember: Math.random() < 0.3 });
@@ -903,6 +1037,7 @@ export function playAttack({ stage, card, type, name, targets }) {
     add(vignette('70,90,160', TIMING.alert + 300));
     add(tween('dark', 0.85, TIMING.alert + 300));
     const sky = add(stormSky());
+    sfx('rumbleFar');                                                              // 먹구름 속에서 천둥이 낮게 굴러와요
     await wait(TIMING.alert * 0.5);
     for (let i = 0; i < 2 && !muted; i++) { sky.glow(rnd(0.2, 0.8), 0.6); await wait(rnd(180, 300)); }
     await wait(TIMING.alert * 0.4);
@@ -910,6 +1045,9 @@ export function playAttack({ stage, card, type, name, targets }) {
       if (muted) return;
       const s = spot(t); if (!s) continue;
       const tx = s.x + rnd(-s.w * 0.08, s.w * 0.08), ty = s.ground - s.body - 2;
+      sfx('charge'); sky.glow(tx / box.w, 0.4);                                     // 내리치기 직전 공기가 지지직 타요
+      await wait(280);
+      if (muted) return;
       sky.glow(tx / box.w, 1);
       add(strike(tx + rnd(-60, 60), sky.base(), tx, ty, hits.length ? 1 : 0.6));
       sfx('thunder', hits.length ? 1 : 0.6);
@@ -1025,32 +1163,86 @@ export function playAttack({ stage, card, type, name, targets }) {
     } };
   }
 
-  // ── 환율·외환 → 지폐 폭풍: 원/달러 숫자가 치솟고, 지폐와 동전이 휩쓸며 맞은 건물에서 지폐가 뜯겨 날아가요
+  // ── 환율·외환 → 현금 유출: 원/달러 숫자가 치솟고, 맞은 건물 앞 땅에 소용돌이 구멍이 열려 건물에서 지폐·동전이 쏟아져 빨려 들어가요
+  const drained = new Set();
   async function cashAttack() {
-    const a = town(), aims = aimsOf();
+    const aims = aimsOf();
     add(vignette('70,160,90', TIMING.alert));
     add(ticker());
     await wait(TIMING.alert);
-    if (muted) return;
-    const struck = new Set();
-    await new Promise(resolve => {
-      let t = 0, acc = 0;
-      add({ update(dt) {
-        if (muted) { resolve(); return false; }
-        t += dt; acc += dt;
-        while (acc > 28) { acc -= 28; add(Math.random() < 0.78 ? banknote(rnd(a.y0 - 20, a.y1 + 10)) : coin(-10, rnd(a.y0, a.y1), rnd(a.g0, a.g1 + 20))); }
-        const front = -40 + (box.w + 80) * Math.min(1, t / (TIMING.storm * 0.8));
-        for (const h of aims) {
-          const s = spot(h);
-          if (!s || struck.has(h.id) || front < s.x) continue;
-          struck.add(h.id); shake(220, 3);
-          for (let k = 0; k < 18; k++) add(banknote(s.ground - s.body * rnd(0.2, 0.9), s.x + rnd(-8, 8)));
-          for (let k = 0; k < 5; k++) add(coin(s.x, s.ground - s.body * 0.5, s.ground + rnd(0, 8)));
-        }
-        if (t >= TIMING.storm) { resolve(); return false; }
-      }, draw() {} });
-    });
-    await wait(TIMING.settle);
+    for (const h of aims) {
+      if (muted) return;
+      const s = spot(h); if (!s) continue;
+      drained.add(h.id);
+      add(drainHole(h));
+      add(lossTag(h));
+      shake(260, 4);
+      add(spill(h, TIMING.drain, 26));
+      await wait(520);
+    }
+    await wait(TIMING.drain + TIMING.settle - 520);
+  }
+  const holeOf = s => ({ x: s.x, y: s.ground + s.w * 0.24, r: Math.max(14, s.w * 0.52) });
+  function drainHole(h, opened = 0) {        // 땅에 열리는 소용돌이 구멍: 열렸다가 조금 줄어든 채 남아요(keep)
+    let t = opened;
+    return { z: 2, keep: true, update(dt) { t += dt; }, draw(c) {
+      const s = spot(h); if (!s) return;
+      const o = holeOf(s), k = Math.min(1, t / 300) * (t > TIMING.drain + 300 ? Math.max(0.55, 1 - (t - TIMING.drain - 300) / 800 * 0.45) : 1), r = o.r * k;
+      if (r < 1) return;
+      c.save(); c.translate(o.x, o.y); c.scale(1, 0.45);                               // 땅에 누운 원(아이소메트릭)
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, 'rgba(8,14,10,.95)'); g.addColorStop(0.55, 'rgba(22,48,30,.8)'); g.addColorStop(1, 'rgba(40,90,55,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
+      c.strokeStyle = 'rgba(160,230,170,.45)'; c.lineWidth = 1.2;                         // 빨려 들어가는 나선
+      for (let i = 0; i < 3; i++) {
+        c.beginPath();
+        for (let j = 0; j <= 20; j++) { const f = j / 20, an = t * 0.008 + i * 2.09 + f * 4, rr = r * (1 - f * 0.85); if (j) c.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); else c.moveTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+        c.stroke();
+      }
+      c.restore();
+    } };
+  }
+  function spill(h, ms, rate) {              // 건물에서 돈이 쏟아져 나와요: rate ms마다 지폐(가끔 동전) 하나
+    let t = 0, acc = 0;
+    return { update(dt) {
+      if (muted) return false;
+      t += dt; acc += dt;
+      const s = spot(h); if (!s) return t < ms;
+      while (acc > rate) { acc -= rate; add(cashBit(h, s, Math.random() < 0.25)); }
+      return t < ms;
+    }, draw() {} };
+  }
+  function cashBit(h, s, isCoin) {           // 창문으로 튀어나왔다가 구멍으로 빙글빙글 빨려 들어가는 지폐·동전
+    const sx = rnd(-0.3, 0.3), sy = rnd(0.25, 0.9), out = rnd(0.25, 0.5) * (sx < 0 ? -1 : 1), up = rnd(8, 22);
+    const spin = Math.random() < 0.5 ? 1 : -1, turns = rnd(1.1, 1.8), life = rnd(1000, 1400), ph = rnd(0, 6);
+    let t = 0;
+    const pos = sp => {                      // 0~0.25: 창문에서 튀어나와요 → 그 뒤: 구멍 둘레를 돌며 반지름이 줄어 빨려 들어가요
+      const o = holeOf(sp), u = Math.min(1, t / life);
+      const x0 = sp.x + sx * sp.w, y0 = sp.ground - sp.body * sy, x1 = x0 + out * sp.w, y1 = y0 - up;
+      if (u < 0.25) { const e = 1 - (1 - u / 0.25) ** 2; return [x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, 1]; }
+      const v = (u - 0.25) / 0.75, a0 = Math.atan2((y1 - o.y) * 2, x1 - o.x), r0 = Math.hypot(x1 - o.x, (y1 - o.y) * 2);
+      const r = r0 * (1 - v) ** 1.6, an = a0 + spin * turns * Math.PI * 2 * v ** 1.3;
+      return [o.x + Math.cos(an) * r, o.y + Math.sin(an) * r / 2, Math.max(0.25, 1 - v * 0.75)];
+    };
+    return { z: 4, update(dt) { t += dt; return t < life; }, draw(c) {
+      const [x, y, size] = pos(spot(h) || s);
+      if (isCoin) {
+        const w = Math.abs(Math.cos(t / 60)) * 3.4 * size + 0.6;
+        c.fillStyle = '#E8B84A'; c.strokeStyle = '#A9781E'; c.lineWidth = 0.8;
+        c.beginPath(); c.ellipse(x, y, w, 3.4 * size, 0, 0, 7); c.fill(); c.stroke();
+      } else drawNote(c, x, y, Math.sin(t / 140 + ph) * 0.9 + t * 0.004 * spin, Math.cos(t / 90 + ph), 1.1 * size);
+    } };
+  }
+  function lossTag(h) {                      // 건물 위로 빨간 손실률이 떠올라요
+    let t = 0; const txt = `−${Math.round(h.loss)}%`;
+    return { z: 7, update(dt) { t += dt; return t < 1300; }, draw(c) {
+      const s = spot(h); if (!s) return;
+      const k = t / 1300, y = s.ground - s.body * 0.6 - 22 * Math.sqrt(k), sc = t < 160 ? 0.6 + t / 160 * 0.6 : Math.max(1, 1.2 - (t - 160) / 300 * 0.2);
+      c.save(); c.globalAlpha = Math.min(1, (1 - k) * 3); c.translate(s.x, y); c.scale(sc, sc);
+      c.font = '900 17px Pretendard, "Malgun Gothic", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineWidth = 4; c.strokeStyle = 'rgba(255,255,255,.95)'; c.strokeText(txt, 0, 0);
+      c.fillStyle = '#E5484D'; c.fillText(txt, 0, 0); c.restore();
+    } };
   }
   function drawNote(c, x, y, rot, flip, k = 1) {   // 지폐: 연두 종이, 짙은 테두리, 가운데 원
     c.save(); c.translate(x, y); c.rotate(rot); c.scale(k, flip * k);
@@ -1058,33 +1250,30 @@ export function playAttack({ stage, card, type, name, targets }) {
     c.strokeStyle = '#3E6B3D'; c.lineWidth = 0.8; c.strokeRect(-7, -3, 14, 6);
     c.fillStyle = '#5E9A5C'; c.beginPath(); c.arc(0, 0, 2, 0, 7); c.fill(); c.restore();
   }
-  function banknote(y, fromX) {              // 바람에 날리는 지폐: 펄럭이며(뒤집히며) 오른쪽으로 휩쓸려 가요
-    let t = 0; const vx = rnd(0.12, 0.26), ph = rnd(0, 6), sway = rnd(6, 16), life = 2600;
-    let x = fromX ?? rnd(-60, -10);
-    return { z: 5, update(dt) { t += dt; x += vx * dt; return t < life && x < box.w + 30; }, draw(c) {
-      const yy = y + Math.sin(t / 180 + ph) * sway - t * 0.01;
-      drawNote(c, x, yy, Math.sin(t / 140 + ph) * 0.8, Math.cos(t / 90 + ph), 1.1);
-    } };
+  // 환율판 자리: 돈이 빠지는 건물을 가리지 않게 가장 아래 건물(과 그 앞 구멍)보다 밑에, 그 아래 버튼과는 겹치지 않게 놓아요
+  function tickerY(h) {
+    const el = stage(); if (!el) return 56;
+    const controls = layer.lastElementChild, belowControls = controls.offsetTop + controls.offsetHeight + 8;
+    const vts = [...el.querySelectorAll('.ff-vt')].map(b => b.getBoundingClientRect()).filter(r => r.width);
+    if (!vts.length) return belowControls;
+    const low = vts.reduce((m, r) => (r.top + r.height * 0.81 > m.top + m.height * 0.81 ? r : m));
+    const want = (low.top + low.height * 0.81 - box.y) / box.k + Math.max(26, low.width / box.k * 0.62);
+    let room = box.h;
+    for (const b of el.querySelectorAll('button, a, [role="button"]')) {
+      if (b.classList.contains('ff-vt')) continue;
+      const r = b.getBoundingClientRect(), top = (r.top - box.y) / box.k;
+      if (r.width && r.height && top > want - h && top < room) room = top;
+    }
+    return Math.max(belowControls, Math.min(want, room - h - 8));
   }
-  function coin(x0, y0, gy) {                // 동전: 튀어나와 굴러가며 반짝여요
-    let px = x0, py = y0, vx = rnd(0.04, 0.14), vy = rnd(-0.15, -0.05), t = 0, bounces = 0;
-    return { z: 5, update(dt) {
-      t += dt; vy += 0.0009 * dt; px += vx * dt; py += vy * dt;
-      if (py > gy) { if (++bounces > 2) return false; py = gy; vy *= -0.4; }
-      return t < 2400;
-    }, draw(c) {
-      const w = Math.abs(Math.cos(t / 60)) * 3.4 + 0.6;
-      c.fillStyle = '#E8B84A'; c.strokeStyle = '#A9781E'; c.lineWidth = 0.8;
-      c.beginPath(); c.ellipse(px, py, w, 3.4, 0, 0, 7); c.fill(); c.stroke();
-    } };
-  }
-  function ticker() {                        // 화면 위 환율판: 원/달러 숫자가 빨갛게 치솟아요
-    let t = 0; const from = 1320, to = 1520;
+  function ticker() {                        // 환율판: 원/달러 숫자가 빨갛게 치솟아요
+    let t = 0, y = null; const from = 1320, to = 1520;
     return { z: 7, update(dt) { t += dt; return t < TIMING.alert + TIMING.storm; }, draw(c) {
       const k = Math.min(1, t / (TIMING.alert + TIMING.storm * 0.6)), v = Math.round(from + (to - from) * (1 - (1 - k) ** 2));
       const a = Math.min(1, t / 200, (TIMING.alert + TIMING.storm - t) / 300);
       c.save(); c.globalAlpha = a;
-      const ctl = layer.lastElementChild, w = 168, h = 34, x = box.w / 2 - w / 2, y = ctl.offsetTop + ctl.offsetHeight + 8;   // 업종 칩·버튼 아래
+      const w = 168, h = 34, x = box.w / 2 - w / 2;
+      y ??= tickerY(h);
       c.fillStyle = 'rgba(20,26,44,.85)'; c.beginPath(); rrect(c, x, y, w, h, 10); c.fill();
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillStyle = '#C9D1E0'; c.font = '600 11px Pretendard, "Malgun Gothic", sans-serif'; c.fillText('원/달러', x + 34, y + h / 2);
@@ -1092,17 +1281,13 @@ export function playAttack({ stage, card, type, name, targets }) {
       c.restore();
     } };
   }
-  function fluttering(t) {                   // 지폐 폭풍 뒤: 맞은 건물에서 지폐가 이따금 날려 가고 앞에 동전이 남아요
-    let e = 0, coins = null;
+  function leaking(h) {                      // 현금 유출 뒤: 구멍이 남고, 건물에서 이따금 돈이 새어 나가 빨려 들어가요
+    if (!drained.has(h.id)) { drained.add(h.id); add(drainHole(h, TIMING.drain + 1200)); }
+    let e = 0;
     return { z: 4, keep: true, update(dt) {
-      const s = spot(t); if (!s) return;
-      coins ??= Array.from({ length: 4 }, () => [rnd(-0.3, 0.3), rnd(0.04, 0.16)]);
-      e += dt; if (e > 520) { e = 0; add(banknote(s.ground - s.body * rnd(0.3, 0.8), s.x)); }
-    }, draw(c) {
-      const s = spot(t); if (!s || !coins) return;
-      c.fillStyle = '#E8B84A'; c.strokeStyle = '#A9781E'; c.lineWidth = 0.8;
-      for (const [dx, dy] of coins) { c.beginPath(); c.ellipse(s.x + dx * s.w, s.ground + dy * s.w, 3, 1.6, 0, 0, 7); c.fill(); c.stroke(); }
-    } };
+      const s = spot(h); if (!s) return;
+      e += dt; if (e > 650) { e = 0; add(cashBit(h, s, Math.random() < 0.3)); }
+    }, draw() {} };
   }
 
   // ── 규제 → 쇠사슬과 도장: 맞은 건물에 쇠사슬이 X자로 감기고 자물쇠가 채워진 뒤, 빨간 '규제' 도장이 쾅 찍혀요
@@ -1121,7 +1306,7 @@ export function playAttack({ stage, card, type, name, targets }) {
   function bind(h, animate) {                // 사슬·자물쇠·도장을 건물에 남겨요(keep)
     if (bound.has(h.id)) return;
     bound.add(h.id);
-    if (animate) sfx('clank');
+    if (animate) sfx('grind', TIMING.chain / 1000);
     let time = animate ? 0 : 99999, stamped = !animate;
     add({ z: 5, keep: true, update(dt) {
       time += dt;
@@ -1190,7 +1375,7 @@ export function playAttack({ stage, card, type, name, targets }) {
       if (!wet.has(t.id) && s && poolWet(t.id)) { wet.add(t.id); add(submerged(t, hits.includes(t))); }
     }
     const LEFT = { missile: burning, gas: infected, quake: rubble, typhoon: puddle, flood: () => null, fire: h => { ignite(h); return null; },
-                   lightning: sparks, cash: fluttering, chain: h => { bind(h, false); return null; } };
+                   lightning: sparks, cash: leaking, chain: h => { bind(h, false); return null; } };
     for (const h of hits) { const e = LEFT[kind](h); if (e) add(e); }
   }
 
@@ -1209,14 +1394,28 @@ export function playAttack({ stage, card, type, name, targets }) {
     let t = 0;
     return { z: 7, update(dt) { t += dt; return t < ms; }, draw(c) { c.fillStyle = `rgba(255,255,255,${0.35 * (1 - t / ms)})`; c.fillRect(0, 0, box.w, box.h); } };
   }
-  function reticle(x, y, ms) {
+  function reticle(x, y, ms) {               // 조준경: 크고 흐릿하게 흔들리던 원과 모서리 괄호가 좁혀 들며 초점을 맞추고, 고정되면 진하게 한 번 번쩍여요
     let t = 0;
     return { z: 5, update(dt) { t += dt; return t < ms; }, draw(c) {
-      const r = 11 + Math.sin(t / 70) * 2.5;
-      c.strokeStyle = '#E5484D'; c.lineWidth = 2; c.globalAlpha = Math.floor(t / 150) % 2 ? 0.55 : 1;
-      c.beginPath(); c.arc(x, y, r, 0, 7);
-      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { c.moveTo(x + dx * (r - 4), y + dy * (r - 4)); c.lineTo(x + dx * (r + 5), y + dy * (r + 5)); }
-      c.stroke(); c.globalAlpha = 1;
+      const k = Math.min(1, t / TIMING.focus), e = 1 - (1 - k) ** 3, locked = t >= TIMING.focus;
+      const jx = locked ? 0 : (1 - e) * 4 * Math.sin(t / 37), jy = locked ? 0 : (1 - e) * 3 * Math.cos(t / 43);
+      const cx = x + jx, cy = y + jy, r = 11 + (1 - e) * 26, b = r + 7, L = 6, rot = (1 - e) * 0.8;
+      c.save(); c.strokeStyle = '#E5484D'; c.lineCap = 'round';
+      c.globalAlpha = locked ? 1 : 0.45 + 0.4 * e;
+      c.lineWidth = locked ? 2.2 : 1.4;
+      c.beginPath(); c.arc(cx, cy, r, 0, 7);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { c.moveTo(cx + dx * (r - 4), cy + dy * (r - 4)); c.lineTo(cx + dx * (r + 5), cy + dy * (r + 5)); }
+      c.stroke();
+      c.translate(cx, cy); c.rotate(rot); c.lineWidth = locked ? 2.4 : 1.8;                // 모서리 괄호 4개가 돌며 모여요
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        c.beginPath(); c.moveTo(sx * b, sy * (b - L)); c.lineTo(sx * b, sy * b); c.lineTo(sx * (b - L), sy * b); c.stroke();
+      }
+      c.restore();
+      if (locked) {
+        const q = (t - TIMING.focus) / 260;
+        if (q < 1) { c.strokeStyle = `rgba(229,72,77,${0.8 * (1 - q)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 11 + q * 14, 0, 7); c.stroke(); }
+        c.fillStyle = '#E5484D'; c.beginPath(); c.arc(x, y, 2, 0, 7); c.fill();
+      }
     } };
   }
   function puff(x, y) {
