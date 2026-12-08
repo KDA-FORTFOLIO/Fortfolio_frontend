@@ -120,6 +120,23 @@ assert.deepEqual(worldSites(plan(existing, {...existing[0], hide:true})), worldS
 const folded = [...existing, ...Array.from({length:4}, (_, i) => stock('tech'+i, 'tech', 4, 500_000))];
 const town = plan(folded);
 assert.equal(town.sprites.filter(item => item.town === 'town:tech').length, 9, '다섯 종목은 업종 마을로 접힘');
+const tallPortfolio = [
+  stock('chip', 'tech', 4, 3_000_000), stock('cash', 'finance', 5, 3_000_000),
+  stock('energy', 'energy', 0, 3_000_000), stock('mobility', 'mobility', 3, 3_000_000),
+];
+const nightStreet = plan(tallPortfolio);
+const lamps = nightStreet.town.scenery.filter(item => item.kind === 'lamp');
+assert.ok(lamps.length > 0);
+for (const [i, lamp] of lamps.entries()) {
+  const [x, y] = P(lamp.u, lamp.v);
+  assert.ok(!nightStreet.sprites.some(({u, v, sprite}) => lamp.u + lamp.v < u + v &&
+    x > sprite.x - 4 && x < sprite.x + sprite.w + 4 && y > sprite.y && y - 24 < sprite.y + sprite.h),
+  '건물 뒤쪽에서 실루엣과 겹치는 가로등은 숨겨요');
+  assert.ok(lamps.slice(i + 1).every(item => {
+    const [a, b] = P(item.u, item.v);
+    return Math.abs(x - a) >= 26 || Math.abs(y - b) >= 64;
+  }), '가로등 사이의 화면 간격을 확보해요');
+}
 const spotlight = plan(folded, stock('tech2', 'tech', 4, 3_000_000));
 assert.equal(spotlight.sprites.find(item => item.preview).level, 3, '접힌 업종의 주문도 해당 종목 평가가치를 표시');
 assert.deepEqual(worldSites(spotlight).bank, worldSites(town).bank);

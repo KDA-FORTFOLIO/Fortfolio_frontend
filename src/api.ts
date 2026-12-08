@@ -28,6 +28,7 @@ async function request<T>(path: string, options: RequestInit, auth: Record<strin
     headers: { 'Content-Type': 'application/json', ...auth, ...options.headers },
   })
   if (!response.ok) throw new ApiError(response.status, `${response.status} ${await response.text()}`)
+  if (response.status === 204) return undefined as T
   return response.json()
 }
 
@@ -227,12 +228,15 @@ export interface AttackResult {
   fee: Decimal
   reward: Decimal
   loss: Decimal
+  broken_buildings?: { name: string }[]
   card_results: AttackCardResult[]
 }
 export interface ReceivedAttack {
   id: string
   attacker_id: string
-  card_names: string[]
+  card_names?: string[]
+  card_name?: string
+  loss?: Decimal
   weighted_return_pct: Decimal
   attacked_at: string
   attacker_icon: string | null
@@ -259,6 +263,7 @@ export const submitGameOrder = (symbol: string, side: GameOrder['side'], quantit
 // ladder는 낮은 티어부터의 전체 구간이에요. 예전 서버에는 없어요.
 export const getGameTier = () => api<{
   tier: string; village_value: Decimal; total_assets: Decimal
+  best_tier?: string
   next_tier?: string | null; next_tier_at?: Decimal | null; ladder?: { tier: string; floor: Decimal }[]
 }>('/tier/me')
 export const getGameCards = () => api<GameCard[]>('/cards')
@@ -271,11 +276,16 @@ export const getHand = () => api<GameCard[]>('/hand/me')
 export const stressTest = (card_code: string, holdings: { symbol: string; name: string; weight: number; asset_group?: string }[]) =>
   api<AttackDetails & { weighted_return_pct: Decimal }>('/stress-test', { method: 'POST', body: JSON.stringify({ card_code, holdings }) })
 export const getVillage = (id: string) => api<Portfolio>('/villages/' + encodeURIComponent(id))
+const raidReservationPath = (id: string) => '/villages/' + encodeURIComponent(id) + '/raid-reservation'
+export const reserveRaid = (id: string) =>
+  api<{ reservation_id: string }>(raidReservationPath(id), { method: 'POST' })
+export const releaseRaid = (id: string, reservation: string) =>
+  api<void>(raidReservationPath(id) + '/' + encodeURIComponent(reservation), { method: 'DELETE', keepalive: true })
 export const getReceivedAttacks = () => api<ReceivedAttack[]>('/attacks/received')
 export const getAttack = (id: string) => api<AttackResult>('/attacks/' + encodeURIComponent(id))
 // An attack plays three different cards from my hand, in order, and uses the hand up.
-export const submitAttack = (defender_id: string, card_codes: string[]) =>
-  api<AttackResult>('/attacks', { method: 'POST', body: JSON.stringify({ defender_id, card_codes }) })
+export const submitAttack = (defender_id: string, card_codes: string[], reservation_id?: string) =>
+  api<AttackResult>('/attacks', { method: 'POST', body: JSON.stringify({ defender_id, card_codes, reservation_id }) })
 // Learning mode: NPC villages with my best stars. An attack plays three hand cards like PvP; only new stars pay, with no fee.
 export type Quest = {
   code: string; title: string; chapter: number; star_reward: Decimal; stars: number

@@ -406,7 +406,7 @@ function planDistricts(stocks, seats = [], fixedSeats = false) {
   const streets = hubStreets(areas);
   const clear = item => !streets.rounds.some(node => Math.hypot(node.u - item.u, node.v - item.v) < 30);
   const lamps = [[-63, 0], [0, 63], [63, 0], [0, -63]].map(([u, v]) => ({kind: 'lamp', u, v}));
-  return {districts, sites, ...streets, areas, scenery: [...scatter(streets.roads, areas, [...streets.forks, ...streets.rounds]).filter(clear), ...lamps]};
+  return {districts, sites, ...streets, areas, scenery: [...lamps, ...scatter(streets.roads, areas, [...streets.forks, ...streets.rounds]).filter(clear)]};
 }
 
 const links = [
@@ -464,13 +464,17 @@ function loadArt(atlasUrl = 'street/village-buildings.png', carsUrl = 'street/ca
 }
 let canvas, ctx, viewport, selected, cashShare, coinTier, mine, crossings, town, districts;
 const owned = () => mine;
-// 건물 바로 뒤에 서서 가려지는 가로등은 건물 옆으로 비쳐 보여서 그리지 않아요.
-function lampHidden(lamp) {
-  if (lamp.kind !== 'lamp') return false;
-  const [x, y] = P(lamp.u, lamp.v);
-  return owned().some(stock => {
-    const [bx, by] = P(...buildingAnchor(stock));
-    return lamp.u + lamp.v < stock.u + stock.v && Math.abs(x - bx) < 20 && y < by - 20 && y > by - 140;
+// 가로등 간격과 앞 건물에 가리는 범위는 투영된 화면 좌표로 비교해요.
+function clearStreetLamps(scenery, sprites) {
+  const lamps = [];
+  return scenery.filter(item => {
+    if (item.kind !== 'lamp') return true;
+    const [x, y] = P(item.u, item.v);
+    const behind = sprites.some(({u, v, sprite}) => item.u + item.v < u + v &&
+      x > sprite.x - 4 && x < sprite.x + sprite.w + 4 && y > sprite.y && y - 24 < sprite.y + sprite.h);
+    if (behind || lamps.some(([a, b]) => Math.abs(x - a) < 26 && Math.abs(y - b) < 64)) return false;
+    lamps.push([x, y]);
+    return true;
   });
 }
 const levelFor = stock => stock.level;
@@ -1949,6 +1953,11 @@ function paintNightGlow(objects) {
       ctx.globalCompositeOperation = 'source-over';
       if (item.stock) glowBuilding(item.stock);
       else if (item.draw === hubFountainPlaza) glowFountain(item);
+      else if (item.scenery?.kind === 'lamp') {
+        const [x, y] = P(item.scenery.u, item.scenery.v, 20.5);
+        lampGlow(x, y, 10, 9.2, .47);
+        oval(x, y, 2.8, 2.8, '#ffedbb');
+      }
     }
   });
   ctx.save();
@@ -1969,12 +1978,6 @@ function lightVillageAtNight(objects) {
   ctx.restore();
 
   if (objects) paintNightGlow(objects);
-  for (const lamp of town.scenery) {
-    if (lamp.kind !== 'lamp' || lampHidden(lamp)) continue;
-    const [x, y] = P(lamp.u, lamp.v);
-    lampGlow(x, y - 20.5, 10, 9.2, .47);
-    oval(x, y - 20.5, 2.8, 2.8, '#ffedbb');
-  }
   ctx.save();
   ctx.translate(...P(HUB.u, HUB.v));
   plazaCoinPiles(true);
@@ -2226,7 +2229,7 @@ function building(stock, shade = true) {
 function sceneObjects() {
   // 내 마을은 배경 건물 대신 들판의 나무와 소품을 둬요.
   const background = districts
-    ? town.scenery.filter(item => SCENERY[item.kind] && !lampHidden(item)).map(item => ({depth: item.u + item.v, scenery: item, draw: () => SCENERY[item.kind](item)}))
+    ? town.scenery.filter(item => SCENERY[item.kind]).map(item => ({depth: item.u + item.v, scenery: item, draw: () => SCENERY[item.kind](item)}))
     : city.filter(item => !lots.some(lot => overlaps(lot.rect, item.rect)));
   const objects = [...background, ...traffic(), ...plazaObjects()];
   if (!districts) objects.push({depth: signal.u + signal.v, draw: drawSignal});
@@ -2391,7 +2394,7 @@ function draw(previewing) {
   const night = districts && document.documentElement.dataset.ffTime === 'night';
   paintGround();
   if (night) for (const lamp of town.scenery) {
-    if (lamp.kind !== 'lamp' || lampHidden(lamp)) continue;
+    if (lamp.kind !== 'lamp') continue;
     const [x, y] = P(lamp.u, lamp.v);
     lampGlow(x, y + 1, 14.5, 6.5, .48);
   }
@@ -2530,6 +2533,7 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     return {...stock, sprite, plot, ground: P(...buildingAnchor(stock), 2), left: fitted.x + framing.x * scale + sprite.x * k,
       top: fitted.y + framing.y * scale + sprite.y * k, width: sprite.w * k, height: sprite.h * k};
   });
+  if (town) town.scenery = clearStreetLamps(town.scenery, sprites);
   const coinTier = cashAmount > 0 ? cashLevel(cashAmount) : null;
   let fountain;
   if (town) {

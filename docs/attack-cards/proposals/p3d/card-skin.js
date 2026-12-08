@@ -34,15 +34,15 @@ globalThis.AttackCardDesign = (() => {
     </span>
   </span></span>`; };
 
-  function mountFlipper(stage, card, art, { hint, showingBack = false, play } = {}) {
+  function mountFlipper(stage, card, art, { hint, showingBack = false, play, onFlip } = {}) {
     stage.innerHTML = `<div class="flipper" tabindex="0" role="button">
       <div class="side holder">${front(card, art)}</div>
       <div class="side side--back holder">${back(card)}</div>
     </div>`;
     const flipper = stage.firstElementChild;
-    if (play) flipper.setAttribute('aria-description', '위로 밀거나 위쪽 화살표 키를 눌러 사용해요.');
+    if (play) flipper.setAttribute('aria-description', '위로 밀면 사용하고, 아래로 밀면 손패로 돌아가요. 위아래 화살표 키도 사용할 수 있어요.');
     const still = matchMedia('(prefers-reduced-motion: reduce)');
-    let angle = 0, frame = 0, drag = null, lastSide;
+    let angle = 0, frame = 0, drag = null, lastSide, settledSide = showingBack;
 
     function paint(value) {
       angle = value;
@@ -61,6 +61,9 @@ globalThis.AttackCardDesign = (() => {
     // Spring from the current angle and speed, so a finger can catch it mid-turn.
     function settle(target, velocity = 0) {
       cancelAnimationFrame(frame);
+      const targetSide = Math.abs(Math.round(target / 180) % 2) === 1;
+      if (targetSide !== settledSide) onFlip?.(targetSide);
+      settledSide = targetSide;
       if (still.matches) return paint(target);
       let last = performance.now();
       const damping = velocity ? 22 : 27;     // a flick may overshoot a little, a tap should not
@@ -121,9 +124,10 @@ globalThis.AttackCardDesign = (() => {
     flipper.addEventListener('pointercancel', release);
     flipper.addEventListener('lostpointercapture', release);
     flipper.addEventListener('keydown', event => {
-      if (play && event.key === 'ArrowUp') {
+      if (play && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
         event.preventDefault();
-        play.activate();
+        if (event.key === 'ArrowUp') play.activate();
+        else play.cancel();
         return;
       }
       const turn = { Enter: 180, ' ': 180, ArrowRight: 180, ArrowLeft: -180 }[event.key];
