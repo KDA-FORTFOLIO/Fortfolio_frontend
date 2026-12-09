@@ -3,7 +3,7 @@ import { cl, esc, r1, sg } from './display.ts';
 import { GRID, CELL, ROAD, PAD, TILE, hasTile, bounds, planVillage, roadNetwork } from './village-layout.js';
 
 // design-system/scripts/village.py 와 같은 규칙으로 구성에 맞춰 바로 그린다.
-const secColor=s=>s==='etf'||!hasTile(s)?'var(--ash)':`var(--sector-${s})`;
+const secColor=s=>!hasTile(s)?'var(--ash)':`var(--sector-${s})`;
 // hold: [이름, 업종, 비중, 하락률?]
 function village(hold,{top=96,width=96,act,home=false}={}){
  const A=45,HD=330,P=(x,y,z=0)=>[500+(x-y)*A,HD+(x+y)*A/2+z],f=p=>p.map(n=>n.toFixed(1)).join(),poly=(a,c)=>`<polygon class="${c}" points="${a.map(f).join(' ')}"/>`;
@@ -26,7 +26,7 @@ function village(hold,{top=96,width=96,act,home=false}={}){
  bs.sort((p,q)=>p.cy-q.cy).forEach((b,i)=>b.i=i);
  const bh=bs.map(b=>{
   const [name,sector]=b.h,v=-(b.h[3]||0),d=v>=40?3:v>=20?2:v>=2?1:0;
-  const model=home&&hasTile(sector)&&sector!=='etf'?` data-model="${sector}-${b.r+1}"`:'';
+  const model=home&&hasTile(sector)?` data-model="${sector}-${b.r+1}"`:'';
   const sprite=home?` data-sprite="${b.t},${b.r}" data-i="${b.i}"`:'';
   const action=b.merged&&act?'go:acct':act;
   return `<i class="ff-vt dmg${d}${model?' ff-vt--wait':''}"${model}${sprite}${action?` data-a="${action}" data-v="${esc(name)}" role="button" tabindex="0"`:''} aria-label="${esc(name)}" style="left:${(b.cx-114*b.k)/10}%;top:${(b.cy-348*b.k)/8.4}%;width:${22.8*b.k}%;height:${424*b.k/8.4}%;background-position:${b.t*12.5}% ${b.r*50}%"></i>`;

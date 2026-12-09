@@ -24,7 +24,7 @@ const MAX_CANVAS_EDGE = 2200;
 export function districtStreet({holdings, cash, interactive, seats, layout = 'home', tutorial = false, preview}) {
   const total = holdings.reduce((sum, item) => sum + item.value, 0);
   const makeStock = item => {
-    const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'etf';
+    const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'industrial';
     return {...item, sector, sectorName: SEC[sector], weight: 100 * item.value / (total || 1), zone: zone(sector),
       atlas: ZONES[sector].atlas, house: item.id === 'gk', level: item.level ?? levelFor(item.value),
       damage: damageTint[damageState(-item.change)]};

@@ -80,7 +80,7 @@ document.addEventListener('fortfolio:card-result', ({ detail: { result, scene } 
 
 - 프레임은 342×636 RGBA예요. 원본 실수 지면 좌표는 (171, 517.5)이고 거리 렌더러는 (171, 518)을 네 상태에 공통 적용해요. `anchorCss`는 `.ff-st-frame` 왼쪽 위 기준 CSS 픽셀 좌표예요. 같은 부모에서 풀 프레임의 왼쪽 위는 `anchorCss - groundAnchor * scale`이고 크기는 `342 * scale` × `636 * scale`이에요.
 - `atlas`는 [정상 아틀라스](building-damage/village-buildings.png)의 `sourceRect`를 써요. `damage-png`는 `docs/building-damage/frames/<업종>-<크기>/{minor,moderate,severe}.png`의 원본 프레임이에요. [목록과 해시](building-damage/manifest.json)에서 확인할 수 있어요. 운영 빌드는 해시가 붙으므로 이미지 주소는 스냅샷의 `url`을 써요.
-- `atlas-tint`는 승인된 파손 프레임이 없는 ETF나 로딩에 실패한 파손 파일에 사용해요. 정상 그림의 채도를 낮춰 상태를 표현하고 실제 교육용 수치는 그대로 보여줘요. 정상 아틀라스나 거리 공통 그림이 로드되지 않으면 거리 안에 안내가 표시돼요. 거리는 검수된 낮 그림을 사용해요.
+- `atlas-tint`는 로딩에 실패한 파손 파일에 사용해요. 정상 그림의 채도를 낮춰 상태를 표현하고 실제 교육용 수치는 그대로 보여줘요. 정상 아틀라스나 거리 공통 그림이 로드되지 않으면 거리 안에 안내가 표시돼요. 거리는 검수된 낮 그림을 사용해요.
 
 ## 검증 명령과 연동 범위
 

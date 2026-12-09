@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PRACTICE, STAGES } from '../src/fortfolio/data.js';
+import { PRACTICE, STAGES, STOCKS } from '../src/fortfolio/data.js';
 import { planStreet, streetBounds, spriteRect } from '../src/fortfolio/street/layout.js';
 
 const { learningHoldings, learningResult } = await import('../src/fortfolio/learning.js');
@@ -39,8 +39,9 @@ for (const village of [PRACTICE, ...STAGES]) {
   assert.equal(new Set(holdings.map(h => h.id)).size, holdings.length);
   assert.equal(planStreet(holdings).unplaced.length, 0);
 }
-const etfStage = STAGES.at(-1);
-const etf = learningResult('15:1', etfStage, 'crisis', learningHoldings(etfStage)).buildings[0];
-assert.equal(etf.toStage, 'moderate');
-assert.ok(!Object.keys(manifest.assets).some(key => key.startsWith('etf-')));
-console.log('학습 결과 계약, 정상/경미/중간/심각, 필지·프레임 고정, ETF 예외 확인');
+// ETF는 게임에서 뺐어요: 어떤 마을·종목에도 ETF가 없고, 모든 건물에 파손 그림이 있어요
+assert.ok(!Object.values(STOCKS).some(([, sector]) => sector === 'etf'));
+const lastStage = STAGES.at(-1);
+assert.ok([PRACTICE, ...STAGES].every(v => v.hold.every(([, sector]) => sector !== 'etf')));
+for (const b of learningResult('15:1', lastStage, 'crisis', learningHoldings(lastStage)).buildings) assert.notEqual(b.toStage, 'normal');
+console.log('학습 결과 계약, 정상/경미/중간/심각, 필지·프레임 고정, ETF 없음 확인');

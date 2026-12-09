@@ -37,7 +37,6 @@ const ZONES = {
   consumer: {atlas: 6, sector: '소비재', color: '#ef5b9c', pattern: 'tile'},
   health: {atlas: 7, sector: '헬스케어', color: '#19b39b', pattern: 'path'},
   media: {atlas: 8, sector: '미디어·콘텐츠', color: '#c94fd0', pattern: 'tile'},
-  etf: {atlas: 9, sector: 'ETF', color: '#d3147a', pattern: 'slab'},
 };
 
 // 필지 배정과 저장은 슬롯 앵커를 쓴다. 동쪽 지선 양옆 건물만 필지 안쪽으로 물린다.

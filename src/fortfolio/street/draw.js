@@ -567,7 +567,7 @@ function building(stock) {
   if (damaged) {
     ctx.drawImage(damaged, x - ATLAS.anchorX * k, y - ATLAS.anchorY * k, ATLAS.cellW * k, ATLAS.cellH * k);
   } else if (stock.damage !== 'normal') {
-    // 파손 그림이 없는 업종(ETF)이나 불러오기에 실패한 그림은 정상 그림의 색을 빼서 피해를 구분한다.
+    // 파손 그림이 없거나 불러오기에 실패한 그림은 정상 그림의 색을 빼서 피해를 구분한다.
     ctx.drawImage(dulled(s), s.x, s.y, s.w, s.h);
   } else {
     ctx.drawImage(view.art.atlas, s.sx, s.sy, s.sw, s.sh, s.x, s.y, s.w, s.h);
