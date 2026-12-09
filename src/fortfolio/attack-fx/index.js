@@ -19,6 +19,7 @@ const ART = {
 // 연출은 카드 "유형"(데이터분석 8라운드 방식의 9개 유형)에 붙여요. 카드가 37장·93장으로 늘어도 유형만 알면 연출이 붙어요.
 // 고르는 순서: ① 시제품 카드 키(CARD_FX) → ② 서버가 준 유형 → ③ 카드 이름·코드의 단어로 추정한 유형 → ④ 미사일
 import { bed, sfx } from '../sound/index.js';
+import { HIT_COLOR, hitEffect } from './hit.js';
 
 export const TYPE_FX = {
   crisis: 'quake',      // 금융위기 → 지진 (시장 전체가 흔들림)
@@ -174,11 +175,12 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * @param {number} [input.handInset] 무대 아래에서 손패의 카드 위쪽까지 거리(CSS px)
  * @param {{id: string, loss: number, selector?: string}[]} input.targets 종목별 손실률(%, 내리면 양수).
  *   건물은 selector로 찾고, 없으면 키움 거리의 .ff-vt[data-k=id]로 찾아요
+ * @param {(id: string, color: string) => void} [input.onHit] 연출이 건물에 닿는 순간 불러요. 마을이 그 건물을 바로 무너뜨려요(district.js)
  * @returns {{done: Promise<void>, aftermath: () => void, stop: () => void}}
  *   done: 착탄·확산이 끝나면(또는 건너뛰면) 풀려요. 이때 부르는 쪽이 파손 그림으로 다시 그려요.
  *   aftermath: 다시 그린 뒤 불러요. 파손된 건물에 연기·가스·물·잔해를 남겨요.
  */
-export function playAttack({ stage, card, key, type, name, targets, handInset }) {
+export function playAttack({ stage, card, key, type, name, targets, handInset, onHit }) {
   const kind = effectFor({ card, key, type, name });
   const hits = targets.filter(t => t.loss >= HIT_LOSS).sort((a, b) => b.loss - a.loss);
   const layer = document.createElement('div');
@@ -277,6 +279,35 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
     }), { duration: ms, easing: 'ease-out' });
   }
 
+  // ── 타격: 스킬 이펙트가 건물에 닿는 순간. 타격 이펙트(hit.js) + 건물 번쩍·움찔 + 히트 스톱
+  let frozenUntil = 0;
+  const hitPoint = s => kind === 'missile' ? { x: s.x, y: s.hit }
+    : kind === 'lightning' ? { x: s.x, y: s.ground - s.body - 2 }
+    : kind === 'quake' || kind === 'flood' ? { x: s.x, y: s.ground + 2 }
+    : { x: s.x, y: s.ground - s.body * 0.45 };
+  function landHit(h, s = spot(h), at) {
+    if (!s || muted || stopped) return;
+    const power = Math.max(0, Math.min(1, ((h.loss ?? HIT_LOSS) - HIT_LOSS) / 15));
+    const S = Math.max(0.75, Math.min(1.5, s.w / 64)) * (0.85 + power * 0.35);
+    const p = at || hitPoint(s);
+    add(hitEffect(kind, p.x, p.y, { S, s, img: IMG, art: ART }));
+    if (onHit) onHit(h.id, HIT_COLOR[kind]); else recoil(h);   // 키움 거리는 건물을 캔버스 한 장에 그려서, 무너짐은 마을 쪽이 맡아요
+    frozenUntil = performance.now() + 40 + power * 25;
+  }
+  // 맞은 건물: 연출 색으로 하얗게 번쩍이고, 밑동을 축으로 '움찔' 눌렸다 튕겨요(scale은 파손 그림의 transform과 따로예요)
+  function recoil(h) {
+    const el = stage()?.querySelector(h.selector || `.ff-vt[data-k="${CSS.escape(h.id)}"]`);
+    if (!el || reduced()) return;
+    const base = getComputedStyle(el).filter, from = base === 'none' ? '' : base, col = HIT_COLOR[kind];
+    el.animate([
+      { filter: `${from} brightness(1)` },
+      { filter: `${from} brightness(2.1) drop-shadow(0 0 6px ${col})`, offset: 0.15 },
+      { filter: `${from} brightness(1.25) drop-shadow(0 0 3px ${col})`, offset: 0.5 },
+      { filter: `${from} brightness(1)` },
+    ], { duration: 420, easing: 'ease-out' });
+    el.animate([{ scale: '1' }, { scale: '1.06 0.9', offset: 0.18 }, { scale: '0.98 1.04', offset: 0.5 }, { scale: '1' }], { duration: 380, easing: 'ease-out' });
+  }
+
   // 지진 흔들림: 처음엔 잘게 떨리다(P파) 크게 좌우로 출렁이고(S파) 잦아들어요.
   // 마을과 연출 판을 같은 궤적으로 흔들어 금·먼지가 땅에 붙어 있고, 건물은 저마다 다른 박자로 밑동을 축으로 휘청여요.
   function rumble(ms, amp, sway = 0.3) {
@@ -327,8 +358,9 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
   }
   function loop(now) {
     if (stopped) return;
-    const dt = Math.min(100, now - (last || now));    // 프레임이 떨어지는 웹뷰에서도 연출 시간이 늘어지지 않게
+    let dt = Math.min(100, now - (last || now));    // 프레임이 떨어지는 웹뷰에서도 연출 시간이 늘어지지 않게
     last = now;
+    if (now < frozenUntil) dt *= 0.2;                  // 히트 스톱: 맞는 순간 아주 잠깐 거의 멈춰서 '퍽' 하는 손맛이 나요
     if (sync()) {
       ctx.clearRect(0, 0, box.w, box.h);
       live = live.filter(e => e.update(dt) !== false).concat(spawned.splice(0));
@@ -400,48 +432,171 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
   }
 
   // ── 미사일: 조준 → 양옆 하늘에서 포물선 → 폭발
+  // 미사일: 전투기가 화면 왼쪽에서 날아 들어오며 표적을 조준하고, 표적 바로 앞에서 날개 밑 미사일을 차례로 쏘고 지나가요
   async function missileAttack() {
     const aims = hits.length ? hits : targets.slice().sort((a, b) => b.loss - a.loss).slice(0, 1);   // 표적이 없으면 가장 많이 내린 건물에 작게
-    for (const t of aims) { const s = spot(t); if (s) add(reticle(s.x, s.hit, TIMING.lock + 250)); }
-    add(vignette('229,72,77', TIMING.lock));
-    sfx('focus', TIMING.focus / 1000);                                             // 조준경이 초점을 맞추다 '철컥' 고정
-    await wait(TIMING.lock);
+    // 조준이 잡히는 순간(250ms 뒤 + 초점 맞추기) 전투기가 가장 왼쪽 표적 조금 앞에 오도록 출발점을 정해요
+    const LOCKED = 250 + TIMING.focus + 120, xs = aims.map(t => spot(t)?.x).filter(x => x != null);
+    const v = (box.w + 220) / 2600, x0 = Math.max(-320, Math.min(-110, (xs.length ? Math.min(...xs) : box.w / 2) - 110 - v * LOCKED));
+    const FLY = (box.w + 110 - x0) / v, jet = add(fighter(FLY, x0));
+    add(vignette('229,72,77', TIMING.lock + 500));
+    sfx('jet', FLY / 1000);
+    await wait(250);
     if (muted) return;
+    for (const t of aims) { const s = spot(t); if (s) add(reticle(s.x, s.hit, TIMING.lock + 200)); }   // 들어오면서 표적을 잡아요
+    sfx('focus', TIMING.focus / 1000);
     await Promise.all(aims.map((t, i) => new Promise(resolve => {
-      setTimeout(() => {
+      const ready = () => {                    // 조준이 끝나고, 전투기가 표적 바로 앞까지 왔을 때 쏴요
         const s = spot(t);
         if (stopped || muted || !s) return resolve();
-        const from = i % 2 ? { x: box.w + 50, y: box.h * 0.08 } : { x: -50, y: box.h * 0.14 };   // 커진 미사일이 화면 밖에서 들어오게
+        if (jet.t < LOCKED + i * TIMING.stagger || (jet.at().x < s.x - 100 && jet.t < FLY * 0.8)) return setTimeout(ready, 30);
+        const from = jet.launch();                                     // 날개 밑에 걸린 미사일이 하나씩 떨어져 나가요
         sfx('whoosh');
         add(missile(from, { x: s.x, y: s.hit }, TIMING.flight, () => {
           const size = hits.length ? 80 + Math.min(50, t.loss * 2) : 50;
           add(explosion(s.x, s.hit, size));
           add(flash(140));
+          landHit(t, s);
           shake(hits.length ? 300 : 180, hits.length ? 5 : 2);
           resolve();
-        }));
-      }, i * TIMING.stagger);
+        }, puff, { x: from.x + 46, y: from.y + 26 }));   // 떨어지듯 앞으로 빠졌다가 표적으로 꺾여 내리꽂혀요
+      };
+      ready();
     })));
     await wait(TIMING.settle);
   }
+  // 화면 위쪽 UI(마을 이름 줄, 포트폴리오 카드, 소리·건너뛰기 버튼 등)가 끝나는 높이. 하늘을 나는 것들은 이보다 아래로 날아야 보여요
+  function skyTop() {
+    const st = stage(); if (!st) return box.h * 0.1;
+    let bottom = 0;
+    for (const el of st.querySelectorAll('.ff-hud, .scoutc, .ff-afx-ctl, :scope > div:not([class])')) {
+      const r = el.getBoundingClientRect();
+      if (!r.height || el.closest('.ff-street')) continue;
+      const b = (r.bottom - box.y) / box.k;
+      if (b < box.h * 0.45) bottom = Math.max(bottom, b);
+    }
+    return Math.max(box.h * 0.06, bottom);
+  }
+  // 전투기: 위쪽 UI 바로 아래를 왼쪽→오른쪽으로 살짝 내려오며 가로질러요. 땅에는 옅은 그림자가 따라가요
+  const JET_S = 1.1, JET_K = 0.72;          // 전투기 크기, 위에서 비스듬히 내려다보는 납작함
+  const JET_SLOTS = [[2, 17], [2, -17], [-6, 29], [-6, -29]];   // 날개 밑 미사일 자리(앞뒤, 좌우): 가까운 안쪽 → 먼 안쪽 → 가까운 바깥 → 먼 바깥
+  function fighter(ms, x0 = -110) {
+    const top = Math.min(box.h * 0.4, skyTop() + 26), x1 = box.w + 110, y0 = top, y1 = top + box.h * 0.06, ang = Math.atan2(y1 - y0, x1 - x0);
+    const jet = { z: 7, t: 0, fired: 0, at() { const k = Math.min(1, jet.t / ms); return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 6 }; },
+      launch() {                                // 다음 미사일 자리의 화면 위치를 주고 그 미사일을 날개에서 떼요
+        const p = jet.at(), [sx, sy] = JET_SLOTS[jet.fired % JET_SLOTS.length]; jet.fired++;
+        return { x: p.x + sx * JET_S, y: p.y + (sy * JET_K + 3) * JET_S };
+      },
+      update(dt) { jet.t += dt; return jet.t < ms; },
+      draw(c) {
+        const p = jet.at();
+        c.save(); c.globalAlpha = 0.13; c.fillStyle = '#1b2350';
+        c.beginPath(); c.ellipse(p.x - 30, p.y + box.h * 0.36, 44, 11, 0, 0, 7); c.fill(); c.restore();
+        c.save(); c.translate(p.x, p.y); c.rotate(ang); c.scale(JET_S, JET_S); drawJet(c, jet.t, jet.fired); c.restore();
+      } };
+    return jet;
+  }
+  // 오른쪽으로 날아가는 쌍발 전투기를 위에서 비스듬히 내려다본 모습(코드로 그려요): 넓게 젖힌 날개, 꼬리 날개 두 장, 엔진 불꽃 두 개, 날개 밑 미사일
+  function drawJet(c, t, fired = 0) {
+    const K = JET_K, OUT = '#252d3a', TOP = '#6f7f97', LIGHT = '#8a99b0', DARK = '#4d5a6e';
+    const poly = (fill, pts, stroke = true) => { c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); if (stroke) c.stroke(); };
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    c.save(); c.globalAlpha = 0.18; c.strokeStyle = '#eef3fa'; c.lineWidth = 1.1;      // 빠르게 지나가는 바람 줄
+    for (const [y, l] of [[-18, 40], [-6, 66], [6, 54], [18, 36]]) { c.beginPath(); c.moveTo(-46, y); c.lineTo(-46 - l, y); c.stroke(); }
+    c.restore();
+    const F = ART.flame;                                                                  // 엔진 불꽃 두 개
+    for (const y of [-5, 5]) { const fl = 0.75 + Math.random() * 0.4; c.drawImage(IMG.flame, -42 - F.w * fl * 0.75, y * K - F.h * 0.2, F.w * fl * 0.75, F.h * 0.4); }
+    c.save(); c.scale(1, K); c.strokeStyle = OUT; c.lineWidth = 1;
+    // 수평 꼬리날개
+    poly(DARK, [[-27, -7], [-38, -21], [-45, -21], [-43, -7]]);
+    poly(LIGHT, [[-27, 7], [-38, 21], [-45, 21], [-43, 7]]);
+    // 주날개: 앞이 크게 젖혀진 넓은 삼각꼴(먼 쪽은 그늘, 가까운 쪽은 밝게)
+    poly(DARK, [[14, -8], [-12, -38], [-22, -38], [-22, -8]]);
+    poly(LIGHT, [[14, 8], [-12, 38], [-22, 38], [-22, 8]]);
+    c.save(); c.strokeStyle = 'rgba(30,38,50,.3)'; c.lineWidth = 0.7;                    // 날개 패널 선, 플랩
+    for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(-17, sg * 9); c.lineTo(-18, sg * 37); c.moveTo(5, sg * 14); c.lineTo(-17, sg * 14); c.moveTo(-4, sg * 26); c.lineTo(-17, sg * 26); c.stroke(); }
+    c.restore();
+    // 날개 밑 미사일(아직 안 쏜 것만): 날개 아래로 살짝 비어져 보여요
+    JET_SLOTS.forEach(([x, y], i) => {
+      if (i < fired) return;
+      c.fillStyle = '#dde2ea'; c.beginPath(); c.roundRect(x - 9, y + 1, 18, 3, 1.5); c.fill(); c.stroke();
+      c.fillStyle = '#c94a3d'; c.fillRect(x + 6.5, y + 1.2, 2, 2.6);
+      c.fillStyle = '#7f8896'; c.fillRect(x - 9, y + 0.4, 2.2, 4.2);
+    });
+    // 몸통: 뾰족한 코 → 조종석 → 넓은 공기흡입구 → 엔진 두 개
+    const body = c.createLinearGradient(0, -10, 0, 10); body.addColorStop(0, '#5c6b82'); body.addColorStop(0.45, '#8392aa'); body.addColorStop(1, '#5a687e');
+    c.fillStyle = body; c.beginPath();
+    c.moveTo(48, 0); c.quadraticCurveTo(38, -4.4, 26, -4.8); c.lineTo(16, -9.5); c.lineTo(-32, -9.5); c.lineTo(-40, -8); c.lineTo(-40, 8); c.lineTo(-32, 9.5); c.lineTo(16, 9.5); c.lineTo(26, 4.8); c.quadraticCurveTo(38, 4.4, 48, 0);
+    c.closePath(); c.fill(); c.stroke();
+    poly('#2b3341', [[18, -9.5], [8, -11.5], [-1, -11.5], [-1, -9.5]]); poly('#2b3341', [[18, 9.5], [8, 11.5], [-1, 11.5], [-1, 9.5]]);   // 공기흡입구
+    c.save(); c.strokeStyle = 'rgba(30,38,50,.38)'; c.lineWidth = 0.7;                   // 엔진 사이 홈, 몸통 패널 선
+    c.beginPath(); c.moveTo(-6, 0); c.lineTo(-40, 0); c.moveTo(10, -8); c.lineTo(10, 8); c.moveTo(-14, -9); c.lineTo(-14, 9); c.moveTo(38, -2.5); c.lineTo(38, 2.5); c.stroke(); c.restore();
+    for (const y of [-5, 5]) { c.fillStyle = '#373f4d'; c.beginPath(); c.roundRect(-43, y - 3.6, 4, 7.2, 1.5); c.fill(); c.stroke(); }   // 엔진 노즐
+    // 조종석 유리(앞뒤 두 자리)
+    c.fillStyle = '#22314a'; c.beginPath(); c.ellipse(26, 0, 11, 3.8, 0, 0, 7); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(160,180,205,.5)'; c.beginPath(); c.moveTo(26, -3.6); c.lineTo(26, 3.6); c.stroke();
+    c.fillStyle = 'rgba(220,235,255,.6)'; c.beginPath(); c.ellipse(30, -1.6, 4.2, 1.1, -0.1, 0, 7); c.fill();
+    c.restore();
+    // 수직 꼬리날개 두 장: 엔진 위에서 솟고 살짝 바깥으로 벌어져요(먼 쪽 먼저)
+    c.strokeStyle = OUT; c.lineWidth = 1;
+    for (const sg of [-1, 1]) {
+      const b = sg * 6 * K, o = sg * 2.5;
+      poly(sg < 0 ? DARK : TOP, [[-28, b], [-37, b - 12 + o], [-42, b - 12 + o], [-41, b]]);
+      c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(-38.5, b - 10 + o, 2, 8);
+    }
+    if (Math.floor(t / 260) % 2) { c.fillStyle = '#ff5a5a'; c.beginPath(); c.arc(-17, 38 * K, 1.4, 0, 7); c.fill(); }   // 날개 끝 깜빡이
+  }
 
-  // ── 가스: 건물 영역 왼쪽 아래에서 초록 가스가 번져요. 닿는 건물부터 감염
-  const gasOrigin = a => ({ x: a.x0 + 10, y: a.y1 - 10 });
+  // ── 가스: 가스 탄두가 마을 한가운데 화수분(분수)에 떨어져 '퍽' 터지고, 버섯구름처럼 솟은 가스가 둥글게 확 퍼져 건물을 덮쳐요
+  function fountainSpot() {                  // 화수분 꼭대기 표시(district-fountain-anchor) 바로 아래 물받이 가운데
+    const r = stage()?.querySelector('.district-fountain-anchor')?.getBoundingClientRect();
+    if (!r || (!r.x && !r.y)) return null;
+    return { x: (r.left - box.x) / box.k, y: (r.top - box.y) / box.k + 10 };
+  }
+  const gasOrigin = a => fountainSpot() || { x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 };   // 분수가 없는 거리에서는 건물들 가운데
   async function gasAttack() {
     const a = town(), o = gasOrigin(a);
-    const R = Math.hypot(a.x1 - a.x0, (a.y1 - a.y0) * 2) * 1.05;
-    add(vignette(GAS.haze, TIMING.alert));
-    for (let i = 0; i < 6; i++) add(gasPuff(o.x + rnd(-8, 8), o.y - rnd(0, 10), { alpha: 0.7 }));
-    await wait(TIMING.alert * 0.7);
-    await spread(TIMING.spread, R, o, r => {
-      for (let i = 0; i < 2; i++) {                                 // 10ms마다 두 덩이씩
-        const an = rnd(0, Math.PI * 2), rr = r * rnd(0.75, 1.02);
-        const x = o.x + Math.cos(an) * rr, y = o.y + Math.sin(an) * rr / 2 - rnd(0, 40);
-        if (x > a.x0 - 20 && x < a.x1 + 20 && y > a.y0 && y < a.y1 + 10) add(gasPuff(x, y, { dark: Math.random() < 0.35 }));
+    const R = Math.max(90, ...a.s.map(s => isoDist(o, s.x, s.ground))) + 60;   // 화수분에서 가장 먼 건물까지
+    add(vignette(GAS.haze, TIMING.alert + TIMING.flight));
+    add(reticle(o.x, o.y, TIMING.alert + TIMING.flight));
+    sfx('focus', TIMING.focus / 1000);
+    await wait(TIMING.alert);
+    if (muted) return;
+    sfx('whoosh');
+    await new Promise(resolve => add(missile({ x: -50, y: Math.min(o.y - 60, skyTop() + 20) }, o, TIMING.flight, () => {
+      if (!stopped && !muted) { sfx('gasBurst'); shake(320, 5); add(gasBlast(o)); }
+      resolve();
+    }, (x, y) => gasPuff(x, y, { s0: 6, s1: 18, life: 800, alpha: 0.55 }))));
+    if (muted) return;
+    await spread(1500, R, o, r => {
+      for (let i = 0; i < 3; i++) {                                 // 10ms마다 세 덩이씩: 가스 벽이 둥글게 밀려 나가요
+        const an = rnd(0, Math.PI * 2), rr = r * rnd(0.8, 1.02);
+        const x = o.x + Math.cos(an) * rr, y = o.y + Math.sin(an) * rr / 2 - rnd(0, 30);
+        if (x > a.x0 - 40 && x < a.x1 + 40 && y > a.y0 - 20 && y < a.y1 + 20) add(gasPuff(x, y, { dark: Math.random() < 0.35 }));
       }
-    }, s => { for (let i = 0; i < 6; i++) add(gasPuff(s.x + rnd(-12, 12), s.hit + rnd(-6, 16), { alpha: 0.9, z: 3 })); },
+    }, (s, h) => { for (let i = 0; i < 6; i++) add(gasPuff(s.x + rnd(-12, 12), s.hit + rnd(-6, 16), { alpha: 0.9, z: 3 })); landHit(h, s); },
     (c, r) => haze(c, o, r, 0.34));
     await wait(TIMING.settle);
+  }
+  function gasBlast(o) {                     // 탄두가 터지는 순간: 땅을 따라 번지는 충격 고리 + 솟아오르는 가스 기둥과 버섯 머리
+    let t = 0, spawn = 0;
+    return { z: 4, update(dt) {
+      t += dt; spawn += dt;
+      while (spawn > 30 && t < 650) {
+        spawn -= 30;
+        const k = t / 650, top = 18 + k * 46;
+        add(gasPuff(o.x + rnd(-6, 6), o.y - rnd(0, top), { dark: Math.random() < 0.5, s0: 14, s1: rnd(30, 44), life: rnd(1100, 1500), alpha: 0.85, z: 4 }));   // 기둥
+        if (t > 160) add(gasPuff(o.x + rnd(-1, 1) * (16 + k * 30), o.y - top + rnd(-8, 6), { s0: 18, s1: rnd(46, 64), life: rnd(1200, 1600), alpha: 0.85, z: 4 }));   // 버섯 머리
+      }
+      return t < 900;
+    }, draw(c) {
+      const k = 1 - (1 - Math.min(1, t / 520)) ** 3, a = Math.max(0, 1 - t / 700), r = 14 + k * 120;
+      if (a <= 0) return;
+      c.save(); c.translate(o.x, o.y); c.scale(1, 0.5);           // 땅을 따라 둥글게 퍼지는 충격 고리(아이소 타원)
+      const g = c.createRadialGradient(0, 0, r * 0.55, 0, 0, r);
+      g.addColorStop(0, `rgba(${GAS.haze},0)`); g.addColorStop(0.75, `rgba(${GAS.haze},${0.55 * a})`); g.addColorStop(1, `rgba(${GAS.haze},0)`);
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.restore();
+    } };
   }
   // 원점 o에서 R까지 번지는 공통 틀: 매 10ms마다 front(r), 닿은 표적마다 reach(s), 매 프레임 paint(c, r)
   function spread(ms, R, o, front, reach, paint = () => {}) {
@@ -463,52 +618,94 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
     });
   }
 
-  // ── 지진: 약한 떨림·지진파 → 크게 흔들리며 가장 크게 맞은 건물 밑에서 금이 가고, 지진파가 닿은 건물마다 그 둘레로 금이 번져요
-  //    (마을 가운데에서 길게 뻗으면 건물이 구석에 있는 마을에서 금이 빈 길·분수·결과 창으로 지나가 보여요)
+  // ── 지진: 약한 떨림·지진파 → 마을 한가운데 화수분(분수)에서 땅이 크게 쩍 갈라지고, 큰 금이 피해 받는 건물마다 달려가
+  //    닿는 순간 그 건물이 '쿵' 맞아요. 건물 밑동에서는 잔금이 터져 나와요
   let crackSet = null;
-  function quakePlan() {                     // 진앙 = 가장 크게 맞은 건물. 지진파 반경은 가장 먼 표적까지
-    const aims = aimsOf().slice(0, 4).map(h => ({ h, s: spot(h) })).filter(x => x.s);
-    if (!aims.length) { const a = town(); return { o: { x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 6 }, R: 120, aims }; }
-    const o = { x: aims[0].s.x, y: aims[0].s.ground + 4 };
+  function quakePlan() {                     // 진앙 = 화수분(없으면 맞는 건물들 가운데). 금이 가장 먼 표적까지 닿을 만큼 반경을 잡아요
+    const aims = aimsOf().map(h => ({ h, s: spot(h) })).filter(x => x.s);
+    const a = town(), o = fountainSpot() || { x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 6 };
     return { o, R: Math.max(110, ...aims.map(x => isoDist(o, x.s.x, x.s.ground) + 60)), aims };
   }
-  function cracks() {                        // 금: 맞은 건물마다 둘레로 5갈래 + 잔가지. 지진파가 닿은 만큼 W.crack(0~1)로 자라요
+  // 갈라진 틈 한 줄: 뿌리 쪽 폭 w0 → 끝 폭 w1(0이면 뾰족). 틈 안은 짙은 흙빛, 둘레는 꺼진 그늘, 아래 가장자리는 빛 받은 턱
+  function fissure(c, vis, w0, w1) {
+    if (vis.length < 2) return;
+    const L = [], Rt = [], n = vis.length - 1;
+    vis.forEach(([x, y], i) => {
+      const [ax, ay] = vis[Math.max(0, i - 1)], [bx, by] = vis[Math.min(n, i + 1)];
+      const len = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / len, ny = (bx - ax) / len, u = i / n;
+      const w = (w0 + (w1 - w0) * Math.pow(u, 0.8)) * (i && i < n ? 0.75 + 0.5 * ((i * 7919) % 5) / 4 : 1);
+      L.push([x + nx * w / 2, y + ny * w / 4]); Rt.push([x - nx * w / 2, y - ny * w / 4]);
+    });
+    c.strokeStyle = 'rgba(70,48,30,.16)'; c.lineWidth = w0 + 4;
+    c.beginPath(); vis.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+    c.fillStyle = '#2B211C'; c.beginPath();
+    L.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); for (let i = n; i >= 0; i--) c.lineTo(...Rt[i]);
+    c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,244,226,.6)'; c.lineWidth = 0.9;
+    c.beginPath(); Rt.forEach(([x, y], i) => (i ? c.lineTo(x, y + 0.6) : c.moveTo(x, y + 0.6))); c.stroke();
+  }
+  function cracks() {                        // 금: W.crack(0~1) × 반경만큼 자라요. 큰 금 끝은 지진파가 그 건물에 닿는 순간 건물에 닿아요
     return groundPaint(1, c => {
       if (W.crack <= 0) return;
-      const { o, R, aims } = quakePlan();
+      const { o, R, aims } = quakePlan(), r = W.crack * R;
       if (!crackSet) {
-        let seed = 7; const srnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-        crackSet = new Map();
-        const roots = aims.length ? aims : [{ h: { id: '' }, s: { w: 90 } }];
-        roots.forEach(({ h, s }, n) => {
-          const set = [], size = s.w * (n ? 1.0 : 1.35);
-          const grow = (x, y, ang, len, d0, w0, depth) => {   // 평면에서 자라고 그릴 때 세로를 반으로 눌러 아이소메트릭으로
-            const pts = [{ x, y, d: d0 }]; let d = d0, an = ang;
-            for (let i = 0; i < len / 7; i++) {
-              an += (srnd() - 0.5) * 0.9; x += Math.cos(an) * 7; y += Math.sin(an) * 7; d += 7; pts.push({ x, y, d });
-              if (depth < 1 && srnd() < 0.14) grow(x, y, an + (srnd() < 0.5 ? -1 : 1) * (0.6 + srnd() * 0.5), size * (0.2 + srnd() * 0.25), d, w0 * 0.55, depth + 1);
+        let seed = 11; const srnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+        // 평면 좌표(진앙 기준, 세로는 화면의 2배 = 아이소 펼침)에서 자라고, 그릴 때 세로를 반으로 눌러요
+        const wander = (x, y, ang, len) => {                                 // 목적지 없이 꺾이며 뻗는 잔금
+          const pts = [[x, y]]; let d = 0, base = ang, zig = 1;
+          while (d < len) { const seg = 3 + srnd() * 7; base += (srnd() - 0.5) * 0.3; zig = srnd() < 0.8 ? -zig : zig; const an = base + zig * (0.2 + srnd() * 0.5); x += Math.cos(an) * seg; y += Math.sin(an) * seg; d += seg; pts.push([x, y]); }
+          return pts;
+        };
+        const seek = (x, y, tx, ty) => {                                     // 목적지(건물 밑동)까지 지그재그로 꺾이며 달려가는 큰 금
+          const pts = [[x, y]]; let zig = 1, drift = 0, guard = 0;
+          while (Math.hypot(tx - x, ty - y) > 10 && guard++ < 200) {
+            const seg = 5 + srnd() * 9; drift = Math.max(-0.4, Math.min(0.4, drift + (srnd() - 0.5) * 0.25)); zig = srnd() < 0.8 ? -zig : zig;
+            const an = Math.atan2(ty - y, tx - x) + drift + zig * (0.25 + srnd() * 0.4);
+            x += Math.cos(an) * seg; y += Math.sin(an) * seg; pts.push([x, y]);
+          }
+          pts.push([tx, ty]); return pts;
+        };
+        const lens = pts => { let d = 0; return pts.map((p, i) => (i ? (d += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])) : 0)); };
+        const mains = aims.map(({ h, s }) => {
+          const tx = s.x - o.x, ty = (s.ground - o.y) * 2, D = Math.hypot(tx, ty), an = Math.atan2(ty, tx);
+          const pts = seek(Math.cos(an) * 20, Math.sin(an) * 20, tx, ty), d = lens(pts), total = d[d.length - 1] || 1;
+          const branches = [];
+          pts.forEach((p, i) => {                                            // 큰 금 중간중간 갈라지는 가지
+            const u = d[i] / total;
+            if (u > 0.12 && u < 0.85 && srnd() < 0.16) {
+              const q = pts[Math.min(pts.length - 1, i + 1)], dir = Math.atan2(q[1] - p[1], q[0] - p[0]) + (srnd() < 0.5 ? -1 : 1) * (0.6 + srnd() * 0.5);
+              branches.push({ at: u, pts: wander(p[0], p[1], dir, 14 + srnd() * 26) });
             }
-            set.push({ pts, w0, d0, len: d - d0 });
-          };
-          for (let i = 0; i < 5; i++) grow(0, 0, i * Math.PI * 0.4 + srnd() * 0.7, size * (0.6 + srnd() * 0.4), 0, n ? 2.6 : 3.4, 0);
-          crackSet.set(h.id, { set, len: size });
+          });
+          const foot = s.w * 0.29, local = [0, 1, 2].map(k => {             // 건물 밑동 앞쪽 반원으로 터지는 잔금
+            const a2 = (k + 0.2 + srnd() * 0.6) / 3 * Math.PI;
+            return wander(tx + Math.cos(a2) * foot, ty + Math.sin(a2) * foot, a2 + (srnd() - 0.5) * 0.4, foot * (0.7 + srnd() * 0.6));
+          });
+          return { id: h.id, pts, d, total, D, branches, local };
         });
+        const star = Array.from({ length: 6 }, (_, k) => wander(Math.cos(k * 1.05) * 18, Math.sin(k * 1.05) * 18, k * 1.05 + (srnd() - 0.5) * 0.5, 16 + srnd() * 22));   // 분수 둘레가 사방으로 쩍
+        crackSet = { mains, star };
       }
       c.lineCap = 'round'; c.lineJoin = 'round';
-      const roots = aims.length ? aims : [{ h: { id: '' }, s: { x: o.x, ground: o.y } }];
-      for (const { h, s } of roots) {
-        const cs = crackSet.get(h.id);
-        if (!cs) continue;
-        const d = isoDist(o, s.x, s.ground), local = Math.max(0, Math.min(1, (W.crack * R - d) / Math.max(1, R - d)));
-        const reach = local * cs.len, ox = s.x, oy = s.ground + 2;
-        for (const cr of cs.set) for (let i = 1; i < cr.pts.length; i++) {
-          const p = cr.pts[i - 1], q = cr.pts[i];
-          if (p.d > reach) break;
-          const k = Math.min(1, (reach - p.d) / (q.d - p.d)), w = Math.max(0.7, cr.w0 * (1 - (p.d - cr.d0) / (cr.len + 8)));
-          const x1 = ox + p.x, y1 = oy + p.y / 2, x2 = ox + p.x + (q.x - p.x) * k, y2 = oy + (p.y + (q.y - p.y) * k) / 2;
-          c.strokeStyle = 'rgba(255,240,220,.55)'; c.lineWidth = w + 1.6; c.beginPath(); c.moveTo(x1, y1 + 1); c.lineTo(x2, y2 + 1); c.stroke();
-          c.strokeStyle = '#2B211C'; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      const scr = ([x, y]) => [o.x + x, o.y + y / 2];
+      const cut = (pts, k) => {                                              // 앞에서부터 k(0~1)만큼만
+        if (k >= 1) return pts.map(scr);
+        const d = []; let sum = 0; pts.forEach((p, i) => d.push(i ? (sum += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])) : 0));
+        const want = k * sum, out = [];
+        for (let i = 0; i < pts.length; i++) {
+          if (d[i] <= want) { out.push(scr(pts[i])); continue; }
+          const f = (want - d[i - 1]) / (d[i] - d[i - 1] || 1);
+          out.push(scr([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f])); break;
         }
+        return out;
+      };
+      const k0 = Math.min(1, r / 40);
+      for (const pts of crackSet.star) fissure(c, cut(pts, k0), 5, 0);
+      for (const m of crackSet.mains) {
+        const k = Math.min(1, r / Math.max(1, m.D)), arrived = k >= 1;
+        for (const b of m.branches) if (k > b.at) fissure(c, cut(b.pts, Math.min(1, (k - b.at) / 0.15)), 4, 0);
+        fissure(c, cut(m.pts, k), 10, arrived ? 3.5 : 1);                   // 분수 쪽이 넓고 건물 쪽으로 가늘어져요
+        if (arrived) { const kl = Math.min(1, (r - m.D) / 40); for (const pts of m.local) fissure(c, cut(pts, kl), 4.5, 0); }
       }
     });
   }
@@ -525,7 +722,8 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
     rumble(TIMING.quake + 400, 11);                                                  // 본진: 크게 출렁여요
     add(ring(o, 1100, R * 0.9, 0.8)); add(ring(o, 1500, R * 1.1, 0.5));
     for (let i = 0; i < 10; i++) add(dust(o.x + rnd(-12, 12), o.y + rnd(-4, 6), { alpha: 0.7 }));
-    await spread(TIMING.crack, R, o, () => {}, s => {
+    await spread(TIMING.crack, R, o, () => {}, (s, h) => {
+      landHit(h, s); sfx('thud'); shake(200, 5);                                     // 큰 금이 건물에 닿는 순간 '쿵'
       if (s.x > 0) for (let i = 0; i < 4; i++) add(dust(s.x + rnd(-s.w * 0.4, s.w * 0.4), s.ground - s.body * rnd(0.2, 0.9), { alpha: 0.55 }));   // 벽에서 먼지가 터져 나와요
       for (let i = 0; i < 9; i++) add(dust(s.x + rnd(-16, 16), s.hit + rnd(-4, 30)));
       for (let i = 0; i < 18; i++) add(debris(s.x, s.hit, s.ground + rnd(-2, 4)));
@@ -599,7 +797,7 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
           const s = spot(h);
           if (s && !struck.has(h.id) && C.x >= s.x) {
             struck.add(h.id); shake(420, 8, 10);
-            add(flash(90));
+            add(flash(90)); landHit(h, s);
             for (let i = 0; i < 14; i++) add(spray(s.x + rnd(-14, 14), s.hit + rnd(0, 30)));
             for (let i = 0; i < 24; i++) add(flying(s.x, s.hit));
             for (let i = 0; i < 4; i++) add(dust(s.x + rnd(-12, 12), s.ground + rnd(-6, 4), { alpha: 0.5 }));
@@ -865,7 +1063,7 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
           if (wet.has(tg.id) || !poolWet(tg.id)) continue;
           wet.add(tg.id); add(submerged(tg, hits.includes(tg)));
           const s = spot(tg);
-          if (s && hits.includes(tg)) for (let i = 0; i < 8; i++) add(spray(s.x + rnd(-14, 14), s.ground + rnd(-10, 4)));
+          if (s && hits.includes(tg)) { for (let i = 0; i < 8; i++) add(spray(s.x + rnd(-14, 14), s.ground + rnd(-10, 4))); landHit(tg, s); }
         }
         for (let i = 0; i < 6; i++) {                                               // 밀려오는 물마루마다 굵은 물보라
           const e = pool.cells[Math.floor(rnd(0, pool.cells.length))];
@@ -993,7 +1191,7 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
         W.burn = Math.max(0.001, Math.min(0.999, T / TIMING.burn));
         for (const h of hits) {
           const s = spot(h);
-          if (s && !blazing.has(h.id) && T >= isoDist(o, s.x, s.ground) / R * TIMING.burn * 0.9) ignite(h);
+          if (s && !blazing.has(h.id) && T >= isoDist(o, s.x, s.ground) / R * TIMING.burn * 0.9) { ignite(h); landHit(h, s); }
         }
         if (T >= TIMING.burn) { resolve(); return false; }
       }, draw() {} });
@@ -1045,6 +1243,7 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
         if (muted) return;
         shake(hits.length ? 300 : 180, hits.length ? 5 : 2);
         for (let k = 0; k < 16; k++) add(impactSpark(tx, ty));
+        landHit(t, spot(t), { x: tx, y: ty });
         for (let k = 0; k < 3; k++) add(smoke(tx + rnd(-5, 5), ty));
       }, 40);
       await wait(380);
@@ -1052,28 +1251,43 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
     for (let i = 0; i < 2 && !muted; i++) { await wait(rnd(150, 260)); sky.glow(rnd(0.1, 0.9), 0.5); sfx('distant'); }  // 멀리서 치는 번개
     await wait(TIMING.settle + 200);
   }
-  // 번개 모양: 중간점을 옆으로 밀어내며 잘게 쪼개요(중간점 변위). 아래로 갈수록 덜 흔들려요
-  function boltPoints(x1, y1, x2, y2, disp) {
-    let pts = [[x1, y1], [x2, y2]];
-    for (let d = disp; d > 1.5; d *= 0.55) {
-      const next = [pts[0]];
-      for (let i = 1; i < pts.length; i++) {
-        const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-        const len = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / len, ny = (bx - ax) / len, o = rnd(-d, d);
-        next.push([(ax + bx) / 2 + nx * o, (ay + by) / 2 + ny * o], pts[i]);
-      }
-      pts = next;
+  // 번개 모양: 진짜 번개처럼 짧은 마디가 크게 꺾이며 내려와요.
+  //  ① 마디마다 목표 쪽 방향에서 ±45°쯤 크게 틀고(지그재그), ② 천천히 한쪽으로 쏠리는 흐름이 있어 전체가 휘어지며,
+  //  ③ 목표에 가까워질수록 꺾임이 줄어 지붕에 정확히 꽂히고, ④ 마디 가운데를 살짝 더 흔들어 잔떨림을 줘요
+  function boltPoints(x1, y1, x2, y2, scale = 1) {
+    const total = Math.hypot(x2 - x1, y2 - y1) || 1, pts = [[x1, y1]];
+    let x = x1, y = y1, drift = rnd(-0.5, 0.5), guard = 0;
+    while (guard++ < 160) {
+      const dx = x2 - x, dy = y2 - y, rem = Math.hypot(dx, dy);
+      if (rem < 12 * scale) break;
+      drift = Math.max(-0.6, Math.min(0.6, drift + rnd(-0.35, 0.35)));
+      const calm = Math.min(1, rem / (total * 0.3));                       // 끝 30%에서는 점점 곧게
+      const an = Math.atan2(dy, dx) + (drift + rnd(-0.85, 0.85)) * calm;
+      const seg = Math.min(rem, Math.max(7, Math.min(26, total * rnd(0.035, 0.08))) * scale);
+      x += Math.cos(an) * seg; y += Math.sin(an) * seg; pts.push([x, y]);
     }
-    return pts;
+    pts.push([x2, y2]);
+    const fine = [pts[0]];                                                   // 잔떨림
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], len = Math.hypot(bx - ax, by - ay) || 1, o = rnd(-0.18, 0.18) * len;
+      fine.push([(ax + bx) / 2 - (by - ay) / len * o, (ay + by) / 2 + (bx - ax) / len * o], pts[i]);
+    }
+    return fine;
   }
-  function makeBolt(x1, y1, x2, y2) {        // 줄기 1개 + 위쪽에서 갈라지는 가지 2~4개
-    const main = boltPoints(x1, y1, x2, y2, Math.hypot(x2 - x1, y2 - y1) * 0.16), branches = [];
-    const n = 2 + Math.floor(rnd(0, 3));
-    for (let b = 0; b < n; b++) {
-      const i = Math.floor(main.length * rnd(0.15, 0.6)), [px, py] = main[i];
-      const an = Math.atan2(y2 - y1, x2 - x1) + (Math.random() < 0.5 ? -1 : 1) * rnd(0.45, 0.95), len = Math.hypot(x2 - px, y2 - py) * rnd(0.25, 0.45);
-      branches.push(boltPoints(px, py, px + Math.cos(an) * len, py + Math.sin(an) * len, len * 0.18));
-    }
+  function makeBolt(x1, y1, x2, y2) {        // 줄기 1개 + 위쪽에서 갈라지는 가지 2~4개(가지에서 잔가지가 또 갈라지기도 해요)
+    const main = boltPoints(x1, y1, x2, y2), branches = [];
+    const fork = (pts, from, to, n, depth) => {
+      for (let b = 0; b < n; b++) {
+        const i = Math.floor(pts.length * rnd(from, to)), [px, py] = pts[i], [qx, qy] = pts[Math.min(pts.length - 1, i + 2)];
+        const an = Math.atan2(qy - py, qx - px) + (Math.random() < 0.5 ? -1 : 1) * rnd(0.5, 1.0);
+        const len = Math.hypot(x2 - px, y2 - py) * rnd(0.22, 0.42) * (depth ? 0.6 : 1);
+        if (len < 10) continue;
+        const br = boltPoints(px, py, px + Math.cos(an) * len, py + Math.sin(an) * len, 0.7);
+        branches.push(br);
+        if (!depth && Math.random() < 0.6) fork(br, 0.3, 0.7, 1, 1);
+      }
+    };
+    fork(main, 0.12, 0.6, 2 + Math.floor(rnd(0, 3)), 0);
     return { main, branches };
   }
   function strokePath(c, pts) { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }
@@ -1086,17 +1300,18 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
       if (on && t < 70) { c.fillStyle = `rgba(235,240,255,${0.45 * power * (1 - t / 70)})`; c.fillRect(0, 0, box.w, box.h); }   // 화면 번쩍
       if (a <= 0.01) return;
       c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
-      c.shadowColor = 'rgba(150,185,255,.95)'; c.shadowBlur = 16;
-      for (const [w, col, part] of [[9, `rgba(120,160,255,${0.22 * a})`, 'all'], [3.4, `rgba(200,220,255,${0.75 * a})`, 'all'], [1.5, `rgba(255,255,255,${a})`, 'main']]) {
+      c.shadowColor = 'rgba(150,185,255,.95)'; c.shadowBlur = 26;
+      // 굵은 번개: 넓은 푸른 빛 → 연한 하늘색 몸통 → 하얀 심. 가지는 줄기의 절반 굵기예요
+      for (const [w, col] of [[22, `rgba(120,160,255,${0.24 * a})`], [9, `rgba(200,220,255,${0.85 * a})`], [4, `rgba(255,255,255,${a})`]]) {
         c.strokeStyle = col;
         c.lineWidth = w; strokePath(c, bolt.main);
-        if (part === 'all') { c.lineWidth = w * 0.55; bolt.branches.forEach(b => strokePath(c, b)); }
+        c.lineWidth = w * 0.5; bolt.branches.forEach(b => strokePath(c, b));
       }
       c.restore();
       if (on) {                               // 맞은 자리의 하얀 섬광
-        const g = c.createRadialGradient(x2, y2, 0, x2, y2, 22);
+        const g = c.createRadialGradient(x2, y2, 0, x2, y2, 30);
         g.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); g.addColorStop(1, 'rgba(160,190,255,0)');
-        c.fillStyle = g; c.beginPath(); c.arc(x2, y2, 22, 0, 7); c.fill();
+        c.fillStyle = g; c.beginPath(); c.arc(x2, y2, 30, 0, 7); c.fill();
       }
     } };
   }
@@ -1166,7 +1381,7 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
       drained.add(h.id);
       add(drainHole(h));
       add(lossTag(h));
-      shake(260, 4);
+      shake(260, 4); landHit(h, s, { x: s.x, y: s.ground - s.body * 0.3 });
       add(spill(h, TIMING.drain, 26));
       await wait(520);
     }
@@ -1300,7 +1515,7 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
     let time = animate ? 0 : 99999, stamped = !animate;
     add({ z: 5, keep: true, update(dt) {
       time += dt;
-      if (!stamped && time > TIMING.chain + 120) { stamped = true; shake(240, 5); const s = spot(h); if (s) add(stampRing(s.x, s.ground - s.body * 0.28, s.w)); }
+      if (!stamped && time > TIMING.chain + 120) { stamped = true; shake(240, 5); const s = spot(h); if (s) { add(stampRing(s.x, s.ground - s.body * 0.28, s.w)); if (animate) landHit(h, s, { x: s.x, y: s.ground - s.body * 0.28 }); } }
     }, draw(c) {
       const s = spot(h); if (!s) return;
       const k = Math.min(1, time / TIMING.chain), top = s.ground - s.body * 0.85, bot = s.ground - s.body * 0.12, hw = s.w * 0.36;
@@ -1415,13 +1630,13 @@ export function playAttack({ stage, card, key, type, name, targets, handInset })
       c.globalAlpha = 0.6 * (1 - k); c.drawImage(IMG.white, x - r, y - r, r * 2, r * 2); c.globalAlpha = 1;
     } };
   }
-  function missile(a, b, ms, onHit) {
-    const cp = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 70 };
+  function missile(a, b, ms, onHit, trailOf = puff, bend) {
+    const cp = bend || { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 70 };
     let t = 0, trail = 0, hit = false;
     const at = e => [(1 - e) ** 2 * a.x + 2 * (1 - e) * e * cp.x + e * e * b.x, (1 - e) ** 2 * a.y + 2 * (1 - e) * e * cp.y + e * e * b.y];
     return { z: 4, update(dt) {
       t = Math.min(1, t + dt / ms); trail += dt;
-      if (trail > 24) { trail = 0; add(puff(...at(t * t))); }
+      if (trail > 24) { trail = 0; add(trailOf(...at(t * t))); }
       if (t >= 1 && !hit) { hit = true; onHit(); return false; }
     }, draw(c) {
       const e = t * t, [x, y] = at(e), M = ART.missile, F = ART.flame, fl = 0.8 + Math.random() * 0.4;

@@ -9,6 +9,8 @@ interface HoldingRow {
   sector: string
   color: string
   qty: number
+  // 1주 현재가(시세를 못 받았으면 계좌 조회 때의 평가액 ÷ 수량)
+  price: number
   value: number
   rate: number | null
   weight: number
@@ -277,10 +279,15 @@ function AssetSheet({ view }: { view: HomeView }) {
                 return (
                   <div className="ff-acct-row" data-code={holding.code} key={holding.code}>
                     <span className="bar" style={{ background: holding.color }} />
-                    <span className="nm"><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></span>
-                    <span className="amt num">{won(holding.value)}</span>
-                    <span className="meta">{holding.sector} · 비중 <b>{`${holding.weight}%`}</b></span>
+                    {/* 실제 계좌에서는 종목 이름 버튼이 줄 전체를 덮어서(::after) 줄 어디를 눌러도 기업 정보가 열려요. 매수·매도 버튼은 그 위에 있어요. */}
+                    {renameVillage
+                      ? <button type="button" className="nm ff-acct-open" data-a={`info:${holding.code}`} aria-haspopup="dialog"
+                          aria-label={`${holding.name} ${holding.qty.toLocaleString()}주, 기업 정보 보기`}><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></button>
+                      : <span className="nm"><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></span>}
+                    <span className="amt num"><small>합계</small>{won(holding.value)}</span>
+                    <span className="unit num">1주 <b>{won(holding.price)}</b></span>
                     <span className={`ret num ${cl(holding.rate ?? 0)}`} aria-label={holding.rate == null ? '일간 수익률 확인 중' : `일간 수익률 ${sg(holding.rate)}`}>{holding.rate == null ? '—' : sg(holding.rate)}</span>
+                    <span className="meta">{holding.sector} · 비중 <b>{`${holding.weight}%`}</b></span>
                     <span className="cells">
                       {Array.from({ length: 16 }, (_, index) => (
                         <i key={index} style={index < filledCells ? { background: holding.color } : undefined} />

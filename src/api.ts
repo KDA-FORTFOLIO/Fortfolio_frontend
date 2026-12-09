@@ -170,6 +170,54 @@ export interface Stock {
 export const getStocks = (params: { q?: string; sector_code?: string; group_code?: string; sort?: 'popular'; limit: number; offset: number }) =>
   api<Stock[]>('/stocks?' + new URLSearchParams(Object.entries(params).map(([key, value]) => [key, String(value)])))
 
+// 종목 정보(GET /stocks/{symbol}/info). 재무 금액 단위는 백만원, 비율은 %예요.
+export interface FinancialYear {
+  year: number
+  statement: string // 연결 또는 별도
+  revenue: number | null
+  operating_income: number | null
+  pretax_income: number | null
+  net_income: number | null
+  current_assets: number | null
+  assets: number | null
+  current_liabilities: number | null
+  liabilities: number | null
+  capital_stock: number | null
+  retained_earnings: number | null
+  equity: number | null
+  debt_ratio: number | null
+  operating_margin: number | null
+  net_margin: number | null
+  current_ratio: number | null
+}
+
+export interface StockIndicators {
+  per: Decimal | null
+  pbr: Decimal | null
+  eps: Decimal | null
+  bps: Decimal | null
+  roe: Decimal | null
+  market_cap: number | null
+  listed_shares: number | null
+  float_rate: Decimal | null
+  foreign_exhaustion_rate: Decimal | null
+  high_250: Decimal | null
+  high_250_date: string | null
+  low_250: Decimal | null
+  low_250_date: string | null
+  as_of: string
+}
+
+export interface StockInfo extends Stock {
+  unit: '백만원'
+  financials_source: string
+  financials: FinancialYear[] // 오래된 해부터
+  indicators: StockIndicators | null // 키움이 응답하지 않으면 null
+  peers: { symbol: string; name: string; market_cap: number | null; latest: FinancialYear | null }[]
+}
+
+export const getStockInfo = (symbol: string) => api<StockInfo>(`/stocks/${encodeURIComponent(symbol)}/info`)
+
 export const getMyPortfolio =(signal?: AbortSignal) => api<Portfolio>('/portfolio/me', { signal })
 
 export interface GameCash { balance: Decimal }
@@ -266,6 +314,8 @@ export const getGameTier = () => api<{
   best_tier?: string
   next_tier?: string | null; next_tier_at?: Decimal | null; ladder?: { tier: string; floor: Decimal }[]
 }>('/tier/me')
+// 영웅: 서버 전체 총자산 TOP 10. 순위와 닉네임만 와요.
+export const getTierTop = () => api<{ rank: number; nickname: string }[]>('/tier/top')
 export const getGameCards = () => api<GameCard[]>('/cards')
 // Without q: 20 random villages. With q: nicknames containing q.
 export const getVillages = (q = '') =>

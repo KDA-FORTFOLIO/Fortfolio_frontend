@@ -446,24 +446,41 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .battle-preview-focus .info strong{font-size:7cqw;font-weight:800}
 .battle-preview-focus .flipper:focus-visible{outline:2px solid var(--focus);outline-offset:5px}
 .battle-preview-screen-flash{position:absolute;z-index:4;inset:0;overflow:hidden;pointer-events:none}
+/* 카드 불빛 색: 고른 카드와 사용할 때 터지는 빛이 공격 연출(data-fx)마다 달라요. --fx1 가운데 · --fx2 번짐 · --fx3 테두리·빛살 */
+.battle-preview-screen-flash,.battle-preview-focus{--fx1:#fffdf2;--fx2:#ffefbd;--fx3:#ffdd90}
+[data-fx="missile"]{--fx1:#fff3df;--fx2:#ffb36b;--fx3:#ff7a2f}    /* 미사일: 주황 폭발 */
+[data-fx="fire"]{--fx1:#fff0d0;--fx2:#ff8a3d;--fx3:#e5484d}       /* 불: 붉은 불길 */
+[data-fx="quake"]{--fx1:#fbf3e4;--fx2:#dcb98a;--fx3:#a87a4a}      /* 지진: 흙먼지 */
+[data-fx="flood"]{--fx1:#f2f9ff;--fx2:#8fd0ff;--fx3:#2f8fe0}      /* 홍수: 파란 물 */
+[data-fx="lightning"]{--fx1:#fff;--fx2:#fff08a;--fx3:#9b7bff}     /* 번개: 하얀 섬광 + 보랏빛 전기 */
+[data-fx="typhoon"]{--fx1:#f2fbfb;--fx2:#a9e3df;--fx3:#3fa9a5}    /* 태풍: 청록 바람 */
+[data-fx="gas"]{--fx1:#f6fbe6;--fx2:#c3d97a;--fx3:#6f8f2e}        /* 가스: 탁한 초록 */
+[data-fx="cash"]{--fx1:#f1fff4;--fx2:#9fe6b0;--fx3:#2fae5c}       /* 돈다발: 지폐 초록 */
+[data-fx="chain"]{--fx1:#f4f6fa;--fx2:#b8c0cc;--fx3:#d7263d}      /* 쇠사슬: 쇳빛 + 빨간 규제 도장 */
+.battle-preview-focus .stage{filter:drop-shadow(0 0 7px var(--fx3)) drop-shadow(0 0 2px var(--fx2))}
 .battle-preview-screen-flash i{
  position:absolute;translate:-50% -50%;opacity:0;
- background:radial-gradient(circle,#fffdf2 8%,#ffefbd 38%,#ffe6a8dc 68%,#fff2d190 88%,#fff2d100);
+ background:radial-gradient(circle,var(--fx1) 8%,var(--fx2) 38%,color-mix(in srgb,var(--fx2) 86%,transparent) 68%,color-mix(in srgb,var(--fx1) 56%,transparent) 88%,transparent);
 }
 .battle-preview-burst{
  position:absolute;translate:-50% -50%;width:88px;height:88px;
- opacity:0;border-radius:50%;border:1px solid #fff1c7;
- background:radial-gradient(circle,#fffdf2 6%,#fff2c5 18%,#ffe2a14d 42%,transparent 66%);
- box-shadow:0 0 12px #ffdd90,inset 0 0 10px #ffedbb;
+ opacity:0;border-radius:50%;border:1px solid var(--fx2);
+ background:radial-gradient(circle,var(--fx1) 6%,var(--fx2) 18%,color-mix(in srgb,var(--fx3) 30%,transparent) 42%,transparent 66%);
+ box-shadow:0 0 12px var(--fx3),inset 0 0 10px var(--fx2);
 }
-.battle-preview-burst::before{content:"";position:absolute;inset:-12%;border:1px solid #ffedbb99;border-radius:50%}
+.battle-preview-burst::before{content:"";position:absolute;inset:-12%;border:1px solid color-mix(in srgb,var(--fx2) 60%,transparent);border-radius:50%}
 .battle-preview-burst::after{
  content:"";position:absolute;inset:-60%;
- background:repeating-conic-gradient(from 16deg,transparent 0deg,#fff9e5 2deg,transparent 5deg 45deg);
+ background:repeating-conic-gradient(from 16deg,transparent 0deg,color-mix(in srgb,var(--fx3) 55%,#fff) 2deg,transparent 5deg 45deg);
  mask-image:radial-gradient(circle,transparent 8%,#000 22%,#0008 43%,transparent 68%);
 }
 
 .district-frame,.district-buildings{position:absolute;inset:0}
+/* 무너짐 연출(district.js crumble): 덧그린 건물·흙먼지·조각 */
+.district-collapse{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.district-collapse>canvas{position:absolute}
+.district-dust{position:absolute;border-radius:50%;background:radial-gradient(circle,#e9dcc4 0%,#cdb994cc 45%,#b8a58200 70%);pointer-events:none}
+.district-chip{position:absolute;background:#7c6a55;border-radius:1px;pointer-events:none}
 .district-frame{transform-origin:50% 42%}
 .district-fountain-anchor{position:absolute;width:0;height:0;pointer-events:none}
 .ff .ff-street--district .ff-vt:focus-visible{outline:2px solid var(--focus)}
@@ -763,6 +780,10 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff .qty-tag{flex:none;font-size:11px;font-weight:700;color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .ff .ff-acct-row .nm{display:flex;align-items:baseline;gap:6px;min-width:0}
 .ff .ff-acct-row .nm>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ff .ff-acct-row .amt small{margin-right:4px;font-size:10px;font-weight:600;color:var(--ink-muted)}
+.ff .ff-acct-row .unit{font-size:11px;color:var(--ink-muted)}
+.ff .ff-acct-row .unit b{color:var(--ink);font-weight:700}
+.ff .ff-acct-row .meta{grid-column:1 / -1}
 .ff .ff-street .vmembers .own-i .qty-tag{margin-left:-2px}
 /* 티어: 누르면 설명과 순위 */
 .ff .hs button.tier{box-shadow:inset 0 0 0 1px var(--tier-edge);cursor:pointer;font-family:inherit}
@@ -818,9 +839,9 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff-shop-search svg{flex:none}
 .ff-shop-search input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);font:inherit;font-size:16px}
 .ff-shop-search input::placeholder{font-size:13px}
-.ff-market-stage .grow{flex-wrap:nowrap;overflow-x:auto;min-height:0;margin:0;padding:0 0 4px;gap:6px;overscroll-behavior-inline:contain}
+.ff-market-stage .grow{flex-wrap:wrap;overflow:visible;min-height:0;margin:0;padding:0 0 4px;gap:6px}
 .ff-market-stage .grow button{min-height:34px;padding:5px 11px;border:1.5px solid var(--v-edge);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-control);color:var(--ink);font-weight:700}
-.ff-market-stage .grow button{flex:none;white-space:nowrap}
+.ff-market-stage .grow button{flex:0 1 auto;max-width:100%;white-space:normal;word-break:keep-all}
 .ff-market-stage .grow button[aria-pressed=true]{border-color:var(--brand-side);background:var(--brand);--control-side:var(--brand-side);color:#fff}
 .ff-shop-sort{display:flex;flex:none;gap:2px;padding:2px;background:var(--surface-sunken);border-radius:99px}
 .ff-shop-sort button{min-height:36px;padding:2px 10px;border:0;border-radius:99px;background:none;color:var(--ink-muted);font:inherit;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer}
@@ -1217,6 +1238,12 @@ html,body{touch-action:pan-x pan-y}
 .ff .ff-tier-top{display:grid;gap:4px;justify-items:center;padding:12px;border-radius:16px;background:var(--brand-soft);color:#702650;text-align:center}
 .ff .ff-tier-top h4{margin:0;font-size:16px;font-weight:900}
 .ff .ff-tier-top p{margin:0;font-size:12px;word-break:keep-all}
+.ff .ff-tier-rank{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,auto);grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;width:100%;margin:2px 0 0;padding:0;list-style:none;text-align:left}
+.ff .ff-tier-rank li{display:flex;align-items:center;gap:7px;min-width:0;padding:4px 7px;border-radius:9px;background:#fff;font-size:12px;font-weight:700}
+.ff .ff-tier-rank li.mine{background:var(--brand);color:#fff}
+.ff .ff-tier-rank b{flex:none;min-width:18px;color:var(--brand);font-variant-numeric:tabular-nums}
+.ff .ff-tier-rank li.mine b{color:#fff}
+.ff .ff-tier-rank span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ff .ff-tier-view>section[hidden]{display:none}
 .ff .ff-tier-goal{display:grid;gap:8px;padding:4px 0 0}
 .ff .ff-tier-goal p{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px;margin:0;font-size:12px;color:var(--ink-muted);font-variant-numeric:tabular-nums}
@@ -1274,3 +1301,66 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 
 /* 아래 단추 위 구분선 대신, 스크롤 영역 끝이 단추 쪽으로 자연스럽게 사라져요 */
 .ff-market-scroll:has(+ :is(.ff-market-foot,.ff-order-actions)){padding-bottom:26px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent)}
+
+/* 종목 정보(자산 시트 팝업·주문 화면) */
+.ff .ff-info{display:grid;gap:10px;min-width:0}
+.ff .ff-info-head{display:flex;flex-direction:column;gap:2px}
+.ff .ff-info-head b{font-size:15px}
+.ff .ff-info-head small,.ff .ff-info-note{font-size:11px;color:var(--ink-muted)}
+.ff .ff-info-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border-radius:10px;background:var(--track)}
+.ff .ff-info-tabs button{min-height:34px;border:0;border-radius:8px;background:none;font:inherit;font-size:12px;font-weight:700;color:var(--ink-muted);cursor:pointer}
+.ff .ff-info-tabs button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.ff .ff-info-body{display:grid;gap:8px;min-width:0}
+.ff .ff-info-brief{margin:0;font-size:13px}
+.ff .ff-info-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ff .ff-info-tile{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.ff .ff-info-tile small{font-size:11px;color:var(--ink-muted)}
+.ff .ff-info-tile b{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ff .ff-info-tile span{font-size:10px;color:var(--ink-muted)}
+.ff .ff-info-legend{display:flex;gap:12px;font-size:12px;font-weight:700}
+.ff .ff-info-legend span{display:inline-flex;align-items:center;gap:5px}
+.ff .ff-info-legend i{width:10px;height:10px;border-radius:2px}
+.ff .ff-info-chart{width:100%;height:auto;display:block}
+.ff .ff-info-chart text{font-size:10px;fill:var(--ink-muted);font-variant-numeric:tabular-nums}
+.ff .ff-info-chart text.tag{fill:var(--ink);font-weight:700}
+.ff .ff-info-chart line.base{stroke:var(--line);stroke-width:1}
+.ff .ff-info-table{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.ff .ff-info-table table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ff .ff-info-table th,.ff .ff-info-table td{padding:7px 10px 7px 2px;text-align:right;border-top:1px solid var(--line);overflow:hidden;text-overflow:ellipsis}
+.ff .ff-info-table :is(th,td):first-child{padding-left:10px;padding-right:4px}
+/* 표 맨 오른쪽 숫자가 테두리에 붙지 않게 마지막 열만 여백을 더 줘요 */
+.ff .ff-info-table :is(th,td):last-child{padding-right:14px}
+.ff .ff-info-table.peer :is(th,td):not(:first-child,:last-child){padding-right:8px}
+/* 비교 표는 종목 이름 칸이 넓어서 숫자 칸이 좁아요: 이름 칸 여백을 줄이고 머리글 자간을 살짝 좁혀 '부채비율'이 마지막 칸에 들어가게 해요 */
+.ff .ff-info-table.peer :is(th,td):first-child{padding-left:8px;padding-right:2px}
+.ff .ff-info-table.peer :is(th,td):last-child{padding-right:11px}
+.ff .ff-info-table.peer thead th{letter-spacing:-.03em}
+.ff .ff-info-table thead th{border-top:0;background:var(--surface-sunken);font-weight:700}
+.ff .ff-info-unit{margin:5px 2px 0;text-align:right;font-size:11px;color:var(--ink-muted)}
+.ff .ff-info-table .l{text-align:left;font-weight:600}
+.ff .ff-info-table td.dn{color:var(--down)}
+/* 용어 설명: 누를 수 있는 표 항목 이름과 가운데 뜨는 설명 팝업 */
+.ff .ff-info-term{padding:4px 0;margin:-4px 0;border:0;background:none;font:inherit;font-weight:600;color:inherit;text-align:left;text-decoration:underline dotted var(--ink-muted);text-underline-offset:3px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ff .ff-term{width:min(320px,calc(100vw - 48px));max-height:calc(100dvh - 96px);padding:0;border:0;border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 12px 32px rgba(0,0,0,.24);overflow:auto}
+.ff .ff-term::backdrop{background:rgba(20,24,16,.45)}
+.ff .ff-term-panel{display:grid;gap:12px;padding:16px 18px 18px;font-size:13px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+.ff .ff-term header{display:flex;align-items:center;gap:8px}
+.ff .ff-term h3{flex:1;margin:0;font-size:17px}
+.ff .ff-term h3 small{margin-left:4px;font-size:12px;font-weight:600;color:var(--ink-muted)}
+.ff .ff-term-x{display:grid;place-items:center;width:36px;height:36px;margin:-8px -8px -8px 0;border:0;border-radius:10px;background:none;color:var(--ink-muted);cursor:pointer}
+.ff .ff-term-lead{margin:0;font-size:15px;font-weight:700}
+.ff .ff-term dl{display:grid;gap:8px;margin:0}
+.ff .ff-term dt{font-size:11.5px;font-weight:700;color:var(--ink-muted)}
+.ff .ff-term dd{margin:2px 0 0}
+.ff .ff-term-now{display:grid;gap:2px;margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-sunken);font-weight:700}
+.ff .ff-term-now small{font-size:11.5px;color:var(--ink-muted)}
+.ff .ff-order-info{display:grid;gap:10px}
+.ff .ff-order-info-toggle{min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+/* 보유 종목 줄: 종목 이름 버튼의 ::after가 줄 전체를 덮어 어디를 눌러도 기업 정보가 열려요. 매수·매도는 그 위(z-index 2). */
+.ff .ff-acct-open{display:flex;align-items:baseline;gap:6px;min-width:0;padding:0;margin:0;border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:inherit;text-align:left;cursor:pointer}
+.ff .ff-acct-open::after{content:"";position:absolute;inset:0;z-index:1;border-radius:10px}
+.ff .ff-acct-open:focus-visible{outline:none}
+.ff .ff-acct-open:focus-visible::after{outline:2px solid var(--focus);outline-offset:-2px}
+.ff .ff-acct-row:has(.ff-acct-open:active){background:var(--surface-sunken)}
+@media (hover:hover){.ff .ff-acct-row:has(.ff-acct-open):hover{background:color-mix(in srgb,var(--surface-sunken) 60%,transparent)}}
+.ff .ff-acct-row .ff-acct-trade{position:relative;z-index:2}

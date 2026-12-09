@@ -10,6 +10,7 @@ try {
   page.setDefaultTimeout(3000);
   await page.clock.install();
   await page.addInitScript(() => localStorage.setItem('token', 'friend-smoke'));
+  const stockQueries = [];
   let incoming = [{ nickname: '솔바람 마을', icon: null, buildings: 0 }];
   const responses = {
     '/auth/me': { nickname: '테스트 마을', icon: null },
@@ -19,9 +20,14 @@ try {
     '/tier/me': { tier: 'bronze', total_assets: '500000' },
     '/prices': { quotes: [] },
     '/attacks/received': [],
+    '/tier/top': Array.from({ length: 10 }, (_, i) => ({ rank: i + 1, nickname: i === 2 ? '테스트 마을' : `영웅 ${i + 1}` })),
   };
   await page.route('**/api/v1/**', route => {
     const path = new URL(route.request().url()).pathname.split('/api/v1')[1];
+    if (path === '/stocks') {
+      stockQueries.push(new URL(route.request().url()).searchParams.get('sector_code'));
+      return route.fulfill({ json: [{ symbol: '069500', name: 'KODEX 200', market: 'ETF', sector_code: '00', sector_name: '시장', group_code: '0010', group_name: '시장 전체', market_cap: 5e12, holders: 3 }] });
+    }
     if (path === '/friends') return route.fulfill({ json: { friends: [], incoming, outgoing: [] } });
     if (path.endsWith('/accept') && route.request().method() === 'POST') {
       incoming = [];
@@ -64,8 +70,21 @@ try {
   const tier = page.getByRole('button', { name: '티어 브론즈, 설명과 순위 보기' });
   assert.match(await tier.evaluate(button => getComputedStyle(button).boxShadow), /0px 0px 0px 1px inset$/);
   await tier.tap();
-  await page.getByRole('dialog', { name: '티어', exact: true }).waitFor();
-  console.log('Chromium: friend request badges, push and polling refresh, requests tab, and tier button');
+  const tierDialog = page.getByRole('dialog', { name: '티어', exact: true });
+  await tierDialog.waitFor();
+  assert.equal(await tierDialog.locator('.ff-tier-top').isVisible(), false, 'TOP 10 stays hidden away from the hero tier');
+  await tierDialog.getByRole('button', { name: '영웅 보기', exact: true }).tap();
+  const heroes = tierDialog.locator('.ff-tier-rank li');
+  await heroes.nth(9).waitFor();
+  assert.equal(await heroes.count(), 10);
+  assert.equal(await tierDialog.locator('.ff-tier-rank li.mine span').innerText(), '테스트 마을');
+  if (process.env.FORTFOLIO_SMOKE_SCREENSHOTS) await page.screenshot({ path: process.env.FORTFOLIO_SMOKE_SCREENSHOTS + '/hero-top.png' });
+  await tierDialog.getByRole('button', { name: '닫기', exact: true }).tap();
+  await page.getByRole('button', { name: '상점', exact: true }).tap();
+  await page.getByRole('button', { name: 'ETF', exact: true }).tap();
+  await page.getByText('KODEX 200').waitFor();
+  assert.ok(stockQueries.includes('00'), 'ETF tile asks the server for sector_code=00');
+  console.log('Chromium: friend request badges, push and polling refresh, requests tab, tier button, hero top 10, and ETF shop tab');
 } finally {
   await browser.close();
 }

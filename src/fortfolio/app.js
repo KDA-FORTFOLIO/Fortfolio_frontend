@@ -5,7 +5,7 @@ import { attackServerResult, learningHoldings, learningResult, practicePlay, pra
 import { exampleHoldings } from './street/sample.js';
 import { LEVEL_KRW, ZONES, levelFor } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
-import { ApiError, attackQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
+import { ApiError, attackQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
 import { disablePush, enablePush, pushEnabled, pushPermission, signOut } from '../push';
 import { serverCardKey } from './battle/art';
 import { animatePreviewUse, previewCard, previewCardPlaying, previewFace, snapshotPreviewHand, syncPreviewSelection } from './battle/card-preview.js';
@@ -282,7 +282,7 @@ async function placeOrder(){
 const keyOf=sym=>Object.keys(STOCKS).find(k=>STOCKS[k][4]===sym);
 function applyQuotes(quotes){for(const q of quotes){const c=keyOf(q.symbol);if(!c)continue;STOCKS[c][2]=S.px[c]=Number(q.price);(S.rt??={})[c]=STOCKS[c][3]=Number(q.change_rate??0);noRate[q.change_rate==null?'add':'delete'](c);live.add(c)}}
 // 섹터·업종 목록은 DB(/stocks)에서 시가총액 순으로 10개씩 받아요. 더보기를 누르면 다음 10개를 받아요.
-const SECODE={'10':'energy','20':'materials','30':'industrial','40':'mobility','50':'it','60':'finance','70':'consumer','80':'health','90':'media'},CODE=Object.fromEntries(Object.entries(SECODE).map(([c,k])=>[k,c]));
+const SECODE={'10':'energy','20':'materials','30':'industrial','40':'mobility','50':'it','60':'finance','70':'consumer','80':'health','90':'media','00':'etf'},CODE=Object.fromEntries(Object.entries(SECODE).map(([c,k])=>[k,c]));
 // 2단계 업종(KRICS). 섹터를 고르면 아래 한 줄로 보여요.
 const lists={},stockInfo={};let stockListTimer=0,searchTimer=0,shopSort='cap';
 const SORTS={cap:'시가총액순',popular:'인기순'};
@@ -407,7 +407,7 @@ const homeScreen = () => {
  const buildingValue = bld();
  const rows = holdings.map((holding, i) => ({
   code: holding.k, name: holding.n, sector: SEC[holding.s], color: secColor(holding.s), qty: holding.q,
-  value: holding.v, rate: dayRate(holding.k), weight: weights[i],
+  price: holding.p, value: holding.v, rate: dayRate(holding.k), weight: weights[i],
  }));
  // 오늘 손익: 지금 가진 주식이 전일 종가에서 움직인 만큼이에요. 시세를 아직 못 받은 종목은 빼요.
  const priced = rows.filter(row => row.rate != null);
@@ -684,9 +684,8 @@ function shopFirms(){
 function shopCatalog(){
  const housePlot=`<span class="plot" style="--c:${secColor('industrial')}"><img class="shop-house" src="${tutorialHouse}" alt=""></span>`;
  const tiles=S.tut===2&&R.practiceSector?shopTile('industrial','stock:gk',STOCKS.gk[0],housePlot,'aria-label="굳건주식 매수"'):SHOP_SECTORS.map(sector=>{
-  const key=connectedAccount&&sector==='etf'?'all':sector;
-  const action=S.tut===2&&sector==='industrial'?'tutorialSector':'kind:'+key;
-  return shopTile(sector,action,shopSectors[key]);
+  const action=S.tut===2&&sector==='industrial'?'tutorialSector':'kind:'+sector;
+  return shopTile(sector,action,shopSectors[sector]);
  }).join('');
  return `<div class="shelf">${tiles}</div>`;
 }
@@ -752,6 +751,289 @@ function chart(c){
  return `<svg viewBox="0 0 260 58" preserveAspectRatio="none" role="img" aria-label="${demo?'모의 가격 예시':PERIODS[period]+' 가격 기록'}, 마지막 가격 ${won(prices.at(-1))}"><path d="M4 55H256"/><polyline points="${coords.join(' ')}"/><circle cx="${x}" cy="${y}" r="2.5"/></svg>
  <div class="ff-chart-times"><span>${label(points[0])}</span><b class="${cl(change)}">${PERIODS[period]} ${sg(change)}</b><span>${label(points.at(-1))}</span></div>`;
 }
+// ── 종목 정보(GET /stocks/{symbol}/info): DART 연간 재무, 키움 지표, 같은 업종 비교. 종목마다 10분 동안 기억해요.
+const infos={},INFO_TABS={sum:'지표',pl:'손익',bs:'재무상태',peer:'비교'},INFO_YEARS=4;
+const INFO_COLORS={a:'#257de0',b:'#f47230'}; // 차트 두 계열(자본·부채, 매출·영업이익). 표와 범례를 같이 보여 줘요.
+const infoSymbol=c=>c&&c!=='gk'?STOCKS[c]?.[4]:null;
+function loadInfo(code){
+ const o=infos[code];
+ if(!code||o?.busy||(o&&Date.now()-o.at<600000))return;
+ infos[code]={busy:true};
+ getStockInfo(code).then(data=>({data}),()=>({error:true})).then(r=>{
+  infos[code]={...r,at:Date.now()};
+  if((R.s==='info'||R.s==='order'&&R.infoOpen!==false)&&infoSymbol(R.c)===code)draw();
+ });
+}
+const eok=v=>v==null?'—':Math.round(v/100).toLocaleString('ko-KR'); // 백만원 → 억원
+const bigWon=v=>v==null?'—':`${v<0?'-':''}${capText(Math.abs(v)*1e6)||'0'}원`; // 백만원 → 조·억
+// 표 칸은 좁아서 긴 값을 줄여요: 100% 넘는 비율은 소수점 없이(518.5% → 519%),
+// 10조원 넘는 회사는 표 전체를 조원 단위로(3,008,709억 → 300.9), 비교 표는 칸마다 조·억(300.9조, 924억).
+const pctCell=v=>v==null?'—':Math.abs(v)>=100?`${Math.round(v).toLocaleString('ko-KR')}%`:`${Number(v).toFixed(1)}%`;
+const moneyUnit=values=>Math.max(0,...values.filter(v=>v!=null).map(Math.abs))>=1e7
+ ?{fmt:v=>v==null?'—':(v/1e6).toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1}),name:'조원'}
+ :{fmt:eok,name:'억원'};
+const shortWon=v=>v==null?'—':`${v<0?'-':''}${capText(Math.abs(v)*1e6)||'0억'}`;
+const numText=(v,unit='')=>v==null||v===''?'—':`${Number(v).toLocaleString('ko-KR',{maximumFractionDigits:2})}${unit}`;
+function yoy(now,before){
+ if(now==null||before==null)return '—';
+ if(before>0&&now>=0)return sg(r1((now/before-1)*100));
+ if(before<=0&&now>0)return '흑자전환';
+ if(before<0&&now<0)return '적자지속';
+ if(before>0&&now<0)return '적자전환';
+ return '—';
+}
+// 용어 설명(주식 처음 하는 사람용). 타일이나 표의 항목 이름을 누르면 그 아래에 펼쳐져요(R.term).
+// 사거나 팔라는 말로 들리는 표현(싸다·좋다)은 피하고 뜻만 풀어요. '이 종목은' 줄은 termNow가 그 종목 숫자로 써요.
+const INFO_TERMS={
+ cap:{name:'시가총액',mean:'주가 × 전체 주식 수',easy:'회사 전체를 지금 가격으로 사려면 드는 돈',read:'클수록 큰 회사예요. 주가만으로는 회사 크기를 알 수 없어요(회사마다 주식 수가 달라서).'},
+ per:{name:'PER',full:'주가수익비율',mean:'주가 ÷ 1주가 1년에 번 순이익',easy:'지금 버는 만큼이면 주가를 버는 데 몇 년 걸리나',read:'낮으면 버는 돈에 비해 싸요. 높으면 앞으로 더 벌 거라는 기대가 커요. 적자면 계산이 안 돼요.'},
+ pbr:{name:'PBR',full:'주가순자산비율',mean:'주가 ÷ 1주의 장부상 몫(BPS)',easy:'회사를 지금 정리하면 남는 돈의 몇 배 가격인가',read:'1배보다 낮으면 장부 가치보다 싸게 사고팔리는 중이에요.'},
+ roe:{name:'ROE',full:'자기자본이익률',mean:'순이익 ÷ 자본',easy:'회사 돈 100원으로 1년에 얼마 벌었나',read:'높을수록 돈을 잘 굴려요. 마이너스면 손해를 봤어요.'},
+ eps:{name:'EPS',full:'주당순이익',mean:'순이익 ÷ 주식 수',easy:'주식 1주 몫의 1년 이익',read:'해마다 늘면 1주가 버는 돈이 느는 거예요.'},
+ bps:{name:'BPS',full:'주당순자산',mean:'자본 ÷ 주식 수',easy:'회사를 정리했을 때 1주 몫으로 남는 돈',read:'PBR을 계산할 때 쓰는 값이에요.'},
+ high:{name:'1년 최고',mean:'최근 1년(250거래일) 중 가장 비쌌던 가격',easy:'1년 동안의 천장',read:'지금 가격이 1년 범위에서 어디쯤인지 보는 기준이에요.'},
+ low:{name:'1년 최저',mean:'최근 1년(250거래일) 중 가장 쌌던 가격',easy:'1년 동안의 바닥',read:'지금 가격이 1년 범위에서 어디쯤인지 보는 기준이에요.'},
+ foreign:{name:'외국인 소진율',mean:'외국인이 살 수 있는 한도 중 이미 산 비율',easy:'외국인이 이 회사 주식을 얼마나 가졌나',read:'대부분 종목은 한도가 전체 주식이라, 외국인 보유 비율과 같아요.'},
+ revenue:{name:'매출액',mean:'물건·서비스를 팔아 들어온 돈 전체',easy:'가게의 1년 매상(비용 빼기 전)',read:'회사 덩치예요. 해마다 느는지 보세요.'},
+ op:{name:'영업이익',mean:'매출 − 원가·월급·임대료 같은 본업 비용',easy:'본업으로 번 돈',read:'마이너스면 본업에서 손해(영업손실)예요.'},
+ net:{name:'당기순이익',mean:'영업이익에서 이자·세금·일회성 손익까지 뺀 최종 이익',easy:'주인 통장에 마지막으로 남은 돈',read:'영업이익과 차이가 크면 본업 말고 다른 데서 생긴 손익이 큰 거예요.'},
+ opm:{name:'영업이익률',mean:'영업이익 ÷ 매출',easy:'100원 팔아서 본업으로 몇 원 남겼나',read:'업종마다 달라요. 같은 업종끼리 비교하세요.'},
+ npm:{name:'순이익률',mean:'순이익 ÷ 매출',easy:'100원 팔아서 최종으로 몇 원 남겼나',read:'업종마다 달라요. 같은 업종끼리 비교하세요.'},
+ assets:{name:'자산총계',mean:'회사가 가진 모든 것: 현금, 공장, 재고, 받을 돈',easy:'빌린 돈으로 산 것까지 합친 전 재산',read:'자산 = 부채 + 자본이에요.'},
+ liabilities:{name:'부채총계',mean:'갚아야 할 돈 전부: 대출, 줄 돈',easy:'남의 돈',read:'자본과 같이 봐야 해요(→ 부채비율).'},
+ equity:{name:'자본총계',mean:'자산 − 부채',easy:'빚을 다 갚고 남는 회사 몫(내 돈)',read:'0보다 작으면 "자본잠식"이에요. 빚이 가진 것보다 많다는 뜻이에요.'},
+ debt:{name:'부채비율',mean:'부채 ÷ 자본',easy:'내 돈 100원당 빚이 몇 원인가',read:'100%면 빚과 내 돈이 같아요. 은행처럼 원래 높은 업종도 있어서 같은 업종끼리 비교하세요.'},
+ current:{name:'유동비율',mean:'1년 안에 현금이 될 자산 ÷ 1년 안에 갚을 빚',easy:'당장 갚을 빚을 당장 쓸 돈으로 얼마나 갚을 수 있나',read:'100%보다 낮으면 단기 자금이 빠듯해요.'},
+};
+const infoDate=d=>d?d.slice(2).replaceAll('-','.'):'';
+// '○○로 보면' 칸: 그 종목의 실제 숫자로 쓴 설명. 숫자가 없으면 그 문장만 빠지고, 다 없으면 칸을 안 보여 줘요.
+// 원칙: 계산식을 숫자로 보여 주고(주가 ÷ EPS = PER), 전년과 비교하고, 사라·팔라로 들리는 말은 쓰지 않아요.
+// 이름이 겹치지 않게 도우미들은 이 블록 안에만 둬요.
+const {termNow,indicatorPrice}=(()=>{
+// 백만원 금액: 표와 같은 정밀도(1조 이상은 0.1조, 아래는 1억). 빼기도 이 반올림한 값으로 해서 '979억-198억=781억'처럼 맞아떨어져요.
+const rnd=v=>Math.abs(v)>=1e6?Math.round(v/1e5)*1e5:Math.round(v/100)*100;
+const money=v=>{const a=Math.abs(rnd(v));if(!a)return v?'1억원 미만':'0원';return a>=1e6?`${(a/1e6).toLocaleString('ko-KR',{maximumFractionDigits:1})}조원`:`${(a/100).toLocaleString('ko-KR')}억원`}; // 부호 없이
+const won=n=>`${Math.round(n).toLocaleString('ko-KR')}원`;
+const x2=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:Math.abs(v)<10?2:1});
+const n1=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:1});
+const int=v=>Math.round(Math.abs(v)).toLocaleString('ko-KR');
+const sharesText=n=>n>=1e8?`${Math.floor(n/1e8)}억 ${Math.round(n%1e8/1e4).toLocaleString('ko-KR')}만 주`:`${Math.round(n/1e4).toLocaleString('ko-KR')}만 주`;
+const fullDate=d=>{const [y,m,dd]=d.split('-');return `${y}년 ${+m}월 ${+dd}일`};
+// 키움 지표와 같은 순간의 주가: 시가총액 ÷ 상장주식 수를 호가 단위로 반올림(PER·PBR 계산식이 딱 맞게)
+const TICKS=[[2e3,1],[5e3,5],[2e4,10],[5e4,50],[2e5,100],[5e5,500],[Infinity,1000]];
+const indicatorPrice=k=>{const c=Number(k?.market_cap),s=Number(k?.listed_shares);if(!c||!s)return null;const p=c/s,t=TICKS.find(([lim])=>p<lim)[1];return Math.round(p/t)*t};
+function change(now,before){
+ if(now==null||before==null)return '';
+ if(before>0&&now>0){const r=now/before;return r>=2?`${n1(r)}배로 늘었어요.`:r>=1?`${n1((r-1)*100)}% 늘었어요.`:`${n1((1-r)*100)}% 줄었어요.`}
+ if(before<=0&&now>0)return '흑자로 돌아섰어요.';
+ if(before>0&&now<=0)return '적자로 돌아섰어요.';
+ return now>before?'손해가 줄었어요.':'손해가 커졌어요.';
+}
+function streak(vals){
+ const v=vals.filter(x=>x!=null);let up=0,down=0;
+ for(let i=v.length-1;i>0;i--){if(v[i]>v[i-1]&&!down)up++;else if(v[i]<v[i-1]&&!up)down++;else break}
+ return up>=2?`${up}년 연속 늘었어요.`:down>=2?`${down}년 연속 줄었어요.`:'';
+}
+const lossStreak=vals=>{let n=0;for(let i=vals.length-1;i>=0&&vals[i]!=null&&vals[i]<0;i--)n++;return n};
+function per100(m,pv){
+ if(pv==null)return '';
+ if(Math.abs(m-pv)<0.5)return `전년(${n1(Math.abs(pv))}원 ${pv>=0?'남김':'손해'})과 거의 같아요.`;
+ if(m>=0&&pv>=0)return `전년 ${n1(pv)}원보다 ${m>pv?'더':'덜'} 남겼어요.`;
+ if(m<0&&pv<0)return `전년(${n1(-pv)}원 손해)보다 손해가 ${m>pv?'줄었어요':'커졌어요'}.`;
+ return m>=0?`전년엔 ${n1(-pv)}원 손해였는데 이익으로 돌아섰어요.`:`전년엔 ${n1(pv)}원 남겼는데 손해로 돌아섰어요.`;
+}
+// 비율이 1년 새 얼마나 움직였는지(10% 안쪽은 '조금', 1.5배 넘게는 '크게')
+const moved=(r,p,up='올랐어요',down='내려갔어요')=>r===p?'그대로예요':r>p?(r>p*1.5?`크게 ${up}`:r<p*1.1?`조금 ${up}`:up):(r<p/1.5?`크게 ${down}`:r>p*0.9?`조금 ${down}`:down);
+const join=(...parts)=>parts.filter(Boolean).join(' ');
+
+// held: 플레이어가 이 종목을 가진 주 수(없으면 0). price: indicatorPrice(k).
+function termNow(key,{info,k,price,held=0}){
+ const years=info.financials.slice(-INFO_YEARS),last=years.at(-1),prev=years.at(-2),y=last?`${last.year}년`:'';
+ const num=v=>v==null||v===''?null:Number(v);
+ const per=num(k?.per),pbr=num(k?.pbr),eps=num(k?.eps),bps=num(k?.bps),roe=num(k?.roe),cap=num(k?.market_cap)??info.market_cap;
+ const fin=info.group_code==='6010'; // KRICS '금융'(은행·보험·증권·투자회사)
+ const qty=held>0?held:10,mine=held>0?`지금 가진 ${held.toLocaleString('ko-KR')}주`:'10주를 가졌다면 그';
+ switch(key){
+  case 'cap':{if(!cap)return '';
+   const shares=num(k?.listed_shares);
+   return join(`약 ${capText(cap)}원이에요.`,shares&&price?`주식 ${sharesText(shares)} × 주가 ${won(price)}으로 계산해요.`:'',
+    shares?`그래서 주가가 1,000원 오르면 회사 전체 가격은 약 ${capText(shares*1000)||'1억 미만 '}원 늘어요.`.replace('미만 원','원 미만으로'):'')}
+  case 'per':{if(!k)return '';
+   if(per!=null&&per>0)return join(price&&eps?`주가 ${won(price)} ÷ 1주 이익 ${won(eps)} = 약 ${x2(per)}배예요.`:`약 ${x2(per)}배예요.`,`지금처럼 벌면 주가만큼 버는 데 약 ${Math.round(per)}년 걸린다는 뜻이에요.`);
+   if(eps==null||eps>=0)return '';
+   return join(`1주당 ${won(-eps)} 손해(적자)라 계산할 수 없어요.`,`적자 회사는 PBR이나 매출이 느는지를 같이 봐요.`,
+    last&&prev&&last.revenue>0&&prev.revenue>0?`참고로 ${y} 매출은 전년보다 ${change(last.revenue,prev.revenue)}`:'')}
+  case 'pbr':{if(pbr==null)return '';
+   if(bps!=null&&bps<=0)return '자본잠식이라 1주 장부 몫이 0원 이하예요. 그래서 PBR로 비교하기 어려워요.';
+   const head=price&&bps?`주가 ${won(price)} ÷ 1주 장부 몫 ${won(bps)} = ${x2(pbr)}배예요.`:`${x2(pbr)}배예요.`;
+   return join(head,pbr<1?`장부 몫보다 ${Math.round((1-pbr)*100)}% 낮은 값에 사고팔리고 있어요.`:pbr<1.05?'장부 몫과 거의 같은 값에 사고팔려요.':`시장에서는 장부 몫의 ${x2(pbr)}배 값에 사고팔려요.`)}
+  case 'roe':{if(roe==null)return '';
+   const ex=Math.round(Math.abs(roe)*10).toLocaleString('ko-KR'); // 1,000만원 × roe% → 만원
+   if(Math.abs(roe)<0.05)return '자본 100원으로 1년 동안 거의 벌지도 잃지도 않았어요.';
+   if(roe>=0)return join(`자본 100원으로 1년에 ${n1(roe)}원을 벌었어요.`,`1,000만원을 맡긴 사업이라면 1년에 약 ${ex}만원을 번 셈이에요.`);
+   return join(`자본 100원으로 1년에 ${n1(-roe)}원 손해를 봤어요.`,roe<=-100?'가진 자본보다 손해가 더 컸다는 뜻이에요.':`1,000만원을 맡긴 사업이라면 1년에 약 ${ex}만원을 잃은 셈이에요.`)}
+  case 'eps':{if(eps==null)return '';
+   return join(eps>=0?`1주당 1년에 ${won(eps)}을 벌었어요.`:`1주당 1년에 ${won(-eps)} 손해를 봤어요.`,
+    eps>=0?`${mine} 몫은 ${won(eps*qty)}이에요. 이 돈을 다 받는 건 아니고, 회사가 정하는 만큼 배당으로 나눠 줘요.`
+     :`${mine} 몫은 ${won(-eps*qty)} 손해예요. 내 계좌에서 돈이 빠지는 건 아니지만, 손해가 이어지면 회사 가치가 줄어요.`)}
+  case 'bps':{if(bps==null)return '';
+   if(bps<=0)return '1주 몫이 0원 이하예요. 빚이 회사 재산보다 많은 자본잠식 상태예요.';
+   return join(`회사를 지금 정리하면 장부상 1주당 ${won(bps)}이 남는다는 뜻이에요.`,`${mine} 몫은 ${won(bps*qty)}이에요.`)}
+  case 'high':{const h=num(k?.high_250);if(!h)return '';
+   return join(`${fullDate(k.high_250_date)}에 ${won(h)}이었어요.`,price&&h>num(k?.low_250)?(price>=h?'지금이 1년 중 가장 비싼 가격이에요.':`지금 ${won(price)}은 그때보다 ${n1((1-price/h)*100)}% 낮아요.`):'')}
+  case 'low':{const l=num(k?.low_250),h=num(k?.high_250);if(!l)return '';
+   return join(`${fullDate(k.low_250_date)}에 ${won(l)}이었어요.`,price&&h>l?(price<=l?'지금이 1년 중 가장 싼 가격이에요.':`지금 ${won(price)}은 그때보다 ${n1((price/l-1)*100)}% 높아요.`):'',
+    price&&h>l&&price>l&&price<h?`1년 바닥을 0, 천장을 100으로 치면 지금은 ${Math.round((price-l)/(h-l)*100)}쯤이에요.`:'')}
+  case 'foreign':{const f=num(k?.foreign_exhaustion_rate);if(f==null)return '';
+   if(f<0.5)return '외국인은 이 회사 주식을 거의 가지고 있지 않아요.';
+   return join(`외국인이 살 수 있는 한도의 ${n1(f)}%를 채웠어요.`,`통신·항공처럼 한도가 따로 정해진 업종이 아니면, 주식 100주 중 약 ${Math.round(f)}주를 외국인이 가진 셈이에요.`)}
+ }
+ if(!last)return '';
+ switch(key){
+  case 'revenue':{if(last.revenue==null)return fin?'금융회사는 매출 대신 이자이익·보험이익 같은 항목으로 실적을 봐서, 주요계정에 매출이 없어요.':'';
+   return join(`${y} ${money(last.revenue)}이에요.`,prev?.revenue!=null?`전년 ${money(prev.revenue)}보다 ${change(last.revenue,prev.revenue)}`:'',streak(years.map(x=>x.revenue)))}
+  case 'op':{const o=last.operating_income;if(o==null)return fin?'금융회사는 공시 방식이 달라 이 해의 영업이익이 주요계정에 없어요.':'';
+   const cost=last.revenue!=null?rnd(last.revenue)-rnd(o):null,ls=lossStreak(years.map(x=>x.operating_income));
+   const head=cost==null||cost<=0?(o>=0?`${y} 본업으로 ${money(o)}을 벌었어요.`:`${y} 본업에서 ${money(o)} 손해를 봤어요.`)
+    :o>=0?`${y} ${money(last.revenue)}을 팔아 원가·월급 같은 본업 비용으로 ${money(cost)}을 쓰고 ${money(o)}을 남겼어요.`
+    :`${y} ${money(last.revenue)}을 팔았는데 본업 비용이 ${money(cost)} 들어 ${money(o)} 손해를 봤어요.`;
+   return join(head,ls>=2?`${ls}년 연속 적자예요.`:prev?.operating_income!=null?(o>=0&&prev.operating_income>0?`전년보다 ${change(o,prev.operating_income)}`:change(o,prev.operating_income)):'')}
+  case 'net':{const nt=last.net_income,o=last.operating_income;if(nt==null)return '';
+   if(o==null)return nt>=0?`${y} 최종으로 ${money(nt)}이 남았어요.`:`${y} 최종으로 ${money(nt)} 손해예요.`;
+   const d=rnd(nt)-rnd(o),end=`최종 ${money(nt)} ${nt>=0?'남았어요':'손해예요'}.`;
+   if(Math.abs(d)<Math.max(100,Math.abs(o)*0.02))return `본업 ${o>=0?'이익':'손해'} ${money(o)}에서 이자·세금 등을 더하고 빼도 거의 그대로, ${end}`;
+   return `본업 ${o>=0?'이익':'손해'} ${money(o)}에 이자·세금·일회성 손익 등으로 ${money(d)}이 ${d>0?'더해져':'더 빠져'} ${end}`}
+  case 'opm':case 'npm':{const f=key==='opm'?'operating_margin':'net_margin',m=last[f];if(m==null)return '';
+   const vals=years.map(x=>x[f]).filter(v=>v!=null),word=key==='opm'?'본업으로':'최종으로';
+   const head=m>=0?`100원어치 팔 때마다 ${word} ${n1(m)}원을 남겼어요.`:`100원어치 팔 때마다 ${word} ${n1(-m)}원 손해를 봤어요.`;
+   const rank=vals.length>=3?(m===Math.max(...vals)?`최근 ${vals.length}년 중 ${m>=0?'가장 많이 남겼어요':'손해가 가장 작았어요'}.`:m===Math.min(...vals)?`최근 ${vals.length}년 중 ${m>=0?'가장 적게 남겼어요':'손해가 가장 컸어요'}.`:''):'';
+   return join(head,per100(m,prev?.[f]),rank)}
+  case 'assets':{if(last.assets==null)return '';
+   const li=last.liabilities,eq=last.equity;
+   return join(`${y} ${money(last.assets)}이에요.`,li!=null&&eq!=null&&eq>0?`그중 빌린 돈(부채)이 ${money(li)}(${Math.round(li/last.assets*100)}%), 내 돈(자본)이 ${money(eq)}(${Math.round(eq/last.assets*100)}%)이에요.`:'',
+    prev?.assets!=null?`1년 전보다 ${change(last.assets,prev.assets)}`:'')}
+  case 'liabilities':{if(last.liabilities==null)return '';
+   return join(`${y} ${money(last.liabilities)}이에요.`,prev?.liabilities!=null?`1년 전 ${money(prev.liabilities)}보다 ${change(last.liabilities,prev.liabilities)}`:'',
+    fin&&last.debt_ratio>=300?'은행·보험은 고객이 맡긴 돈(예금·보험료)이 부채로 잡혀서 부채가 커요.':'')}
+  case 'equity':{const eq=last.equity;if(eq==null)return '';
+   if(eq<=0)return `${y} -${money(eq)}으로 자본잠식이에요. 빚이 회사 재산보다 많아요.`;
+   const d=prev?.equity!=null&&prev.equity>0?rnd(eq)-rnd(prev.equity):null;
+   return join(`${y} ${money(eq)}이에요.`,d?`1년 전 ${money(prev.equity)}에서 ${money(d)} ${d>0?'늘었어요':'줄었어요'}.`:d===0?'1년 전과 거의 같아요.':'',
+    last.net_income!=null?`같은 해 ${money(last.net_income)} ${last.net_income>=0?'이익을 냈어요':'손해를 봤어요'}. 이익은 자본을 늘리고, 손해는 자본을 줄여요.`:'')}
+  case 'debt':{if(last.equity!=null&&last.equity<=0)return '자본잠식이라 계산할 수 없어요. 빚이 회사 재산보다 많다는 뜻이에요.';
+   const r=last.debt_ratio;if(r==null)return '';
+   return join(`빚 ${money(last.liabilities)} ÷ 자본 ${money(last.equity)} = ${int(r)}%예요. 내 돈 100원당 빚이 ${int(r)}원이에요.`,
+    prev?.debt_ratio!=null?`1년 전 ${int(prev.debt_ratio)}%보다 ${moved(r,prev.debt_ratio)}.`:'',
+    fin&&r>=300?'금융회사는 고객 돈이 부채로 잡혀 원래 아주 높아요. 다른 업종과 바로 비교하면 안 돼요.':'')}
+  case 'current':{const c=last.current_ratio;if(c==null)return fin?'금융회사는 유동자산·유동부채를 따로 나누지 않는 경우가 많아서 유동비율이 없어요.':'';
+   return join(`1년 안에 갚을 빚 100원에, 1년 안에 쓸 수 있는 돈이 ${int(c)}원 있어요.`,
+    c<100?'당장 쓸 돈이 당장 갚을 빚보다 적어요.':c<120?'겨우 갚을 수 있는 정도예요.':c>=200?'넉넉한 편이에요.':'갚을 수 있는 정도예요.',
+    prev?.current_ratio!=null?`1년 전 ${int(prev.current_ratio)}원보다 ${moved(c,prev.current_ratio,'늘었어요','줄었어요')}.`:'')}
+ }
+ return '';
+}
+return {termNow,indicatorPrice};
+})();
+const withRo=name=>{const c=name.charCodeAt(name.length-1)-0xac00;return name+(c>=0&&c<11172&&c%28&&c%28!==8?'으로':'로')};
+// 용어 설명 팝업. 화면 맨 위 층(<dialog>.showModal)에 떠요. 여는 건 draw 끝의 openTermDialog.
+function termDialog(info){
+ const key=R.term,t=INFO_TERMS[key];
+ if(!t)return '';
+ const k=info.indicators,c=keyOf(info.symbol);
+ const now=termNow(key,{info,k,price:indicatorPrice(k),held:c?ownedQty(c):0});
+ return `<dialog class="ff-term" id="ff-term-dialog" aria-labelledby="ff-term-title"><div class="ff-term-panel">
+ <header><h3 id="ff-term-title">${t.name}${t.full?` <small>${t.full}</small>`:''}</h3><button type="button" class="ff-term-x" data-a="term:${key}" aria-label="닫기">${ic(I.x,17)}</button></header>
+ <p class="ff-term-lead">${t.easy}</p>
+ <dl><dt>이렇게 구해요</dt><dd>${t.mean}</dd><dt>이렇게 읽어요</dt><dd>${t.read}</dd></dl>
+ ${now?`<p class="ff-term-now"><small>${esc(withRo(info.name))} 보면</small>${now}</p>`:''}</div></dialog>`;
+}
+function openTermDialog(){
+ const d=$('#ff-term-dialog');
+ if(d&&!d.open)d.showModal();
+}
+const termAttrs=key=>`data-a="term:${key}" aria-haspopup="dialog"`;
+// 첫 열(항목 이름)은 그 표에서 가장 긴 이름이 딱 들어가는 너비(글자당 약 10.5px + 여백), 나머지 열은 똑같이 나눠요(table-layout:fixed).
+// 숫자는 오른쪽 정렬이라 칸마다 오른쪽 여백을 둬서, 이름과 첫 숫자·숫자끼리·마지막 숫자와 표 끝 간격이 비슷해 보이게 해요.
+// keys[i]가 있으면 i번째 줄 이름을 누르면 그 용어 설명 팝업이 떠요.
+const labelWidth=rows=>`${Math.ceil(Math.max(...rows.map(([label])=>String(label).replace(/<[^>]*>/g,'').length))*10.5+16)}px`;
+const infoTable=(head,rows,first=labelWidth(rows),keys=[],cls='')=>`<div class="ff-info-table ${cls}" role="region" tabindex="0" aria-label="표"><table><colgroup><col style="width:${first}">${'<col>'.repeat(head.length-1)}</colgroup><thead><tr>${head.map((h,i)=>`<th scope="col"${i?'':' class="l"'}>${h}</th>`).join('')}</tr></thead>
+ <tbody>${rows.map(([label,...cells],i)=>{const key=keys[i];
+  return `<tr><th scope="row" class="l">${key?`<button type="button" class="ff-info-term" ${termAttrs(key)}>${label}</button>`:label}</th>${cells.map(cell=>`<td class="${typeof cell==='string'&&/^[−-]/.test(cell)?'dn':''}">${cell}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
+// 표 오른쪽 아래에 금액 단위를 적어요(비율 줄은 칸마다 %가 붙어 있어요).
+const unitNote=unit=>`<p class="ff-info-unit">(단위: ${unit.name})</p>`;
+const infoLegend=(a,b)=>`<div class="ff-info-legend"><span><i style="background:${INFO_COLORS.a}"></i>${a}</span><span><i style="background:${INFO_COLORS.b}"></i>${b}</span></div>`;
+// 연도별 막대 두 개(매출·영업이익). 0 아래로 내려가는 손실도 그려요.
+function plChart(years){
+ const vals=years.flatMap(y=>[y.revenue??0,y.operating_income??0]),hi=Math.max(0,...vals),lo=Math.min(0,...vals),span=hi-lo||1;
+ const H=120,top=14,zero=top+H*hi/span,y=v=>top+H*(hi-v)/span,slot=280/years.length,w=Math.min(18,slot/4);
+ const bar=(v,x,color,label)=>{if(v==null)return '';const y0=Math.min(zero,y(v)),h=Math.max(1,Math.abs(y(v)-zero));
+  return `<rect x="${x}" y="${y0}" width="${w}" height="${h}" rx="2" fill="${color}"><title>${label} ${eok(v)}억원</title></rect>`};
+ return `<svg class="ff-info-chart" viewBox="0 0 300 ${top+H+22}" role="img" aria-label="연도별 매출액과 영업이익">
+ <line x1="10" x2="290" y1="${zero}" y2="${zero}" class="base"/>
+ ${years.map((yr,i)=>{const cx=10+slot*i+slot/2;return bar(yr.revenue,cx-w-1,INFO_COLORS.a,`${yr.year} 매출액`)+bar(yr.operating_income,cx+1,INFO_COLORS.b,`${yr.year} 영업이익`)+`<text x="${cx}" y="${top+H+16}" text-anchor="middle">${yr.year}</text>`}).join('')}</svg>`;
+}
+// 연도별 쌓은 막대(아래 자본, 위 부채)와 막대 위 부채비율. 자본잠식이면 부채만 그려요.
+function bsChart(years){
+ const totals=years.map(y=>Math.max(0,y.equity??0)+(y.liabilities??0)),hi=Math.max(1,...totals);
+ const H=120,top=22,base=top+H,slot=280/years.length,w=Math.min(26,slot/2.4);
+ return `<svg class="ff-info-chart" viewBox="0 0 300 ${base+22}" role="img" aria-label="연도별 자본과 부채, 부채비율">
+ <line x1="10" x2="290" y1="${base}" y2="${base}" class="base"/>
+ ${years.map((yr,i)=>{const x=10+slot*i+slot/2-w/2,eq=Math.max(0,yr.equity??0),li=yr.liabilities??0,he=H*eq/hi,hl=H*li/hi;
+  const tag=yr.equity!=null&&yr.equity<=0?'자본잠식':yr.debt_ratio==null?'':`${Math.round(yr.debt_ratio).toLocaleString('ko-KR')}%`;
+  return `${he?`<rect x="${x}" y="${base-he}" width="${w}" height="${he}" rx="2" fill="${INFO_COLORS.a}"><title>${yr.year} 자본 ${eok(yr.equity)}억원</title></rect>`:''}
+  ${hl?`<rect x="${x}" y="${base-he-hl}" width="${w}" height="${Math.max(0,hl-2)}" rx="2" fill="${INFO_COLORS.b}"><title>${yr.year} 부채 ${eok(li)}억원</title></rect>`:''}
+  <text x="${x+w/2}" y="${base-he-hl-5}" text-anchor="middle" class="tag">${tag}</text><text x="${x+w/2}" y="${base+16}" text-anchor="middle">${yr.year}</text>`}).join('')}</svg>`;
+}
+function infoTabBody(tab,info){
+ const years=info.financials.slice(-INFO_YEARS),last=years.at(-1),prev=years.at(-2);
+ const none='<p class="mut">DART 사업보고서 재무가 없는 종목이에요(ETF·신규 상장 등).</p>';
+ if(tab==='pl'){
+  if(!years.length)return none;
+  const unit=moneyUnit(years.flatMap(y=>[y.revenue,y.operating_income,y.net_income]));
+  const row=(label,key,fmt=unit.fmt)=>[label,...years.map(y=>fmt(y[key]))]; // 전년 대비는 지표 탭 첫 줄에 있어요(표가 휴대폰 폭을 넘지 않게)
+  return `${infoLegend('매출액','영업이익')}${plChart(years)}
+  ${infoTable([''].concat(years.map(y=>String(y.year))),[row('매출액','revenue'),row('영업이익','operating_income'),row('당기순이익','net_income'),
+   ['영업이익률',...years.map(y=>pctCell(y.operating_margin))],['순이익률',...years.map(y=>pctCell(y.net_margin))]],undefined,['revenue','op','net','opm','npm'])}${unitNote(unit)}
+  <p class="ff-info-note">${esc(last.statement)} 재무제표 · 사업보고서(연간)</p>`;
+ }
+ if(tab==='bs'){
+  if(!years.length)return none;
+  const unit=moneyUnit(years.flatMap(y=>[y.assets,y.liabilities,y.equity]));
+  return `${infoLegend('자본','부채')}${bsChart(years)}
+  ${infoTable([''].concat(years.map(y=>String(y.year))),[['자산총계',...years.map(y=>unit.fmt(y.assets))],['부채총계',...years.map(y=>unit.fmt(y.liabilities))],['자본총계',...years.map(y=>unit.fmt(y.equity))],
+   ['부채비율',...years.map(y=>y.equity!=null&&y.equity<=0?'자본잠식':pctCell(y.debt_ratio))],['유동비율',...years.map(y=>pctCell(y.current_ratio))]],undefined,['assets','liabilities','equity','debt','current'])}${unitNote(unit)}
+  <p class="ff-info-note">부채비율 = 부채 ÷ 자본</p>`;
+ }
+ if(tab==='peer'){
+  const me={symbol:info.symbol,name:info.name,market_cap:info.indicators?.market_cap??info.market_cap,latest:last??null};
+  const rows=[me,...info.peers].map(p=>[`<span title="${esc(p.name)}">${p.symbol===info.symbol?'<b>':''}${esc(p.name)}${p.symbol===info.symbol?'</b>':''}</span>`,p.market_cap?capText(p.market_cap):'—',
+   shortWon(p.latest?.revenue),shortWon(p.latest?.operating_income),p.latest?.equity!=null&&p.latest.equity<=0?'자본잠식':pctCell(p.latest?.debt_ratio)]);
+  return `<p class="mut">${esc(info.group_name)} 업종에서 시가총액이 큰 종목이에요.</p>${infoTable(['종목','시총','매출액','영업이익','부채비율'],rows,'27%',[],'peer')}
+  <p class="ff-info-note">재무는 각 종목의 최근 사업보고서(연간) 기준이에요</p>`;
+ }
+ const k=info.indicators,cap=k?.market_cap??info.market_cap;
+ const tile=(key,label,value,sub='')=>`<button type="button" class="ff-info-tile" ${termAttrs(key)}><small>${label}</small><b>${value}</b>${sub?`<span>${sub}</span>`:''}</button>`;
+ const list=[tile('cap','시가총액',cap?capText(cap):'—'),tile('per','PER',k?.per?numText(k.per,'배'):k?'적자':'—'),tile('pbr','PBR',numText(k?.pbr,'배')),tile('roe','ROE',k?.roe==null?'—':`${Number(k.roe).toFixed(1)}%`),
+  tile('eps','EPS',numText(k?.eps,'원')),tile('bps','BPS',numText(k?.bps,'원')),tile('high','1년 최고',k?.high_250?won(Number(k.high_250)):'—',infoDate(k?.high_250_date)),tile('low','1년 최저',k?.low_250?won(Number(k.low_250)):'—',infoDate(k?.low_250_date)),
+  tile('foreign','외국인 소진율',k?.foreign_exhaustion_rate==null?'—':`${Number(k.foreign_exhaustion_rate).toFixed(1)}%`)];
+ const tiles=list.join('');
+ const brief=last?`<p class="ff-info-brief">${last.year}년 매출 <b>${bigWon(last.revenue)}</b>${prev?`(전년 대비 ${yoy(last.revenue,prev.revenue)})`:''}, 영업이익 <b class="${cl(last.operating_income??0)}">${bigWon(last.operating_income)}</b>${prev?`(${yoy(last.operating_income,prev.operating_income)})`:''}</p>`:'';
+ return `${brief}<div class="ff-info-tiles">${tiles}</div><p class="ff-info-note">항목을 누르면 뜻을 알려 줘요 · ${k?'지표: 키움증권 · 10분마다 갱신':'키움 지표를 불러오지 못했어요'}${last?' · 재무: DART 사업보고서':''}</p>`;
+}
+// 종목 정보 본문(자산 시트의 팝업과 주문 화면에서 같이 써요)
+function stockInfoBody(c){
+ const code=infoSymbol(c);
+ if(!code)return '<p class="mut">연습 종목은 기업 정보가 없어요.</p>';
+ if(!connectedAccount)return '<p class="mut">모의 거래에서는 기업 정보를 볼 수 없어요. 계좌를 연결하면 실제 재무와 지표를 보여 줘요.</p>';
+ loadInfo(code);
+ const o=infos[code];
+ if(!o||o.busy)return loadingMarkup('기업 정보를 불러오는 중이에요','',true);
+ if(o.error)return `<p class="mut">기업 정보를 불러오지 못했어요.</p>${btn('다시 불러오기','infoRetry:'+c,'flat')}`;
+ const tab=Object.hasOwn(INFO_TABS,R.infoTab)?R.infoTab:'sum';
+ return `<div class="ff-info"><div class="ff-info-head"><small>${esc(o.data.symbol)} · ${esc(o.data.market)} · ${esc(o.data.group_name)}</small></div>
+ <div class="ff-info-tabs" role="group" aria-label="기업 정보 보기">${Object.entries(INFO_TABS).map(([key,label])=>`<button type="button" data-a="infoTab:${key}" aria-pressed="${key===tab}">${label}</button>`).join('')}</div>
+ <div class="ff-info-body">${infoTabBody(tab,o.data)}</div>${termDialog(o.data)}</div>`;
+}
 const dealRow=(label,value,style='')=>`<div class="${style}"><span>${label}</span><b>${value}</b></div>`;
 const MAX_ORDER_QTY=1_000_000;
 function orderMax(c,sell){
@@ -800,7 +1082,8 @@ function order(){
  <section class="ff-order-chart" aria-label="가격 차트"><div class="ff-period" role="group" aria-label="차트 기간">${connectedAccount?'':'<small>모의 가격 예시</small>'}${Object.entries(PERIODS).map(([key,label])=>`<button type="button" data-a="period:${key}" aria-pressed="${key===periodNow()}">${label}</button>`).join('')}</div><div class="ff-order-chart-body">${chart(c)}</div></section>
  ${S.tut!=null?'<p class="mixline">연습 거래 · 1주</p>':qty}
  ${connectedAccount&&!guidedServer()?'<small class="mut">시장가 주문 · 실제 체결가와 다를 수 있어요</small>':''}
- ${error?`<p class="oerr" role="status">${esc(error)}</p>`:''}</div>
+ ${error?`<p class="oerr" role="status">${esc(error)}</p>`:''}
+ ${infoSymbol(c)?`<section class="ff-order-info"><button type="button" class="ff-order-info-toggle" data-a="orderInfo" aria-expanded="${R.infoOpen!==false}">기업 정보 ${R.infoOpen!==false?'접기':'보기'}</button>${R.infoOpen!==false?stockInfoBody(c):''}</section>`:''}</div>
  <div class="ff-order-actions row2">${S.tut==null?btn('취소','cancelOrder','flat',busy):''}${btn(`${sell?'매도':'매수'}${priceReady(c)?' · '+won(n*p):''}`,'fill',sell?'sell':'buy',error?'disabled':'')}</div>`;
 }
 function filled(){
@@ -833,6 +1116,22 @@ function tierSteps(){
  const rows=account?.ladder??['bronze','silver','gold','platinum','diamond','master'].map(tier=>({tier,floor:null}));
  return rows.map(row=>({name:TIER_NAMES[row.tier]??row.tier,floor:row.floor==null?null:Number(row.floor)}));
 }
+V.info=()=>({title:STOCKS[R.c]?.[0]??'기업 정보',body:stockInfoBody(R.c)});
+// 영웅 TOP 10: 연결된 게임에서만 서버(/tier/top)에서 받아요. 티어 창을 열 때마다 새로 불러요.
+let heroTop;
+const heroTopBody=()=>{
+ if(!connectedAccount)return '<p>순위는 아직 서버에서 집계하지 않아요</p>';
+ if(heroTop==='error')return `<p>순위를 불러오지 못했어요</p>${btn('다시 불러오기','retryTop','flat')}`;
+ if(!heroTop)return '<p role="status">순위를 불러오는 중이에요</p>';
+ if(!heroTop.length)return '<p>아직 영웅이 없어요</p>';
+ return `<ol class="ff-tier-rank">${heroTop.map(row=>`<li${row.nickname===nickname?' class="mine" aria-current="true"':''}><b>${row.rank}</b><span>${esc(row.nickname)}</span></li>`).join('')}</ol>`;
+};
+const paintHeroTop=()=>{const box=$('.ff-tier-top');if(box)box.innerHTML='<h4>영웅 TOP 10</h4>'+heroTopBody()};
+function loadHeroTop(){
+ if(!connectedAccount)return;
+ heroTop=undefined;paintHeroTop();
+ getTierTop().then(rows=>{heroTop=rows},()=>{heroTop='error'}).then(paintHeroTop);
+}
 V.tier=()=>{
  const steps=tierSteps(),now=tier(),total=account?.total??tot();
  const at=Math.max(0,steps.findIndex(step=>step.name===now)),next=steps[at+1];
@@ -852,7 +1151,7 @@ V.tier=()=>{
    <button type="button" class="ff-tier-arrow" data-a="tierMove:1" aria-label="다음 티어">${ic(I.fwd,18)}</button>
   </div>
   <div class="ff-tier-road" style="--p:${steps.length>1?at/(steps.length-1):0}">${road}</div>
-  <section class="ff-tier-top" aria-label="영웅 TOP 10" ${steps[at].name==='영웅'?'':'hidden'}><h4>영웅 TOP 10</h4><p>순위는 아직 서버에서 집계하지 않아요</p></section>
+  <section class="ff-tier-top" aria-label="영웅 TOP 10" ${steps[at].name==='영웅'?'':'hidden'}><h4>영웅 TOP 10</h4>${heroTopBody()}</section>
   <section class="ff-tier-goal" ${steps[at].name==='영웅'?'hidden':''}>
    <p><span>내 총자산</span><b>${won(total)}</b></p>
    ${percent==null?'':`<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}" aria-label="다음 티어까지"><i style="width:${percent}%"></i></div>`}
@@ -1287,8 +1586,9 @@ function playLivePractice(){
   // 서버 결과로도 같은 공격 연출을 돌리고, 연출과 파손 그림 준비가 둘 다 끝나면 바꿔요
   stopFx();
   const info=tutorialCards?.find(c=>c.code===code);
-  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:code,key:serverCardKey(code),type:info?.category,name:info?.name||result.result.card_name,targets:damage.map(d=>({id:d.id,loss:-d.returnPercent})),handInset});
-  const [reveal]=await Promise.all([mountedStreet?.prepareDamage(damage),mine.done]);
+  const prep=mountedStreet?.prepareDamage(damage);   // 연출이 건물에 닿을 때마다 그 건물부터 무너져요(onHit)
+  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:code,key:serverCardKey(code),type:info?.category,name:info?.name||result.result.card_name,targets:damage.map(d=>({id:d.id,loss:-d.returnPercent})),handInset,onHit:(id,color)=>prep?.then(r=>r?.hit?.(id,color))});
+  const [reveal]=await Promise.all([prep,mine.done]);
   reveal?.();
   if(fx===mine)mine.aftermath();
   run.result=result;
@@ -1571,8 +1871,9 @@ async function playRaid(flight=Promise.resolve(true)){
  }
  stopFx();
  const info=serverCards?.find(c=>c.code===card);
- const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card,key:serverCardKey(card)??card,type:info?.category,name:cardName(card),targets:step.targets,handInset});
- const [reveal]=await Promise.all([mount.prepareDamage(step.buildings),mine.done]);
+ const prep=mount.prepareDamage(step.buildings);
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card,key:serverCardKey(card)??card,type:info?.category,name:cardName(card),targets:step.targets,handInset,onHit:(id,color)=>prep.then(r=>r?.hit?.(id,color))});
+ const [reveal]=await Promise.all([prep,mine.done]);
  if(gone())return;
  if(mount===mountedStreet)reveal?.();
  if(request){
@@ -1764,7 +2065,7 @@ function draw(keep) {
  const activeMarket=$('.ff-market-modal')?.contains(document.activeElement)?document.activeElement.dataset.a:null;
  const sameScreen = draw.last === R.s;
  const logPopup = R.s === 'log';
- const popup = logPopup || ['alerts','alertd','serverAttack','sentd','tier','friends','conf'].includes(R.s) ? V[R.s]() : null;
+ const popup = logPopup || ['alerts','alertd','serverAttack','sentd','tier','friends','conf','info'].includes(R.s) ? V[R.s]() : null;
  const home = R.s === 'home' || R.s === 'acct' || popup;
 
  street=undefined;
@@ -1776,9 +2077,9 @@ function draw(keep) {
   render({...shell,toast:toastInVillage?'':shell.toast,kind:'home',home:{...view,announcement:toastInVillage?toastMsg:undefined,dialog:popup?{
   ...popup,title:popup.title??(logPopup?'거래 내역':R.s==='friends'?'친구':R.s==='tier'?'티어':popup.back?(R.s==='sentd'||R.side==='atk'?'공격 상세':'받은 공격 상세'):'전투 기록'),
   dismiss:()=>{
-   const from=R.s,back=(logPopup||from==='tier')&&R.from==='acct'?'acct':'home';
+   const from=R.s,code=R.c,back=(logPopup||from==='tier'||from==='info')&&R.from==='acct'?'acct':'home';
    nav({s:back});
-   const trigger=from==='friends'?'.ff-friends-tool':from==='tier'?'.tier':from==='conf'||logPopup?'.ff-menu-tool':'.bell';
+   const trigger=from==='info'?`[data-a="info:${code}"]`:from==='friends'?'.ff-friends-tool':from==='tier'?'.tier':from==='conf'||logPopup?'.ff-menu-tool':'.bell';
    $(trigger)?.focus({preventScroll:true});
   },
  }:undefined}});
@@ -1830,6 +2131,7 @@ function draw(keep) {
   quietHomeProgress=false;
  }
  const nextHand=$('.battle-hand-row');
+ if(nextHand&&!previousHand)sfx('cardDeal',Math.min(5,nextHand.querySelectorAll('.attack-card-button').length||3));   // 손패가 새로 깔릴 때 '촤, 촤, 촥'
  if(nextHand&&previousHand){nextHand.scrollLeft=handScroll;if(activeCard)nextHand.querySelector(`[data-card="${CSS.escape(activeCard)}"]`)?.focus({preventScroll:true})}
  if(nextHand&&R.s==='ses'&&(S.tut!=null||!previousHand||ses.sel))center(ses.sel||ses.cards.find(c=>!Object.hasOwn(ses.used,c)),!!previousHand);
  // 들어 올린 카드는 자리를 비워 두므로 손패를 다시 가운데로 옮기지 않아요.
@@ -1839,6 +2141,7 @@ function draw(keep) {
  previewOrigin=null;
  coach();
  placeLoadingNotice();
+ openTermDialog();
 
  const section = R.s === 'ses' ? 'map' : R.s;
  $$('#side [data-j]').forEach(button => button.setAttribute('aria-pressed', button.dataset.j === section));
@@ -1996,7 +2299,7 @@ const A={
   if(R===route)$('[data-a="askRemoveFriend:'+CSS.escape(name)+'"]')?.focus({preventScroll:true});
  },
  retryCards:()=>{cardsError=false;draw()},
- retryAlerts:()=>nav({s:'alerts'}),
+ retryAlerts:()=>nav({s:'alerts'}),retryTop:()=>loadHeroTop(),
  changePush:async()=>{
   if(pushBusy||!connectedAccount)return;
   const route=R;
@@ -2009,7 +2312,7 @@ const A={
  },
  retryOrders:()=>nav({s:'log',from:R.from}),
 go:s=>{
- if((s==='log'||s==='tier')&&S.tut==null)return nav({s,from:R.s==='acct'?'acct':'home'});
+ if((s==='log'||s==='tier')&&S.tut==null){nav({s,from:R.s==='acct'?'acct':'home'});if(s==='tier')loadHeroTop();return}
  if(s==='trade'&&guidedServer()&&tutorial.step==='start')return tutorialAction('start',()=>advanceTutorial('start'),()=>{S.tut=2;R={s:'trade'}});
  if(s==='home'&&R.s==='home')return;
  if(s==='map'&&ses){const m=ses.s.id;ses=null;return nav({s,m})}
@@ -2033,6 +2336,11 @@ held:c=>{
  // 시트가 올라온 뒤 그 종목 행으로 스크롤
  setTimeout(()=>{const row=[...document.querySelectorAll('.ff-sheet-full .ff-acct-row')].find(el=>el.dataset.code===c);row?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},320);
 },
+info:c=>{if(S.tut==null&&STOCKS[c])nav({s:'info',c,infoTab:'sum',term:null,from:R.s==='acct'?'acct':'home'})},
+infoTab:tab=>{if(Object.hasOwn(INFO_TABS,tab)){R.infoTab=tab;R.term=null;draw()}},
+term:key=>{if(!Object.hasOwn(INFO_TERMS,key))return;R.term=R.term===key?null:key;draw();if(!R.term)$(`.ff-info-body [data-a="term:${key}"]`)?.focus({preventScroll:true})},
+infoRetry:c=>{const code=infoSymbol(c);if(code){delete infos[code];draw()}},
+orderInfo:()=>{if(R.s==='order'){R.infoOpen=R.infoOpen===false;draw()}},
 quick:v=>{const [o,c]=v.split(':');if(S.tut==null&&STOCKS[c]&&!orderPending)homeOrder(c,o)},
 kind:k=>{resetLists();nav({s:'stock',k})},
 grp:g=>{R.g=g;R.scroll=0;R.focus='grp:'+g;resetLists();draw()},
@@ -2181,8 +2489,9 @@ async function playCard(){
  emitCard('use',z);
  // 연출과 파손 그림 준비를 함께 기다려요. 나가기 창이 떠 있으면 revealCard가 보류하고, 계속하기에서 이어가요.
  stopFx();
- const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,key:serverCardKey(z.card),targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent})),handInset});
- const [reveal]=await Promise.all([mount.prepareDamage(z.result.buildings),mine.done]);
+ const prep=mount.prepareDamage(z.result.buildings);
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,key:serverCardKey(z.card),targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent})),handInset,onHit:(id,color)=>prep.then(r=>r?.hit?.(id,color))});
+ const [reveal]=await Promise.all([prep,mine.done]);
  if(ses!==z||mount!==mountedStreet)return;
  z.reveal=reveal;
  z.fx=mine;
@@ -2212,7 +2521,7 @@ function act(el){if(traveling)return;const [k,...v]=el.dataset.a.split(':');A[k]
 // 체결(fill)은 동전 소리, 카드 사용(use)은 공격 연출 소리가 따로 나서 빼요. 화면이 바뀌기 전에 나게 캡처 단계에서 들어요
 const uiSound=el=>{
  const a=el.dataset.a||'',c=el.classList,label=`${el.getAttribute('aria-label')||''} ${el.textContent.trim()}`.trim();
- if(['fill','use','tutorialUse'].includes(a))return null;
+ if(['fill','use','tutorialUse','raidUse','selfuse'].includes(a)||a.startsWith('pick:')||c.contains('attack-card-button')||el.closest('.battle-preview-host'))return null;   // 카드는 card-preview.js가 집기·뒤집기·날리기 소리를 내요
  if(c.contains('ff-card'))return 'card';
  if(c.contains('ff-hud-btn')||c.contains('raid-return')||['quit','raidBack','cancelOrder','close'].includes(a)||/^(취소|닫기|뒤로)|닫기|뒤로 가기/.test(label))return 'back';
  if(/^(order|quick):sell/.test(a)||c.contains('ff-btn--sell'))return 'confirmLow';   // 매도 버튼은 매수보다 낮은 띠링
@@ -2221,7 +2530,33 @@ const uiSound=el=>{
  return 'tap';
 };
 document.addEventListener('click',e=>{if(traveling)return;const el=e.target.closest?.('#app button, #app [role="button"], #app [data-a]');const k=el&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&uiSound(el);if(k)sfx(k)},true);
-document.addEventListener('click',e=>{if(traveling)return;const j=e.target.closest('[data-j]');if(j){if(connectedAccount)return;const k=j.dataset.j;if(k==='market'){S.market=!S.market;save();draw();return}ses=null;clearTimeout(timer);if(k==='reset'){const m=S.market;S=fresh();S.market=m;nav({s:'start'})}else if(k==='skip'){const m=S.market;S=fresh();S.market=m;S.began=true;S.cash=10011000;nav({s:'home'})}else if(k==='full'){STAGES.forEach(s=>S.done[s.id]??=1);save();nav({s:'map'})}else{if(k!=='start'&&k!=='pf'&&S.tut!=null){S.tut=null;S.hold={};S.cash=10011000;S.px.gk=10000;S.log=[]}if(k==='home'&&!S.began){S.began=true;S.cash=10011000}if(k==='map'&&!S.began){S.began=true;S.cash=10011000}nav({s:k})}return}
+// 확인용(개발 서버만): 전투 마을에서 공격 연출 9개를 차례로 보여 줘요. 건물이 맞는 순간 무너지는 것까지 보고, 다음 연출 전에 원래대로 되돌려요
+const FX_TOUR=[['missile','war_outbreak','미사일'],['gas','pandemic','가스'],['quake','financial_crisis','지진'],['flood','tightening_shock','홍수'],['fire','dotcom_crash','불'],['lightning','memory_winter','번개'],['typhoon','trade_war','태풍'],['cash','yen_carry_unwind','돈다발'],['chain','japan_export_curbs','쇠사슬']];
+let touring=false;
+async function fxTour(){
+ if(touring||traveling)return;
+ touring=true;
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const tag=document.createElement('div');
+ tag.style.cssText='position:absolute;left:50%;top:96px;translate:-50%;z-index:30;padding:6px 14px;border-radius:999px;background:#000b;color:#fff;font:800 15px Pretendard,sans-serif;pointer-events:none';
+ try{
+  if(R.s!=='battle'){if(!S.began){S.began=true;S.cash=10011000}nav({s:'battle'})}                 // 전투 마을은 화면이 다시 그려져도 같은 마을을 유지해요
+  for(let i=0;i<80&&(traveling||R.s!=='battle'||raid?.phase!=='scout'||!mountedStreet);i++)await wait(200);
+  if(R.s!=='battle')return;
+  await mountedStreet.ready;
+  for(const [i,[,code,label]] of FX_TOUR.entries()){
+   const el=$('.ff-stage');if(R.s!=='battle'||!el)break;                       // 다른 화면으로 가면 멈춰요
+   tag.textContent=`${i+1}/9 ${label}`;el.append(tag);
+   const targets=[...el.querySelectorAll('.ff-vt[data-k]')].map((b,n)=>({id:b.dataset.k,loss:[30,18,9,3][n%4]}));   // 크게·중간·조금 무너짐 + 맞지 않은 건물
+   const mount=mountedStreet,prep=mount.prepareDamage(targets.map(t=>({id:t.id,returnPercent:-t.loss})));
+   const run=playAttack({stage:()=>$('.ff-stage'),card:code,targets,onHit:(id,color)=>prep.then(r=>r?.hit?.(id,color))});
+   const [reveal]=await Promise.all([prep,run.done]);reveal?.();run.aftermath();
+   await wait(1800);run.stop();if(mount===mountedStreet)mount.resetDamage();
+   await wait(500);
+  }
+ }finally{tag.remove();touring=false}
+}
+document.addEventListener('click',e=>{if(traveling)return;const j=e.target.closest('[data-j]');if(j){if(connectedAccount)return;const k=j.dataset.j;if(k==='market'){S.market=!S.market;save();draw();return}if(k==='fxtour'){fxTour();return}ses=null;clearTimeout(timer);if(k==='reset'){const m=S.market;S=fresh();S.market=m;nav({s:'start'})}else if(k==='skip'){const m=S.market;S=fresh();S.market=m;S.began=true;S.cash=10011000;nav({s:'home'})}else if(k==='full'){STAGES.forEach(s=>S.done[s.id]??=1);save();nav({s:'map'})}else{if(k!=='start'&&k!=='pf'&&S.tut!=null){S.tut=null;S.hold={};S.cash=10011000;S.px.gk=10000;S.log=[]}if(k==='home'&&!S.began){S.began=true;S.cash=10011000}if(k==='map'&&!S.began){S.began=true;S.cash=10011000}nav({s:k})}return}
  if(!e.target.closest('#app'))return;
  if(R.s==='battle'&&raid?.portfolio&&!e.target.closest('.ff-raid-hud,.raid-return')){A.raidPortfolio();return}
  if(guidedServer()){
@@ -2278,6 +2613,7 @@ document.addEventListener('keydown',e=>{
   }
  }
  if(e.key==='Escape'&&S.tut==null){
+  if(R.term&&$('#ff-term-dialog')){e.preventDefault();return A.term(R.term)}
   if(R.s==='battle'&&raid?.portfolio)return A.raidPortfolio();
   if($('.detp'))return A.detail();
   const preview=$('.battle-preview-focus');
@@ -2288,6 +2624,9 @@ document.addEventListener('keydown',e=>{
   A.close();
  }
 });
+// 용어 설명 팝업: 바깥(어두운 곳)을 누르면 닫아요. 안쪽은 .ff-term-panel이 다 덮어서 dialog 자체가 눌리지 않아요.
+document.addEventListener('click',e=>{if(e.target.id==='ff-term-dialog'&&R.term)A.term(R.term)});
+document.addEventListener('cancel',e=>{if(e.target.id==='ff-term-dialog'){e.preventDefault();if(R.term)A.term(R.term)}},true);
 document.addEventListener('submit',e=>{
  if(!e.target.matches('.ff-friend-form'))return;
  e.preventDefault();
