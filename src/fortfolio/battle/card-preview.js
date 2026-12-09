@@ -257,7 +257,7 @@ export async function animatePreviewUse() {
   entry.stage.inert = true
   lifted = undefined
   sfx('cardLaunch')
-  if (motion.matches) return true
+  if (motion.matches) { sfx('cardImpact'); return true }
 
   const activeTransform = getComputedStyle(entry.stage).transform
   const activeRect = entry.stage.getBoundingClientRect()
@@ -283,6 +283,7 @@ export async function animatePreviewUse() {
   const flashDuration = 220
   const duration = landing + flashDuration
   flashPreviewUse(entry.host, (targetX - hostBounds.x) / zoom, (targetY - hostBounds.y) / zoom, landing, flashDuration, entry.fx)
+  sfx('cardImpact', landing / 1000)   // 카드가 분수대에 내리꽂히는 순간 '콰앙'
   const flight = entry.stage.animate([
     { transform: activeTransform, opacity: 1, easing: 'cubic-bezier(.22, .53, .35, 1)' },
     { transform: transform(launchX, apexY, riseScale), opacity: 1, offset: apex / duration },
