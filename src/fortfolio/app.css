@@ -1274,6 +1274,7 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .ff-info-table.peer :is(th,td):last-child{padding-right:11px}
 .ff .ff-info-table.peer thead th{letter-spacing:-.03em}
 .ff .ff-info-table thead th{border-top:0;background:var(--surface-sunken);font-weight:700}
+.ff .ff-info-unit{margin:5px 2px 0;text-align:right;font-size:11px;color:var(--ink-muted)}
 .ff .ff-info-table .l{text-align:left;font-weight:600}
 .ff .ff-info-table td.dn{color:var(--down)}
 /* 용어 설명: 누를 수 있는 표 항목 이름과 가운데 뜨는 설명 팝업 */
