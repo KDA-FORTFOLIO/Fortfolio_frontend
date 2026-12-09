@@ -1485,3 +1485,25 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .learn-points li::before{content:"";position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--brand)}
 /* 받을 티어 상자가 있으면 티어 칩 모서리에 빨간 점 */
 .ff .hs .tier .ff-tier-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--danger,#d8402f);box-shadow:0 0 0 1.5px var(--panel)}
+
+/* 1:1 duel: my name always on the left; the attacking side wears a ring */
+.ff .ff-duel-bar{position:absolute;z-index:4;top:8px;inset-inline:14px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;pointer-events:none}
+.ff .ff-duel-bar>i{font:900 12px var(--font-sans);font-style:normal;color:#fff;text-shadow:0 1px 2px rgb(0 0 0 / .35)}
+.ff .ff-duel-name{position:relative;display:flex;align-items:center;gap:6px;min-width:0;padding:4px 10px 4px 4px;border:2px solid transparent;border-radius:99px;background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 1px 2px rgb(35 53 43 / 13%)}
+.ff .ff-duel-name:last-child{flex-direction:row-reverse;padding:4px 4px 4px 10px}
+.ff .ff-duel-name .ff-avatar{flex:none;width:28px;height:28px;margin:0}
+.ff .ff-duel-name b{overflow:hidden;font-size:13px;white-space:nowrap;text-overflow:ellipsis}
+.ff .ff-duel-name em{flex:none;font-size:12px;font-style:normal;font-weight:800;color:#e8a317}
+.ff .ff-duel-name small{position:absolute;bottom:-9px;left:50%;translate:-50%;padding:0 6px;border-radius:99px;background:var(--brand);color:#fff;font-size:10px;font-weight:800;line-height:16px;white-space:nowrap}
+.ff .ff-duel-name.is-turn{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 30%,transparent)}
+@media (prefers-reduced-motion:no-preference){.ff .ff-duel-name.is-turn{animation:duel-ring 1.4s ease-in-out infinite}}
+@keyframes duel-ring{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--brand) 12%,transparent)}}
+.ff .ff-stage:has(.ff-duel-bar) .ff-raid-hud{top:62px}
+.ff .ff-stage:has(.raid-actions) .ff-raid-pending{bottom:84px}
+.ff .duel-score{display:flex;justify-content:center;gap:18px;margin:0 0 8px;font-size:14px}
+.ff .duel-score b{color:#e8a317}
+.ff .duel-tabs{margin:4px 0 8px}
+.ff .ff-req-kind{justify-self:start;width:max-content;margin-top:2px;padding:1px 7px;border-radius:99px;background:#e6e8ef;color:var(--ink-muted);font-size:10px;font-style:normal;font-weight:800}
+.ff .ff-req-kind.is-duel{background:color-mix(in srgb,var(--brand) 16%,#fff);color:var(--brand)}
+.ff .ff-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ff .ff-raid-hud > .ff-icon-btn{gap:4px;color:var(--brand);font-weight:800}

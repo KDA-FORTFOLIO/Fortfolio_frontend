@@ -347,6 +347,41 @@ export type QuestAttack = {
   quest: Quest; success: boolean; reward: Decimal; cash_balance: Decimal
   weighted_return_pct: Decimal; destruction_pct: Decimal; card_results: AttackCardResult[]
 }
+// 1대1 대전(FRONTEND_GUIDE 13-1). 요청한 사람이 선공이고, 앱이 GET /duels/{id}를 몇 초마다 불러 상대 공격을 받아요.
+export interface DuelSummary {
+  id: string
+  challenger: string
+  challenger_icon: string | null
+  opponent: string
+  opponent_icon: string | null
+  status: 'pending' | 'playing' | 'tied' | 'done'
+  round: number
+  turn: string | null
+  created_at: string
+}
+export interface Duel extends DuelSummary {
+  challenger_stars: number
+  opponent_stars: number
+  winner: string | null
+  forfeited_by: string | null
+  challenger_rematch: boolean | null
+  opponent_rematch: boolean | null
+  my_cards: GameCard[]
+  // 이번 판 공격, 선공 것 먼저
+  attacks: (AttackResult & { attacker_id: string })[]
+}
+const duelPath = (id: string) => '/duels/' + encodeURIComponent(id)
+export const getDuels = () => api<DuelSummary[]>('/duels')
+export const getDuel = (id: string) => api<Duel>(duelPath(id))
+export const requestDuel = (nickname: string) => api<Duel>('/duels', { method: 'POST', body: JSON.stringify({ nickname }) })
+export const acceptDuel = (id: string) => api<Duel>(duelPath(id) + '/accept', { method: 'POST' })
+// 받은 요청 거절, 보낸 요청 취소. 204라 본문이 없어요.
+export const dropDuel = (id: string) => api<void>(duelPath(id), { method: 'DELETE' })
+export const duelAttack = (id: string, card_codes: string[]) =>
+  api<Duel>(duelPath(id) + '/attack', { method: 'POST', body: JSON.stringify({ card_codes }) })
+export const duelRematch = (id: string, again: boolean) =>
+  api<Duel>(duelPath(id) + '/rematch', { method: 'POST', body: JSON.stringify({ again }) })
+export const forfeitDuel = (id: string) => api<Duel>(duelPath(id) + '/forfeit', { method: 'POST' })
 export type QuestPlay = {
   card_code: string; card_name: string; correct: boolean; reward: Decimal; quest: Quest; cash_balance: Decimal
   impact: { weighted_return_pct: Decimal; holdings: { symbol: string; name: string; weight: number; impact_pct: number }[] }
