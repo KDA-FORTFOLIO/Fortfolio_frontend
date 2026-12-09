@@ -506,23 +506,7 @@ try {
   await tutorial.close();
   console.log('Chromium 320px: 앱과 정적 튜토리얼의 굳건주식 이미지, 연습 카드·새로고침·모의 보상·매도 확인');
 
-  const etf = await browser.newContext(phone(390, 844));
-  const fixture = await testPage(etf, {
-    v: 3, began: true, done: Object.fromEntries(Array.from({length: 14}, (_, i) => [i + 1, 1])),
-  });
-  await enter(fixture.page);
-  await tap(fixture.page, 'go:map');
-  await tap(fixture.page, 'node:15');
-  await tap(fixture.page, 'play:15');
-  await sceneReady(fixture.page, 'battle');
-  const etfNormal = await canvas(fixture.page);
-  await playCard(fixture.page, 'crisis');
-  const fallback = await assertResult(fixture.page, ['moderate', 'moderate'], ['atlas-tint', 'damage-png'], etfNormal);
-  assert.match(fallback.scene.buildings[0].id, /KODEX 200/);
-  assert.ok(assetOf(fallback.scene.buildings[0]).endsWith('/village-buildings.png'));
-  await etf.close();
   assert.deepEqual(errors, []);
-  console.log('Chromium 390px: ETF 파손 파일 대신 정상 아틀라스 채도 처리 확인');
 } finally {
   await browser.close();
 }

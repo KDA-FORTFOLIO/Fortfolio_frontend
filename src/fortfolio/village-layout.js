@@ -1,5 +1,5 @@
 // 마을 땅 규칙: 섹터마다 네모 구역 하나, 같은 섹터 종목은 그 안의 건물 수. village.js 가 쓴다.
-const TILE={energy:0,materials:1,industrial:2,mobility:3,it:4,finance:5,consumer:6,health:7,media:8,etf:5};
+const TILE={energy:0,materials:1,industrial:2,mobility:3,it:4,finance:5,consumer:6,health:7,media:8};
 const hasTile=s=>Object.prototype.hasOwnProperty.call(TILE,s);
 
 const GRID = 8;          // 섬은 8×8 블록
@@ -205,7 +205,7 @@ function placeZone(zone, stocks) {
 const plans = new Map();
 function planVillage(hold) {
     const rows = hold.filter(h => h[2] > 0).map(([name, sector, weight, change]) =>
-        ({name, sector: hasTile(sector) ? sector : 'etf', weight: Math.round(weight * 10) / 10 || .1, change: change == null ? null : Math.round(change * 10) / 10}));
+        ({name, sector: hasTile(sector) ? sector : 'industrial', weight: Math.round(weight * 10) / 10 || .1, change: change == null ? null : Math.round(change * 10) / 10}));
     const key = JSON.stringify(rows);
     if (!plans.has(key)) {
         const bySector = new Map();

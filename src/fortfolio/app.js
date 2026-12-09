@@ -1,5 +1,5 @@
 import '../../prototypes/gudgun/fortfolio/learning-hand.js';
-import { CARD, CH, GROUPS, IMP, K, MIX, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
+import { CARD, CH, GROUPS, IMP, K, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
 import { BADGES, I, ic, tierEmblem, won, swon, r1, sg, cl, esc, r100 } from './display.ts';
 import { attackServerResult, learningHoldings, learningResult, practicePlay, practiceRaidResult, questServerResult, serverPlay, stack } from './learning.js';
 import { exampleHoldings } from './street/sample.js';
@@ -20,7 +20,7 @@ import { cardCause, lowConfidence, serverSplit, splitBar, splitKey } from './car
 import { isKrxSessionOpen } from './market-hours.js';
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
-const secColor=s=>s==='etf'||!Object.hasOwn(ZONES,s)?'var(--ash)':`var(--sector-${s})`;
+const secColor=s=>!Object.hasOwn(ZONES,s)?'var(--ash)':`var(--sector-${s})`;
 const REWARD=100000,NAMES=['하늘 마을 12','노을 마을 34','바다 마을 08','별빛 마을 57'];
 const params = new URLSearchParams(location.search);
 const webview = params.get('webview') === '1' ||
@@ -75,6 +75,9 @@ try {
 delete S.scope;
 // 저장된 실제 가격에 맞는 등락률도 함께 불러와요. 없으면 첫 시세가 올 때까지 예시 등락률이 붙어요.
 // 산 종목은 다시 열어도 보이게 DB 종목의 이름·업종을 저장해 둬요.
+// ETF를 게임에서 뺐어요. 예전 저장에 남은 ETF(KODEX 200·고배당, DB에서 산 ETF)는 산 값만큼 현금으로 돌려주고 지워요.
+for(const c in S.meta)if(S.meta[c]?.[1]==='etf')delete S.meta[c];
+for(const c of Object.keys(S.hold))if(c==='k2'||c==='kd'||(!STOCKS[c]&&!S.meta?.[c])){const h=S.hold[c];S.cash+=Math.round((h?.q??0)*(h?.a??0))||0;delete S.hold[c]}
 for(const c in S.meta)STOCKS[c]??=[...S.meta[c],S.px[c]??NaN,0,c];
 for(const c in S.rt)if(STOCKS[c])STOCKS[c][3]=S.rt[c];
 const save=()=>{try{
@@ -187,6 +190,7 @@ async function loadAccount(practice){
  ]);
  const holdings={};
  for(const row of portfolio?.holdings??[]){
+  if(isEtf(row))continue;   // ETF는 게임에서 다루지 않아요
   if(row.symbol===practice?.stock_symbol){
    holdings.gk={q:Number(row.quantity),a:Number(row.price)};
    S.px.gk=Number(practice.stock_price);
@@ -282,12 +286,14 @@ async function placeOrder(){
 const keyOf=sym=>Object.keys(STOCKS).find(k=>STOCKS[k][4]===sym);
 function applyQuotes(quotes){for(const q of quotes){const c=keyOf(q.symbol);if(!c)continue;STOCKS[c][2]=S.px[c]=Number(q.price);(S.rt??={})[c]=STOCKS[c][3]=Number(q.change_rate??0);noRate[q.change_rate==null?'add':'delete'](c);live.add(c)}}
 // 섹터·업종 목록은 DB(/stocks)에서 시가총액 순으로 10개씩 받아요. 더보기를 누르면 다음 10개를 받아요.
-const SECODE={'10':'energy','20':'materials','30':'industrial','40':'mobility','50':'it','60':'finance','70':'consumer','80':'health','90':'media','00':'etf'},CODE=Object.fromEntries(Object.entries(SECODE).map(([c,k])=>[k,c]));
+// ETF는 게임에서 다루지 않아요. 서버 목록·보유 종목에서 ETF(업종 코드 00, 시장 ETF)는 빼요
+const isEtf=row=>row?.sector_code==='00'||row?.market==='ETF';
+const SECODE={'10':'energy','20':'materials','30':'industrial','40':'mobility','50':'it','60':'finance','70':'consumer','80':'health','90':'media'},CODE=Object.fromEntries(Object.entries(SECODE).map(([c,k])=>[k,c]));
 // 2단계 업종(KRICS). 섹터를 고르면 아래 한 줄로 보여요.
 const lists={},stockInfo={};let stockListTimer=0,searchTimer=0,shopSort='cap';
 const SORTS={cap:'시가총액순',popular:'인기순'};
 // 모의 화면의 인기순은 고정된 예시 순서예요.
-const DEMO_POPULAR=['ss','hy','nv','hm','kk','ce','kb','ha','po','ki','lg','hd','yu','am','sh','kz','ho','lc','k2','kd'];
+const DEMO_POPULAR=['ss','hy','nv','hm','kk','ce','kb','ha','po','ki','lg','hd','yu','am','sh','kz','ho','lc'];
 // 섹터·업종·정렬·검색어를 다시 고르면 처음 10개부터 보여요.
 const resetLists=()=>{for(const k in lists)delete lists[k]};
 const listKey=()=>{const base=R.g?'g:'+R.g:R.k==='all'?'all':CODE[R.k]?'s:'+CODE[R.k]:'';return base&&[base,shopSort,(R.q||'').trim()].join('|')};
@@ -297,7 +303,7 @@ function more(key){
  const [base,sort,...rest]=key.split('|'),q=rest.join('|'),v=base.slice(2);
  const filter=base==='all'?{}:base[0]==='g'?{group_code:v}:{sector_code:v};
  getStocks({...filter,...(q?{q}:{}),...(sort==='popular'?{sort:'popular'}:{}),limit:10,offset:l.keys.length}).then(rows=>{
-  const add=rows.map(s=>{let c=keyOf(s.symbol);if(!c){c=s.symbol;STOCKS[c]=[s.name,SECODE[s.sector_code]||'industrial',S.px[c]??NaN,S.rt?.[c]??0,c];(S.meta??={})[c]=STOCKS[c].slice(0,2)}
+  const add=rows.filter(s=>!isEtf(s)).map(s=>{let c=keyOf(s.symbol);if(!c){c=s.symbol;STOCKS[c]=[s.name,SECODE[s.sector_code]||'industrial',S.px[c]??NaN,S.rt?.[c]??0,c];(S.meta??={})[c]=STOCKS[c].slice(0,2)}
    stockInfo[c]={market:s.market,group:s.group_name,cap:s.market_cap,holders:s.holders};return c});
   const n=l.keys.length;l.keys.push(...add.filter(c=>!l.keys.includes(c)));l.done=rows.length<10||l.keys.length===n;l.busy=false; // 새 종목이 없으면 멈춰요(offset을 모르는 예전 서버 대비)
   redrawList(key);
@@ -627,7 +633,7 @@ async function changeFriend(action,name){
  }
 }
 
-const SHOP_SECTORS=['it','mobility','finance','health','industrial','materials','energy','consumer','media','etf'];
+const SHOP_SECTORS=['it','mobility','finance','health','industrial','materials','energy','consumer','media'];   // 업종 9칸 = 3×3
 const shopSectors={...SEC,finance:'금융·부동산',all:'전체 종목'};
 const shopArt=(sector,height,width,level=2)=>{
  const column=(ZONES[sector]??ZONES.industrial).atlas;
@@ -638,7 +644,7 @@ const shopArt=(sector,height,width,level=2)=>{
 };
 const num=n=>Math.round(n).toLocaleString('ko-KR');
 const cashTag=()=>`<span class="ff-shop-cash" aria-label="현금 ${won(S.cash)}"><small>현금</small><b>${won(S.cash)}</b></span>`;
-const shopTile=(sector,action,name,art,aria='')=>`<button type="button" class="bd" data-a="${action}" ${aria}>${art??shopArt(sector,108,124)}<span class="cap"><b>${esc(name)}</b></span></button>`;
+const shopTile=(sector,action,name,art,aria='')=>`<button type="button" class="bd" data-a="${action}" ${aria}>${art??shopArt(sector,86,74)}<span class="cap"><b>${esc(name)}</b></span></button>`;
 const ownedQty=c=>S.hold[c]?.q??0;
 const priceReady=c=>S.px[c]>0&&(!connectedAccount||live.has(c));
 const marketLabel=()=>connectedAccount?(guidedServer()?'연습 거래':'계좌 연동'):'모의 거래';
@@ -1005,7 +1011,7 @@ function bsChart(years){
 }
 function infoTabBody(tab,info){
  const years=info.financials.slice(-INFO_YEARS),last=years.at(-1),prev=years.at(-2);
- const none='<p class="mut">DART 사업보고서 재무가 없는 종목이에요(ETF·신규 상장 등).</p>';
+ const none='<p class="mut">DART 사업보고서 재무가 없는 종목이에요(신규 상장 등).</p>';
  if(tab==='pl'){
   if(!years.length)return none;
   const unit=moneyUnit(years.flatMap(y=>[y.revenue,y.operating_income,y.net_income]));
@@ -1090,14 +1096,12 @@ function order(){
  const {c,o,n}=R,p=S.px[c],sell=o==='sell',max=orderMax(c,sell),busy=orderPending?'disabled':'';
  const error=R.orderError||(orderPending?'주문 결과를 기다리고 있어요':orderIssue(R));
  const previewQty=ownedQty(c)+(sell?-n:n),value=priceReady(c)&&previewQty>=0?won(previewQty*p):'—';
- const mix=MIX[STOCKS[c][0]];
  const qty=`<div class="ff-order-qty"><div class="ff-order-step">
  <button type="button" data-a="qty:-1" aria-label="1주 줄이기" ${busy||n<=1?'disabled':''}>−</button><b aria-live="polite">${num(n)}주</b>
  <button type="button" data-a="qty:1" aria-label="1주 늘리기" ${busy||n>=MAX_ORDER_QTY?'disabled':''}>+</button></div>
  <button type="button" data-a="qty:min" ${busy||n<=1?'disabled':''}>최소</button><button type="button" data-a="qty:10" aria-label="10주 늘리기" ${busy||n>=MAX_ORDER_QTY?'disabled':''}>+10주</button><button type="button" data-a="qty:max" ${busy||!max?'disabled':''}>${sell?'전량':'최대'}</button></div>`;
  return `<div class="ff-market-scroll ff-order-body">
  <div class="ff-order-meta"><span><small>현재가 (1주)</small><b>${priceReady(c)?won(p):'현재가 없음'}</b></span><span><small>${num(ownedQty(c))}주 보유${sell&&S.hold[c]?` · 평균 매수가 ${won(S.hold[c].a)}`:''}</small><b>주문 후 ${value}</b></span></div>
- ${mix?`<p class="mixline">포함 업종 ${Object.entries(mix).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([sector,weight])=>`${shopSectors[sector]} ${weight}%`).join(' · ')}</p>`:''}
  <section class="ff-order-chart" aria-label="가격 차트"><div class="ff-period" role="group" aria-label="차트 기간">${connectedAccount?'':'<small>모의 가격 예시</small>'}${Object.entries(PERIODS).map(([key,label])=>`<button type="button" data-a="period:${key}" aria-pressed="${key===periodNow()}">${label}</button>`).join('')}</div><div class="ff-order-chart-body">${chart(c)}</div></section>
  ${S.tut!=null?'<p class="mixline">연습 거래 · 1주</p>':qty}
  ${connectedAccount&&!guidedServer()?'<small class="mut">시장가 주문 · 실제 체결가와 다를 수 있어요</small>':''}
@@ -1285,7 +1289,7 @@ const sectorChipList=hold=>{
 const sectorChips=hold=>`<section class="scoutc" aria-label="마을 업종 비중">${sectorChipList(hold)}</section>`;
 // 마을 아틀라스의 건물을 지도 단계의 둥근 칸 안에 맞춰요.
 const mapArt=(sector,level,size)=>{
- const column=(ZONES[sector]??ZONES.etf).atlas,[left,top,right,bottom]=approvedBounds[column][level-1];
+ const column=(ZONES[sector]??ZONES.industrial).atlas,[left,top,right,bottom]=approvedBounds[column][level-1];
  const k=Math.min(size/262,64/Math.max(right-left,bottom-top));
  const px=value=>(value*k).toFixed(1)+'px';
  return `<i class="ff-map-art" aria-hidden="true" style="width:${px(right-left)};height:${px(bottom-top)};background:url(${approvedAtlas}) ${px(-(column*342+left))} ${px(-((level-1)*636+top))}/${px(3420)} ${px(1908)}"></i>`;
@@ -1424,7 +1428,7 @@ V.map=()=>{
    return `<div class="ff-adventure-step" data-open="${picked}" data-side="${side}" style="--node-x:${x}%">
     ${picked?`<div class="ff-map-km" aria-hidden="true">${km('point')}</div>`:moon?'<div class="ff-map-decor" aria-hidden="true"><span class="ff-map-moon"></span></div>':''}
     <button type="button" class="ff-adventure-node" data-a="node:${stage.id}" data-state="${locked?'locked':score!=null?'done':'open'}" aria-pressed="${picked}" aria-label="${esc(stage.t)}${locked?', 잠김':''}" ${tutorialMap?'disabled':''}>
-     ${mapArt(stage.boss?'etf':stage.s??'it',stage.boss?3:2,stage.boss?82:74)}
+     ${mapArt(stage.boss?stage.hold[0][1]:stage.s??'it',stage.boss?3:2,stage.boss?82:74)}
      ${badge?`<span class="ff-node-badge">${badge}</span>`:''}
     </button>${start}</div>`;
   }).join('');
@@ -1623,18 +1627,18 @@ const RAID_CARDS=3;
 const RAID_NAMES=['구름 마을 21','단풍 마을 63','호수 마을 05','새벽 마을 48','달빛 마을 77','초록 마을 19','파도 마을 92','솔숲 마을 30'];
 const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
 function newRaid(){
- const t=shuffle(RAID_NAMES.filter(n=>n!==raid?.s.t))[0],picks=shuffle(BASE.filter(c=>c!=='gk'&&STOCKS[c][1]!=='etf')).slice(0,3+Math.floor(Math.random()*4));
+ const t=shuffle(RAID_NAMES.filter(n=>n!==raid?.s.t))[0],picks=shuffle(BASE.filter(c=>c!=='gk')).slice(0,3+Math.floor(Math.random()*4));
  const weights=r100(picks.map(()=>1+Math.random()*3)),s={id:'raid'+(++battleSession),t,hold:picks.map((c,i)=>[STOCKS[c][0],STOCKS[c][1],weights[i]])};
  const cards=shuffle(connectedAccount?serverCards.map(c=>c.code):CK).slice(0,8);
  return {s,holdings:learningHoldings(s),cards,phase:'scout',sel:null};
 }
 function villageFromServer(village){
- const holdings=village.holdings.map(h=>({id:h.symbol,name:h.name,sector:SECODE[h.sector_code]||'industrial',value:Number(h.current_value??h.market_value)})).filter(h=>h.value>0);
+ const holdings=village.holdings.filter(h=>!isEtf(h)).map(h=>({id:h.symbol,name:h.name,sector:SECODE[h.sector_code]||'industrial',value:Number(h.current_value??h.market_value)})).filter(h=>h.value>0);
  if(!holdings.length)return null;
  const weights=r100(holdings.map(h=>h.value));
  const s={id:'raid'+(++battleSession),t:village.owner_id,hold:holdings.map((h,i)=>[h.name,h.sector,weights[i]])};
  // 카드 영향 계산은 서버 공격과 같은 저장 평가액 비중을 써요.
- const positions=village.holdings.map(h=>({symbol:h.symbol,name:h.name,weight:Number(h.market_value),asset_group:h.asset_group??undefined})).filter(h=>h.weight>0);
+ const positions=village.holdings.filter(h=>!isEtf(h)).map(h=>({symbol:h.symbol,name:h.name,weight:Number(h.market_value),asset_group:h.asset_group??undefined})).filter(h=>h.weight>0);
  return {s,owner:village.owner_id,holdings,positions};
 }
 function demoFriendVillage(name){

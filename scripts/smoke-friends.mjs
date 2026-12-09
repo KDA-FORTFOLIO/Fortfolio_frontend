@@ -10,7 +10,8 @@ try {
   page.setDefaultTimeout(3000);
   await page.clock.install();
   const stockQueries = [];
-  const stock = { symbol: '069500', name: 'KODEX 200', market: 'ETF', sector_code: '00', sector_name: '시장', group_code: '0010', group_name: '시장 전체', market_cap: 5e12, holders: 3 };
+  const stock = { symbol: '207940', name: '삼성바이오로직스', market: '코스피', sector_code: '80', sector_name: '헬스케어', group_code: '8020', group_name: '제약 및 바이오', market_cap: 5e12, holders: 3 };
+  const etf = { symbol: '069500', name: 'KODEX 200', market: 'ETF', sector_code: '00', sector_name: '시장', group_code: '0010', group_name: '시장 전체', market_cap: 9e12, holders: 9 };
   const me = { nickname: '테스트마을', icon: null };
   let releaseInfo;
   const infoReady = new Promise(resolve => { releaseInfo = resolve; });
@@ -25,15 +26,15 @@ try {
     '/prices': { quotes: [] },
     '/attacks/received': [],
     '/tier/top': Array.from({ length: 10 }, (_, i) => ({ rank: i + 1, nickname: i === 2 ? me.nickname : `영웅 ${i + 1}` })).reverse(),
-    '/charts/069500': { candles: [] },
+    '/charts/207940': { candles: [] },
   };
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname.split('/api/v1')[1];
     if (path === '/stocks') {
       stockQueries.push(new URL(route.request().url()).searchParams.get('sector_code'));
-      return route.fulfill({ json: [stock] });
+      return route.fulfill({ json: [etf, stock] });   // 서버가 ETF를 섞어 보내도 상점에는 안 나와야 해요
     }
-    if (path === '/stocks/069500/info') {
+    if (path === '/stocks/207940/info') {
       await infoReady;
       return route.fulfill({ json: { ...stock, financials: [], peers: [], indicators: null } });
     }
@@ -106,10 +107,12 @@ try {
   if (process.env.FORTFOLIO_SMOKE_SCREENSHOTS) await page.screenshot({ path: process.env.FORTFOLIO_SMOKE_SCREENSHOTS + '/hero-top.png' });
   await tierDialog.getByRole('button', { name: '닫기', exact: true }).tap();
   await page.getByRole('button', { name: '상점', exact: true }).tap();
-  await page.getByRole('button', { name: 'ETF', exact: true }).tap();
-  await page.getByText('KODEX 200').waitFor();
-  assert.ok(stockQueries.includes('00'), 'ETF tile asks the server for sector_code=00');
-  await page.getByRole('button', { name: /KODEX 200/ }).tap();
+  assert.equal(await page.getByRole('button', { name: 'ETF', exact: true }).count(), 0, 'the shop has no ETF tile');
+  await page.getByRole('button', { name: '헬스케어', exact: true }).tap();
+  await page.getByText('삼성바이오로직스').waitFor();
+  assert.ok(stockQueries.includes('80'), 'the health tile asks the server for sector_code=80');
+  assert.equal(await page.getByText('KODEX 200').count(), 0, 'ETF rows from the server are left out');
+  await page.getByRole('button', { name: /삼성바이오로직스/ }).tap();
   const order = page.locator('.ff-market-modal');
   const infoTrigger = order.getByRole('button', { name: '정보 보기', exact: true });
   await order.getByRole('button', { name: '10주 늘리기' }).tap();
@@ -140,7 +143,7 @@ try {
   assert.ok(await infoTrigger.evaluate(node => node === document.activeElement));
   assert.equal(await order.locator('.ff-order-step b').textContent(), '11주');
   assert.equal(await order.getByRole('button', { name: '1개월' }).getAttribute('aria-pressed'), 'true');
-  console.log('Chromium: signup welcome placement, friend requests, hero ranking and scrolling, ETF shop, stock info popup and order state');
+  console.log('Chromium: signup welcome placement, friend requests, hero ranking and scrolling, no-ETF shop, stock info popup and order state');
 } finally {
   await browser.close();
 }

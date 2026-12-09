@@ -37,7 +37,7 @@ for (const count of [0, 1, 12, 13, 30]) {
   assert.equal(plan.placed.length + plan.unplaced.length, count, '빠지는 종목이 없어야 해요');
   assert.equal(new Set(Object.values(sites(plan))).size, plan.placed.length, '필지는 겹치지 않아요');
 }
-const sectors = ['energy', 'materials', 'industrial', 'mobility', 'it', 'finance', 'consumer', 'health', 'media', 'etf'];
+const sectors = ['energy', 'materials', 'industrial', 'mobility', 'it', 'finance', 'consumer', 'health', 'media'];
 assert.equal(planStreet(sectors.flatMap(sector => many(1, sector))).unplaced.length, 0);
 const full = planStreet(many(12));
 const growing = planStreet(many(19), full.anchors);
