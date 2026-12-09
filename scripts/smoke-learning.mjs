@@ -281,7 +281,8 @@ try {
 
     await tap(page, 'go:trade');
     await page.locator('.ff-market-modal .shelf').waitFor();
-    assert.equal(await page.locator('.ff-market-modal input').count(), 0);
+    // 업종을 고르기 전에도 위쪽 검색창으로 전체 종목을 찾을 수 있어요.
+    assert.equal(await page.locator('.ff-market-modal input[aria-label="종목 검색"]').count(), 1);
     await tap(page, 'kind:it');
     await tap(page, 'quick:buy:ss');
     await page.getByRole('dialog', {name: '삼성전자', exact: true}).waitFor();
@@ -311,22 +312,61 @@ try {
   const buildingCount = await raidView.locator('.ff-vt').count();
   await raidView.evaluate(root => { window.initialRaid = root; });
   await raidPage.locator('.raid-wipe').waitFor({state:'detached'});
+  const portfolio = raidPage.getByRole('button', {name: '포트폴리오 상세 보기'});
+  const mix = raidPage.locator('.ff-raid-hud');
+  assert.equal(await mix.getByRole('button').count(), 1);
+  assert.deepEqual(await raidPage.locator('.raid-actions button').allTextContents(), ['후퇴하기', '다른 마을', '전투']);
+  assert.equal(await raidPage.getByRole('button', {name:'후퇴하기', exact:true}).getAttribute('data-a'), 'go:home');
+  const slices = await mix.locator('.ff-raid-bar > span').evaluateAll(parts =>
+    parts.map(part => getComputedStyle(part).backgroundColor));
+  const swatches = await mix.getByRole('list', {name: '업종별 비중'}).locator('i').evaluateAll(parts =>
+    parts.map(part => getComputedStyle(part).backgroundColor));
+  assert.ok(slices.length > 1);
+  assert.deepEqual(slices, swatches);
+  assert.equal(await portfolio.getAttribute('aria-expanded'), 'false');
+  await portfolio.tap();
+  const holdings = raidPage.getByRole('region', {name: '포트폴리오 상세'});
+  await holdings.getByRole('meter').first().waitFor();
+  assert.equal(await portfolio.getAttribute('aria-expanded'), 'true');
+  await raidPage.keyboard.press('Escape');
+  await holdings.waitFor({state:'hidden'});
+  assert.ok(await portfolio.evaluate(button => button === document.activeElement));
+  await tap(raidPage, 'raidStart');
+  const remaining = count => raidPage.getByRole('status').filter({hasText: new RegExp(`^사용 가능 카드 ${count}/3$`)});
+  await remaining(3).waitFor();
+  const firstCard = raidPage.locator('.battle-hand-row .attack-card-button:not([disabled])').first();
+  const firstCode = await firstCard.getAttribute('data-card');
+  await firstCard.tap();
+  const preview = raidPage.locator('.battle-preview-focus .flipper');
+  await preview.waitFor();
+  assert.equal(await raidPage.locator('.raid-count').isVisible(), false);
+  const villageBounds = await raidView.boundingBox();
+  await raidPage.touchscreen.tap(villageBounds.x + 24, villageBounds.y + villageBounds.height / 2);
+  await preview.waitFor({state:'detached'});
+  await remaining(3).waitFor();
+  assert.equal(await firstCard.getAttribute('data-card'), firstCode);
+  await tap(raidPage, 'raidBack');
+  await raidPage.getByRole('button', {name:'다른 마을', exact:true}).waitFor();
+  assert.equal(await target.textContent(), firstTarget);
   await tap(raidPage, 'raidStart');
   for (let i = 0; i < 3; i++) {
-    await raidPage.locator('.battle-hand-row .attack-card-button:not([disabled])').first().tap();
-    const card = raidPage.locator('.battle-preview-focus .flipper');
+    await firstCard.tap();
     if (i === 0) {
-      await card.press('Enter');
-      await raidPage.waitForFunction(() => {
-        const node = document.querySelector('.battle-preview-focus');
-        const hand = document.querySelector('.battle-hand-row .attack-card-button:not([disabled])');
+      const frontWidth = await preview.evaluate(el => el.getBoundingClientRect().width);
+      await preview.press('Enter');
+      await raidPage.locator('.battle-preview-focus .side--back[aria-hidden="false"]').waitFor();
+      const backWidth = await preview.evaluate(el => el.getBoundingClientRect().width);
+      assert.ok(backWidth > frontWidth * 1.4);
+      const gap = await raidPage.locator('.battle-preview-focus').evaluate(node => {
+        const handCard = document.querySelector('.battle-hand-row .attack-card-button:not([disabled])');
         const rect = node.getBoundingClientRect();
-        return node.querySelector('.side--back').getAttribute('aria-hidden') === 'false'
-          && (hand.getBoundingClientRect().top - rect.bottom) * node.offsetWidth / rect.width >= 24;
+        return (handCard.getBoundingClientRect().top - rect.bottom) * node.offsetWidth / rect.width;
       });
+      assert.ok(gap >= 24 && gap <= 32, `카드와 손패 사이 간격이 ${gap.toFixed(1)}px예요`);
+      assert.equal(await raidPage.locator('.raid-count').isVisible(), false);
     }
-    await card.press('ArrowUp');
-    if (i < 2) await raidPage.locator('.raid-count b').filter({hasText:`${i+1} / 3`}).waitFor();
+    await preview.press('ArrowUp');
+    if (i < 2) await remaining(2 - i).waitFor();
   }
   await raidPage.locator('.raid-result').waitFor();
   assert.ok(await raidView.locator('.ff-vt:not([data-damage="normal"])').count() > 0);

@@ -1,7 +1,6 @@
 // 공격 연출. 마을(.ff-stage) 위에 캔버스를 겹쳐 카드별 연출을 재생해요.
 // 마을 코드는 건드리지 않아요. 건물 위치는 키움 거리의 건물 버튼(.ff-vt[data-k])에서 읽어요.
 // 그림은 Kenney(CC0) 임시 소스예요. UX/UI 그림이 오면 아래 ART의 파일만 바꿔요.
-import { I, ic } from '../display.ts';
 import { MIN_DAMAGE_LOSS } from '../street/layout.js';
 import missileUrl from './missile.png?url';
 import flameUrl from './flame.png?url';
@@ -19,7 +18,7 @@ const ART = {
 // ── 카드 → 연출
 // 연출은 카드 "유형"(데이터분석 8라운드 방식의 9개 유형)에 붙여요. 카드가 37장·93장으로 늘어도 유형만 알면 연출이 붙어요.
 // 고르는 순서: ① 시제품 카드 키(CARD_FX) → ② 서버가 준 유형 → ③ 카드 이름·코드의 단어로 추정한 유형 → ④ 미사일
-import { bed, onSoundChange, setSoundOn, sfx, soundOn } from '../sound/index.js';
+import { bed, sfx } from '../sound/index.js';
 
 export const TYPE_FX = {
   crisis: 'quake',      // 금융위기 → 지진 (시장 전체가 흔들림)
@@ -172,18 +171,20 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * @param {string} [input.key] 서버 카드가 빌려 쓰는 그림 키(art.ts serverCardKey). CODE_FX에 없는 카드일 때 써요
  * @param {string} [input.type] 서버가 준 카드 유형(예: '금리 급등' 또는 'rate'). 없으면 이름·코드로 추정해요
  * @param {string} [input.name] 카드 이름. 유형을 추정할 때 써요
+ * @param {number} [input.handInset] 무대 아래에서 손패의 카드 위쪽까지 거리(CSS px)
  * @param {{id: string, loss: number, selector?: string}[]} input.targets 종목별 손실률(%, 내리면 양수).
  *   건물은 selector로 찾고, 없으면 키움 거리의 .ff-vt[data-k=id]로 찾아요
  * @returns {{done: Promise<void>, aftermath: () => void, stop: () => void}}
  *   done: 착탄·확산이 끝나면(또는 건너뛰면) 풀려요. 이때 부르는 쪽이 파손 그림으로 다시 그려요.
  *   aftermath: 다시 그린 뒤 불러요. 파손된 건물에 연기·가스·물·잔해를 남겨요.
  */
-export function playAttack({ stage, card, key, type, name, targets }) {
+export function playAttack({ stage, card, key, type, name, targets, handInset }) {
   const kind = effectFor({ card, key, type, name });
   const hits = targets.filter(t => t.loss >= HIT_LOSS).sort((a, b) => b.loss - a.loss);
   const layer = document.createElement('div');
   layer.className = 'ff-afx';
-  layer.innerHTML = `<canvas aria-hidden="true"></canvas><div class="ff-afx-ctl"><button type="button" class="ff-afx-sound"></button><button type="button" class="ff-afx-skip">건너뛰기${ic(I.skip, 15)}</button></div>`;
+  layer.innerHTML = '<canvas aria-hidden="true"></canvas><button type="button" class="ff-afx-skip"><span>건너뛰기</span></button>';
+  if (handInset != null) layer.style.setProperty('--ff-afx-hand-inset', `${handInset}px`);
   const canvas = layer.querySelector('canvas'), ctx = canvas.getContext('2d');
   const ground = document.createElement('canvas'), gctx = ground.getContext('2d');   // 땅에 그리는 것(금·물·그을음). 건물 몸체 자리는 지워요
   let live = [], spawned = [], raf = 0, last = 0, stopped = false, muted = false, box = { x: 0, y: 0, w: 1, h: 1, k: 1 };
@@ -205,9 +206,6 @@ export function playAttack({ stage, card, key, type, name, targets }) {
       canvas.height = ground.height = Math.round(r.height * dpr);
     }
     ctx.setTransform(canvas.width / box.w, 0, 0, canvas.height / box.h, 0, 0);
-    // 소리·건너뛰기 단추는 업종 비중 칩 바로 아래 오른쪽에 둬요. 칩이 두 줄이어도 겹치지 않아요.
-    const chips = el.querySelector('.scoutc');
-    layer.lastElementChild.style.top = chips ? `${(chips.getBoundingClientRect().bottom - r.top) / k + 8}px` : '';
     clip(el, r);
     return true;
   }
@@ -356,7 +354,7 @@ export function playAttack({ stage, card, key, type, name, targets }) {
   };
 
   // 효과음: 연출마다 배경음 하나(ambience)와 충격음. 소리 모듈이 꺼져 있으면 아무 소리도 안 나요
-  let ambience = { stop() {} }, attacking = false;
+  let ambience = { stop() {} };
   // 맞는 순간(화면이 흔들릴 때) 연출에 맞는 충격음
   const IMPACT = {
     missile: amp => sfx('boom', amp >= 5 ? 1 : 0.55),
@@ -378,21 +376,11 @@ export function playAttack({ stage, card, key, type, name, targets }) {
     layer.classList.add('ff-afx--after'); finish();
   };
   layer.querySelector('.ff-afx-skip').addEventListener('click', skip);
-  // 소리 켜기/끄기(스피커 버튼). 끄면 지금 나는 배경음도 바로 줄어요
-  const soundButton = layer.querySelector('.ff-afx-sound');
-  const showSound = on => { soundButton.innerHTML = ic(on ? I.sound : I.mute, 21); soundButton.setAttribute('aria-label', on ? '효과음 끄기' : '효과음 켜기'); soundButton.setAttribute('aria-pressed', String(!on)); };
-  showSound(soundOn());
-  const offSound = onSoundChange(showSound);
-  soundButton.addEventListener('click', () => {
-    const on = !soundOn();
-    setSoundOn(on);
-    if (on && attacking && !muted && !stopped) ambience = bed(kind); else ambience.stop(150);
-  });
 
   function stop() {
     stopped = true;
     cancelAnimationFrame(raf);
-    ambience.stop(150); offSound();
+    ambience.stop(150);
     layer.remove();
     finish();
   }
@@ -405,9 +393,9 @@ export function playAttack({ stage, card, key, type, name, targets }) {
     sync();
     raf = requestAnimationFrame(loop);
     base();
-    ambience = bed(kind); attacking = true;
+    ambience = bed(kind);
     await ATTACK[kind]();
-    attacking = false; ambience.stop(1400);                                  // 연출이 끝나면 배경음은 천천히 잦아들어요
+    ambience.stop(1400);                                  // 연출이 끝나면 배경음은 천천히 잦아들어요
     if (!stopped && !muted) { layer.classList.add('ff-afx--after'); finish(); }
   }
 

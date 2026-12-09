@@ -1,4 +1,4 @@
-// 마을이 공격받으면 오는 웹 푸시예요. 서버 쪽 약속은 백엔드 docs/FRONTEND_GUIDE.md 12장에 있어요.
+// 받은 공격과 친구 요청의 웹 푸시 구독을 관리해요.
 import { api, debugUser, getToken, logout } from './api'
 
 // 아이폰은 홈 화면에 추가한 앱에서만 PushManager가 있어요.

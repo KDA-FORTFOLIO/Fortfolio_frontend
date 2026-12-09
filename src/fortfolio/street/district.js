@@ -371,7 +371,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const bounds = root.getBoundingClientRect(), scale = bounds.width / root.clientWidth;
       const covers = selector => [...stage.querySelectorAll(selector)]
         .map(element => element.getBoundingClientRect()).filter(rect => rect.height);
-      const top = Math.max(8, ...covers('.ff-hud-title, .scoutc').map(rect => (rect.bottom - bounds.top) / scale + 6));
+      const top = Math.max(8, ...covers('.ff-hud-title, .scoutc, .ff-raid-hud').map(rect => (rect.bottom - bounds.top) / scale + 6));
       const bottom = Math.min(root.clientHeight - 8, ...covers('.raid-actions, .raid-count, .battle-hand-row, .battle-preview-focus, .raid-result')
         .map(rect => (rect.top - bounds.top) / scale - 6));
       const toRoot = (value, offset, size, pan) => offset + size / 2 + pan + (value - size / 2) * view.zoom;

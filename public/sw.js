@@ -1,10 +1,10 @@
-// 공격 알림을 띄우는 서비스 워커예요. 서버가 보내는 내용: { title, body, attack_id }
+// 서버가 보낸 공격·친구 요청 알림을 띄우고, 열린 게임에 갱신을 알려요.
 self.addEventListener('push', event => {
   const data = event.data.json()
+  const type = data.type === 'friend_request' ? 'friend_request' : 'attack'
   event.waitUntil(Promise.all([
     self.registration.showNotification(data.title, { body: data.body, icon: 'icon-192.png', data }),
-    // 열려 있는 게임은 종 알림 칸을 바로 다시 불러요(src/fortfolio/app.js).
-    self.clients.matchAll({ type: 'window' }).then(open => open.forEach(client => client.postMessage({ type: 'attack' }))),
+    self.clients.matchAll({ type: 'window' }).then(open => open.forEach(client => client.postMessage({ type }))),
   ]))
 })
 

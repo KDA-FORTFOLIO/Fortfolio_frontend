@@ -42,6 +42,7 @@ export interface HomeView {
   announcement?: string
   dialog?: HomeDialogView
   alerts: number
+  friendRequests: number
   cash: number
   buildingValue: number
   // 오늘(전일 종가 대비) 손익. 시세를 아직 못 받았으면 null
@@ -96,7 +97,7 @@ function HomeDialog({ title, body, back, foot, dismiss }: HomeDialogView) {
   )
 }
 
-function HomeHeader({ villageName, alerts, renameVillage, emblem, icon, icons, changeIcon, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon' | 'canLogout'>) {
+function HomeHeader({ villageName, alerts, friendRequests, renameVillage, emblem, icon, icons, changeIcon, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'friendRequests' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon' | 'canLogout'>) {
   const [picked, setPicked] = useState<IconChoice | null>(null)
   const [menu, setMenu] = useState(false)
   const exitDialog = useRef<HTMLDialogElement>(null)
@@ -152,11 +153,12 @@ function HomeHeader({ villageName, alerts, renameVillage, emblem, icon, icons, c
             )}
           </div>
         )}
-        {renameVillage && <button type="button" className="ff-home-tool ff-friends-tool" data-a="go:friends" aria-label="친구" aria-haspopup="dialog">
-          <Icon paths={I.friends} />
+        {renameVillage && <button type="button" className="ff-home-tool ff-friends-tool" data-a="go:friends"
+          aria-label={friendRequests ? `친구, 받은 요청 ${friendRequests}건` : '친구'} aria-haspopup="dialog">
+          <Icon paths={I.friends} />{friendRequests > 0 && <i aria-hidden="true">{friendRequests > 99 ? '99+' : friendRequests}</i>}
         </button>}
         <button type="button" className="bell ff-home-tool" data-a="go:alerts"
-          aria-label={alerts ? `받은 공격, 새 공격 ${alerts}건` : '받은 공격'}>
+          aria-label={alerts ? `전투 기록, 새 공격 ${alerts}건` : '전투 기록'}>
           <Icon paths={I.swords} />{alerts > 0 && <i>{alerts}</i>}
         </button>
       </div>
@@ -234,14 +236,17 @@ function AssetSheet({ view }: { view: HomeView }) {
         <span className="hd" />
         <div className="ff-sheet-peek">
           <div className="hs-t">
-            <span className="l"><small>총자산</small><b>{won(total)}</b></span>
-            <button type="button" className="tier" data-tier={tier} data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기`}>
-              <span className="ff-tier-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tierEmblem(tier, true) }} />{tier}
-            </button>
+            <span className="hs-lbl">
+              <small>총자산</small>
+              <button type="button" className="tier" data-tier={tier} data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기`}>
+                <span className="ff-tier-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tierEmblem(tier, true) }} />{tier}
+              </button>
+            </span>
+            <b className="hs-total">{won(total)}</b>
           </div>
           <div className="hs-profit">
             <div>
-              <small>오늘 평가손익</small>
+              <small>평가손익</small>
               <strong className={cl(profit ?? 0)}>{profit == null ? '—' : swon(profit)}</strong>
             </div>
             <div>

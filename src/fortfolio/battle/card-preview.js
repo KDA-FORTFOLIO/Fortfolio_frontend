@@ -65,8 +65,10 @@ function positionPreview(host, guideSpace) {
   const bounds = host.getBoundingClientRect()
   const zoom = bounds.width / host.offsetWidth
   const firstCard = hand.querySelector('.attack-card-button') ?? hand
-  const dockBottom = (bounds.bottom - firstCard.getBoundingClientRect().top) / zoom + 30
-  const hud = host.parentElement.querySelector('.scoutc') ?? host.parentElement.querySelector('.ff-hud')
+  const dockTop = firstCard.getBoundingClientRect().top
+  const dockBottom = (bounds.bottom - dockTop) / zoom + 30
+  const stage = host.closest('.ff-stage')
+  const hud = stage?.querySelector('.scoutc') ?? stage?.querySelector('.ff-hud')
   const hudBottom = hud ? (hud.getBoundingClientRect().bottom - bounds.top) / zoom : 0
   host.style.setProperty('--preview-dock-bottom', `${dockBottom}px`)
   host.style.setProperty('--preview-available', `${Math.max(112, host.offsetHeight - dockBottom - hudBottom - guideSpace - 8)}px`)
@@ -96,12 +98,14 @@ export function syncPreviewSelection(host, key, { origin, previousCards, onPlay,
 
   const { card, art } = sample
   host.innerHTML = `<div class="battle-preview-focus attack-card-skin" role="group" aria-label="선택한 카드">
-    <div class="stage"></div>
+    <div class="battle-preview-size"><div class="stage"></div></div>
   </div>`
-  const stage = host.querySelector('.stage')
+  const surface = host.querySelector('.battle-preview-size')
+  const stage = surface.firstElementChild
   const flipper = design.mountFlipper(stage, card, art, {
     play: previewPlayGesture(stage, host, onPlay, onCancel),
     onFlip: showingBack => {
+      surface.dataset.side = showingBack ? 'back' : 'front'
       sfx('cardFlip')
       onFlip?.(showingBack)
     },
@@ -109,7 +113,7 @@ export function syncPreviewSelection(host, key, { origin, previousCards, onPlay,
   const resize = new ResizeObserver(() => {
     if (selection?.stage === stage && !selection.playing) positionPreview(host, guideSpace)
   })
-  selection = { host, key, stage, flipper, resize, playing: false }
+  selection = { host, key, surface, stage, flipper, resize, playing: false }
   resize.observe(host)
   positionPreview(host, guideSpace)
   if (returning) animateReturn(host, returning)
@@ -123,36 +127,42 @@ export function syncPreviewSelection(host, key, { origin, previousCards, onPlay,
   stage.animate([
     { transform: transferTransform(origin.rect, to, zoom) },
     { transform: 'none' },
-  ], { duration: 260, easing: motionEase(stage) })
+  ], { duration: 240, easing: motionEase(stage) })
 }
 
 function previewPlayGesture(stage, host, onPlay, onCancel) {
   let zoom = 1
-  let startY = 0
+  let hostZoom = 1
+  let initial
   let autoPlayY = -Infinity
   return {
     start() {
-      zoom = host.getBoundingClientRect().width / host.offsetWidth
+      const surface = stage.parentElement
+      zoom = surface.getBoundingClientRect().width / surface.offsetWidth
+      hostZoom = host.getBoundingClientRect().width / host.offsetWidth
       const visual = getComputedStyle(stage).transform
-      startY = visual === 'none' ? 0 : new DOMMatrixReadOnly(visual).m42
+      initial = visual === 'none' ? new DOMMatrix() : new DOMMatrix(visual)
       stage.getAnimations().forEach(animation => animation.cancel())
-      stage.style.removeProperty('transform')
+      stage.style.transform = initial.toString()
       const villageName = host.parentElement.querySelector('.ff-hud-title')
+      autoPlayY = -Infinity
       if (villageName) {
         const nameBottom = villageName.getBoundingClientRect().bottom
-        autoPlayY = Math.min(-42, (nameBottom - stage.getBoundingClientRect().top) / zoom + 12)
+        autoPlayY = Math.min(-42, initial.m42 + (nameBottom - stage.getBoundingClientRect().top) / zoom + 12)
       }
     },
     move(dy) {
       if (stage.inert) return
-      const lift = startY + dy / zoom
-      stage.style.transform = `translateY(${Math.max(autoPlayY, lift)}px)`
+      const lift = initial.m42 + dy / zoom
+      const transform = DOMMatrix.fromMatrix(initial)
+      transform.m42 = Math.max(autoPlayY, lift)
+      stage.style.transform = transform.toString()
       if (dy < 0 && lift <= autoPlayY) onPlay()
     },
     release(dy) {
       if (stage.inert) return
-      if (dy / zoom <= -Math.min(42, stage.offsetHeight * .24) && onPlay()) return
-      if (dy / zoom >= 36 && onCancel() !== false) return
+      if (dy / hostZoom <= -42 && onPlay()) return
+      if (dy / hostZoom >= 36 && onCancel() !== false) return
       const visual = getComputedStyle(stage).transform
       stage.style.removeProperty('transform')
       if (!motion.matches && visual !== 'none') stage.animate([
@@ -188,8 +198,8 @@ function animateReturn(host, { key, rect }) {
   Object.assign(card.style, {
     left: `${(to.left - bounds.left) / zoom}px`,
     top: `${(to.top - bounds.top) / zoom}px`,
-    width: `${button.offsetWidth}px`,
-    height: `${button.offsetHeight}px`,
+    width: `${to.width / zoom}px`,
+    height: `${to.height / zoom}px`,
   })
   card.append(button.querySelector('.holder').cloneNode(true))
   host.append(card)
@@ -249,6 +259,10 @@ export async function animatePreviewUse() {
   sfx('cardLaunch')
   if (motion.matches) return true
 
+  // A flip can still be resizing the card when it is launched.
+  const surfaceTransform = getComputedStyle(entry.surface).transform
+  entry.surface.style.transition = 'none'
+  entry.surface.style.transform = surfaceTransform
   const activeTransform = getComputedStyle(entry.stage).transform
   const activeRect = entry.stage.getBoundingClientRect()
   entry.stage.getAnimations().forEach(animation => animation.cancel())
@@ -257,22 +271,23 @@ export async function animatePreviewUse() {
   const hostBounds = entry.host.getBoundingClientRect()
   const fountain = entry.host.closest('.ff-stage')?.querySelector('.district-fountain-anchor')?.getBoundingClientRect()
   const zoom = rect.width / entry.stage.offsetWidth
+  const hostZoom = hostBounds.width / entry.host.offsetWidth
   const targetX = fountain?.x ?? hostBounds.x + hostBounds.width / 2
   const targetY = fountain?.y ?? hostBounds.y + hostBounds.height / 2
   const riseScale = .54
   const fallScale = .35
   const launchX = activeRect.x + activeRect.width / 2
   const phoneTop = entry.host.closest('.ff-phone')?.getBoundingClientRect().top ?? hostBounds.top
-  const apexY = phoneTop - rect.height * riseScale / 2 - 7 * zoom
+  const apexY = phoneTop - rect.height * riseScale / 2 - 7 * hostZoom
   const transform = (x, y, scale) =>
     `translate(${(x - rect.x - rect.width / 2) / zoom}px, ${(y - rect.y - rect.height / 2) / zoom}px) scale(${scale})`
 
-  const apex = 210
-  const dive = apex + 36
-  const landing = dive + 142
-  const flashDuration = 220
+  const apex = 410
+  const dive = apex + 40
+  const landing = dive + 190
+  const flashDuration = 480
   const duration = landing + flashDuration
-  flashPreviewUse(entry.host, (targetX - hostBounds.x) / zoom, (targetY - hostBounds.y) / zoom, landing, flashDuration)
+  flashPreviewUse(entry.host, (targetX - hostBounds.x) / hostZoom, (targetY - hostBounds.y) / hostZoom, landing, flashDuration)
   const flight = entry.stage.animate([
     { transform: activeTransform, opacity: 1, easing: 'cubic-bezier(.22, .53, .35, 1)' },
     { transform: transform(launchX, apexY, riseScale), opacity: 1, offset: apex / duration },

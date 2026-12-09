@@ -3,7 +3,7 @@
 // - 주문: 매수는 "짤랑" 동전이 떨어지는 소리, 매도는 동전이 쏟아져 들어오는 소리
 // 배경 음악(music): 학습·전투는 rise-of-the-city.mp3, 건물 상점은 shop-theme.mp3, 나머지 화면은 town-theme.mp3예요.
 // 휴대폰 브라우저는 사용자가 화면을 누른 뒤에만 소리를 낼 수 있어서, 첫 터치 때 오디오를 깨워 둬요.
-// 소리 끄기는 localStorage 'ff.sound' = '0'. 연출 화면의 스피커 버튼이 이 값을 바꿔요.
+// 저장된 소리 설정(localStorage 'ff.sound')은 계속 적용해요.
 import battleUrl from './rise-of-the-city.mp3';
 import shopUrl from './shop-theme.mp3';
 import townUrl from './town-theme.mp3';
@@ -11,16 +11,8 @@ import townUrl from './town-theme.mp3';
 const KEY = 'ff.sound';
 const VOLUME = 0.5;      // 전체 크기. 폭발이 겹쳐도 찢어지지 않게 여유를 둬요
 let ctx, master, noiseBuf;
-const listeners = new Set();
 
 export const soundOn = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
-export function setSoundOn(on) {
-  try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* 저장 못 해도 이번 화면에서는 적용돼요 */ }
-  if (master) master.gain.setTargetAtTime(on ? VOLUME : 0, ctx.currentTime, 0.03);
-  syncMusic();
-  listeners.forEach(f => f(on));
-}
-export const onSoundChange = f => { listeners.add(f); return () => listeners.delete(f); };
 
 function audio() {
   if (!ctx) {

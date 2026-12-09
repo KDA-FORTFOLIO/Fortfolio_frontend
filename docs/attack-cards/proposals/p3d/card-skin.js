@@ -22,63 +22,72 @@ globalThis.AttackCardDesign = (() => {
     <span class="info">${emblem(t)}<strong>${t.label.replaceAll('·', '·<wbr>')}</strong></span>
   </span></span>`; };
 
-  const back = c => { const t = THEMES[c.theme]; return `<span class="card" style="--c:${t.color}">${studs}<span class="face face--back">
+  const back = c => {
+    const t = THEMES[c.theme];
+    return `<div class="card" style="--c:${t.color}">${studs}<div class="face face--back">
     ${title(c)}
-    <span class="sheet">
+    <div class="sheet">
       <h3>가정하는 상황</h3>
       <p>${c.situation}</p>
-      <span class="glossary">
-        <dfn>${c.glossary.term}</dfn>
-        <span>${c.glossary.meaning}</span>
-      </span>
-    </span>
-  </span></span>`; };
+      <p class="glossary"><dfn>${c.glossary.term}</dfn> <span>${c.glossary.meaning}</span></p>
+    </div>
+  </div></div>`;
+  };
 
+  let descriptionId = 0;
   function mountFlipper(stage, card, art, { hint, showingBack = false, play, onFlip } = {}) {
     stage.innerHTML = `<div class="flipper" tabindex="0" role="button">
       <div class="side holder">${front(card, art)}</div>
       <div class="side side--back holder">${back(card)}</div>
     </div>`;
     const flipper = stage.firstElementChild;
-    if (play) flipper.setAttribute('aria-description', '위로 밀면 사용하고, 아래로 밀면 손패로 돌아가요. 위아래 화살표 키도 사용할 수 있어요.');
+    const description = flipper.querySelector('.sheet');
+    description.id = `card-back-${++descriptionId}`;
+    const gestureId = play ? `${description.id}-gesture` : '';
+    if (gestureId) flipper.insertAdjacentHTML('beforeend', `<span id="${gestureId}" hidden>위로 밀면 사용하고, 아래로 밀면 손패로 돌아가요. 위아래 화살표 키도 사용할 수 있어요.</span>`);
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     let angle = 0, frame = 0, drag = null, lastSide, settledSide = showingBack;
+    let targetAngle = showingBack ? 180 : 0;
 
     function paint(value) {
       angle = value;
       const radians = angle * Math.PI / 180;
-      // lifts a little while edge-on, like a card picked off the table
-      flipper.style.transform = `scale(${1 + Math.abs(Math.sin(radians)) * 0.05}) rotateY(${angle}deg)`;
+      flipper.style.transform = `rotateY(${angle}deg)`;
       const showingBack = Math.cos(radians) < 0;
       if (showingBack === lastSide) return;
       lastSide = showingBack;
       flipper.children[0].setAttribute('aria-hidden', showingBack);
       flipper.children[1].setAttribute('aria-hidden', !showingBack);
+      const describedBy = [showingBack ? description.id : '', gestureId].filter(Boolean).join(' ');
+      if (describedBy) flipper.setAttribute('aria-describedby', describedBy);
+      else flipper.removeAttribute('aria-describedby');
       flipper.setAttribute('aria-label', showingBack ? '카드 뒷면. 누르면 앞면' : '카드 앞면. 누르면 뒷면');
       if (hint) hint.textContent = showingBack ? '다시 밀거나 누르면 앞면이에요.' : '옆으로 밀거나 눌러 뒤집어요.';
     }
 
-    // Spring from the current angle and speed, so a finger can catch it mid-turn.
-    function settle(target, velocity = 0) {
+    // A tap and a drag both settle from the current angle without overshooting.
+    function settle(target) {
       cancelAnimationFrame(frame);
+      targetAngle = target;
       const targetSide = Math.abs(Math.round(target / 180) % 2) === 1;
       if (targetSide !== settledSide) onFlip?.(targetSide);
       settledSide = targetSide;
-      if (still.matches) return paint(target);
-      let last = performance.now();
-      const damping = velocity ? 22 : 27;     // a flick may overshoot a little, a tap should not
+      const from = angle;
+      if (still.matches || Math.abs(from - target) < 0.2) return paint(target);
+      const start = performance.now();
+      const duration = Math.min(250, 125 + Math.abs(target - from) * .7);
       const step = now => {
-        const dt = Math.min((now - last) / 1000, 1 / 30);
-        last = now;
-        velocity += ((target - angle) * 190 - velocity * damping) * dt;
-        paint(angle + velocity * dt);
-        if (Math.abs(target - angle) < 0.2 && Math.abs(velocity) < 2) return paint(target);
-        frame = requestAnimationFrame(step);
+        const progress = Math.min(1, (now - start) / duration);
+        paint(from + (target - from) * (1 - (1 - progress) ** 3));
+        if (progress < 1) frame = requestAnimationFrame(step);
       };
       frame = requestAnimationFrame(step);
     }
     const rest = () => Math.round(angle / 180) * 180;
-    const flip = (degrees = 180) => settle(rest() + degrees);
+    const flip = (degrees = 180) => {
+      const remaining = targetAngle - angle;
+      settle(Math.abs(remaining) > 1 ? targetAngle - Math.sign(remaining) * 180 : rest() + degrees);
+    };
 
     function release(event) {
       if (event.pointerId !== drag?.id) return;
@@ -94,7 +103,8 @@ globalThis.AttackCardDesign = (() => {
       const [time, from] = trail[0];
       const idle = event.timeStamp - trail.at(-1)[0] > 80;   // held still before lifting: no flick
       const velocity = idle ? 0 : (angle - from) / Math.max(event.timeStamp - time, 16) * 1000;
-      settle(Math.round((angle + velocity * 0.15) / 180) * 180, velocity);
+      const target = Math.round((angle + velocity * .12) / 180) * 180;
+      settle(Math.max(start - 180, Math.min(start + 180, target)));
     }
 
     flipper.addEventListener('pointerdown', event => {
@@ -133,7 +143,7 @@ globalThis.AttackCardDesign = (() => {
       const turn = { Enter: 180, ' ': 180, ArrowRight: 180, ArrowLeft: -180 }[event.key];
       if (turn) {
         event.preventDefault();
-        flip(turn);
+        if (!event.repeat) flip(turn);
         return;
       }
     });

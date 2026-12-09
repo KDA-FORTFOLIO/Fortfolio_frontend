@@ -9,6 +9,7 @@ import { ApiError, attackQuest, getQuests, debugUser, advanceTutorial, getAttack
 import { disablePush, enablePush, pushEnabled, pushPermission, signOut } from '../push';
 import { serverCardKey } from './battle/art';
 import { animatePreviewUse, previewCard, previewCardPlaying, previewFace, snapshotPreviewHand, syncPreviewSelection } from './battle/card-preview.js';
+import { renderRaidHud } from './battle/raid-hud.js';
 import { tutorialCheckpoint, tutorialVillage } from './tutorial.js';
 import waitPose from '../../prototypes/gudgun/fortfolio/img/pose-wait.png?url';
 import { playAttack } from './attack-fx/index.js';
@@ -169,8 +170,15 @@ function loadReceived(){
 // 공격 푸시가 오거나(public/sw.js가 알려요) 게임으로 돌아오면 종을 다시 맞춰요.
 const refreshAttacks=()=>{if(account&&tutorial?.step==='done')loadReceived()};
 if(connectedAccount){
- navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='attack')refreshAttacks()});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAttacks()});
+ navigator.serviceWorker?.addEventListener('message',event=>{
+  if(event.data?.type==='attack')refreshAttacks();
+  if(event.data?.type==='friend_request')refreshFriendNotifications();
+ });
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  refreshAttacks();refreshFriendNotifications();
+ });
+ setInterval(()=>{if(!document.hidden&&['home','friends'].includes(R.s))refreshFriendNotifications()},30_000);
 }
 async function loadAccount(practice){
  const [portfolio,cash,rank]=await Promise.all([
@@ -207,7 +215,7 @@ async function connect(){
   tutorialError='';
  }catch{accountError=true}
  finally{accountBusy=false;draw()}
- if(account&&tutorial?.step==='done'){loadPrices(true);loadReceived()}
+ if(account&&tutorial?.step==='done'){loadPrices(true);loadReceived();refreshFriendNotifications()}
 }
 async function loadTutorialState(next){
  tutorial=next;
@@ -327,8 +335,8 @@ const host=(t,back,r='',backLabel='뒤로')=>t||back||r?`<div class="ff-host">${
 const brand=webview?'':'FortFolio';
 // 홈·모험·전투가 같이 쓰는 위쪽 줄: 마을 위에 떠 있는 둥근 단추와 이름표. mode는 내 마을과 다른 곳임을 알리는 표시예요.
 const MODES={visit:['방문','learn'],adventure:['모험','adventure']};
-const hud=(title,{back,backLabel='뒤로',mode,right='',value}={})=>{const [badge,icon]=MODES[mode]??[];
- return `<header class="ff-hud"${mode?` data-mode="${mode}"`:''}>${back?`<button type="button" class="ff-hud-btn" data-a="${back}" aria-label="${backLabel}">${ic(I.back,20)}</button>`:''}<h1 class="ff-hud-title">${icon?`<span class="ff-hud-emblem" aria-hidden="true">${ic(I[icon],18)}</span>`:''}<span class="ff-hud-name">${title}</span>${badge?`<em class="ff-hud-badge">${badge}</em>`:''}</h1>${value==null?'':`<div class="ff-raid-value"><small>총 평가가치</small><b>${won(value)}</b></div>`}${right?`<div class="ff-hud-tools">${right}</div>`:''}</header>`};
+const hud=(title,{back,backLabel='뒤로',mode,right=''}={})=>{const [badge,icon]=MODES[mode]??[];
+ return `<header class="ff-hud"${mode?` data-mode="${mode}"`:''}>${back?`<button type="button" class="ff-hud-btn" data-a="${back}" aria-label="${backLabel}">${ic(I.back,20)}</button>`:''}<h1 class="ff-hud-title">${icon?`<span class="ff-hud-emblem" aria-hidden="true">${ic(I[icon],18)}</span>`:''}<span class="ff-hud-name">${title}</span>${badge?`<em class="ff-hud-badge">${badge}</em>`:''}</h1>${right?`<div class="ff-hud-tools">${right}</div>`:''}</header>`};
 // 카드 결과를 기다리는 동안 마을 가운데에 표시해요.
 const villageLoading=t=>`<div class="ff-wait-float">${loadingMarkup(t,'',true)}</div>`;
 const pg=(t,back,b,f='',cls='')=>host(t,back)+`<div class="pg ${cls}">${b}</div>`+(f?`<div class="pf">${f}</div>`:'');
@@ -356,8 +364,8 @@ function streetMarkup(input){
  street=districtStreet(input);
  return street.markup;
 }
-// 아치형 타이틀: Fort는 밝은 분홍, Folio는 흰색. 뒤의 남색 글자가 두께가 돼요.
-const launchLogo=`<svg viewBox="0 0 800 260" role="img" aria-label="FortFolio"><path id="ffArcSide" d="M40 231 Q400 135 760 231" fill="none"/><path id="ffArc" d="M40 216 Q400 120 760 216" fill="none"/><text fill="#16213e"><textPath href="#ffArcSide" startOffset="50%">FortFolio</textPath></text><text><textPath href="#ffArc" startOffset="50%"><tspan fill="#ff6fae">Fort</tspan><tspan fill="#fff">Folio</tspan></textPath></text></svg>`;
+// 아치형 타이틀: Fort는 밝은 분홍, Folio는 흰색. 뒤의 글자는 얕은 옆면이에요.
+const launchLogo=`<svg viewBox="0 0 800 260" role="img" aria-label="FortFolio"><path id="ffArcSide" d="M40 224 Q400 128 760 224" fill="none"/><path id="ffArc" d="M40 216 Q400 120 760 216" fill="none"/><text aria-hidden="true"><textPath href="#ffArcSide" startOffset="50%">FortFolio</textPath></text><text><textPath href="#ffArc" startOffset="50%"><tspan fill="#ff6fae">Fort</tspan><tspan fill="#fff">Folio</tspan></textPath></text></svg>`;
 V.start=()=>`<div class="ff-stage ff-launch">
  <div class="ff-village" aria-hidden="true">${streetMarkup({holdings:exampleHoldings,cash:0,layout:'launch'})}</div>
  <div class="ff-launch-head"><h1 class="ff-launch-logo">${launchLogo}</h1></div>
@@ -422,6 +430,7 @@ const homeScreen = () => {
    $('.ff-home-name')?.focus({preventScroll:true});
   } : undefined,
   alerts: S.tut != null ? 0 : connectedAccount ? unseenAttacks : (S.atks || []).filter(a => !a.seen).length,
+  friendRequests: friends?.incoming.length??0,
   cash: S.cash,
   buildingValue,
   profit: rows.length && !priced.length ? null : profit,
@@ -458,28 +467,48 @@ const LETTER_PATHS={
 };
 const POSES=['hello','point','cheer','worry','think','battle','build','buy','explain','proud','run','sad','surprise'];
 const demoIcon=name=>({'노란 마을 14':'think','바다 마을 08':'battle','별빛 마을 57':'proud'})[name];
-const attackRow=(name,icon,action,unread=false,loss)=>`<button type="button" class="ln ff-attack-row" data-a="${action}">
+// 방어 기록(잃은 현금)과 공격 기록(가져온 현금)이 같은 행 모양을 써요.
+const attackRow=(name,icon,action,unread=false,loss,gain)=>`<button type="button" class="ln ff-attack-row" data-a="${action}">
  ${avatar(icon)}<span><b>${esc(name)}${unread?'<i class="attack-unread" aria-label="안 읽음"></i>':''}</b>
- ${Number(loss)>0?`<strong class="ff-attack-loss">현금 −${won(Number(loss))}</strong>`:''}</span><b>상세보기</b></button>`;
-const attackSummary=(name,icon,change,rows,loss,broken=[])=>{
+ ${Number(loss)>0?`<strong class="ff-attack-loss">현금 −${won(Number(loss))}</strong>`:''}${gain==null?'':`<strong class="ff-attack-gain">현금 +${won(Number(gain))}</strong>`}</span><b>상세보기</b></button>`;
+const attackSummary=(name,icon,change,rows,loss,broken=[],back='go:alerts',gain)=>{
  const [label,value,color]=dmg(change);
  const sorted=[...rows].sort((a,b)=>a.change-b.change);
- return {back:'go:alerts',body:card('',`<div class="ff-attack-summary">${avatar(icon)}
+ return {back,body:card('',`<div class="ff-attack-summary">${avatar(icon)}
  <span><b>${esc(name)}</b></span>
  <span><small>${label}</small><b class="big ${color}">${value}</b></span></div>`
  + (loss==null?'':`<div class="ff-loss-total"><span>차감된 현금</span><strong>${Number(loss)>0?'−':''}${won(Number(loss))}</strong></div>`)
+ + (gain==null?'':`<div class="ff-loss-total ff-gain-total"><span>가져온 현금</span><strong>+${won(Number(gain))}</strong></div>`)
  + (broken.length?card('공격으로 매도된 종목',broken.map(name=>ln(esc(name),'','','')).join('')):'')
  + (sorted.length?card('종목별 평가가치 변화',impactRows(sorted)):''))};
 };
-V.alerts=()=>({body:card('',connectedAccount
- ?receivedError?btn('다시 불러오기','retryAlerts','flat')
- :received?received.map(row=>attackRow(row.attacker_id,row.attacker_icon,'serverAttack:'+esc(row.id),false,row.loss)).join('')||'받은 공격이 없어요'
- :loadingMarkup('기록을 불러오는 중이에요','',true)
- :S.atks?.map((a,i)=>attackRow(a.who,demoIcon(a.who),'alertd:'+i,!a.seen,reviewMode?a.loss:undefined)).join('')||'받은 공격이 없어요')});
+// 내가 한 공격 기록. 서버에는 보낸 공격 목록이 없어서, 이 기기에서 끝낸 전투를 닉네임별로 남겨요.
+const sentKey=()=>KEY+'.sent.'+(connectedAccount?nickname:'demo');
+const loadSent=()=>{try{const rows=JSON.parse(localStorage.getItem(sentKey()));return Array.isArray(rows)?rows:[]}catch{return[]}};
+const logSent=entry=>{try{localStorage.setItem(sentKey(),JSON.stringify([entry,...loadSent().filter(row=>row.id!==entry.id)].slice(0,30)))}catch{}};
+const when=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+const sentRow=(row,action)=>attackRow(row.who,row.icon??'house',action,false,undefined,row.reward??0);
+const alertTabs=(tab,sent,received)=>`<div class="ff-friend-tabs" role="group" aria-label="전투 기록">
+ <button type="button" data-a="alertTab:atk" aria-pressed="${tab==='atk'}">공격 기록${sent==null?'':`<em>${sent}</em>`}</button>
+ <button type="button" data-a="alertTab:def" aria-pressed="${tab==='def'}">방어 기록${received==null?'':`<em>${received}</em>`}</button></div>`;
+V.alerts=()=>{
+ const tab=R.tab==='atk'?'atk':'def',sent=loadSent();
+ const defense=connectedAccount
+  ?receivedError?btn('다시 불러오기','retryAlerts','flat')
+  :received?received.map(row=>attackRow(row.attacker_id,row.attacker_icon,'serverAttack:'+esc(row.id),false,row.loss)).join('')||'받은 공격이 없어요'
+  :loadingMarkup('기록을 불러오는 중이에요','',true)
+  :S.atks?.map((a,i)=>attackRow(a.who,demoIcon(a.who),'alertd:'+i,!a.seen,reviewMode?a.loss:undefined)).join('')||'받은 공격이 없어요';
+ const attack=sent.map((row,i)=>sentRow(row,connectedAccount?'sentAttack:'+esc(row.id):'sentd:'+i)).join('')
+  ||'아직 한 공격이 없어요.<br>전투에서 카드 세 장을 모두 쓰면 여기에 남아요.';
+ const note=tab==='atk'&&connectedAccount&&sent.length?'<p class="ff-attack-note">이 기기에서 한 전투만 보여요.</p>':'';
+ return {body:alertTabs(tab,sent.length,connectedAccount?received?.length:S.atks?.length)+card('',(tab==='atk'?attack:defense)+note)};
+};
 V.serverAttack=()=>{
  const attackDetail=R.detail;
- if(!attackDetail)return {back:'go:alerts',body:card('','결과를 불러오지 못했어요')};
- const info=received?.find(row=>row.id===R.id);
+ const sentSide=R.side==='atk',back=sentSide?'alertTab:atk':'go:alerts';
+ if(!attackDetail)return {back,body:card('','결과를 불러오지 못했어요')};
+ const sentInfo=sentSide?loadSent().find(row=>row.id===R.id):null;
+ const info=sentSide?(sentInfo&&{attacker_id:sentInfo.who,attacker_icon:sentInfo.icon}):received?.find(row=>row.id===R.id);
  const hits=new Map();
  for(const result of attackDetail.card_results)for(const row of result.impact_details){
   const previous=hits.get(row.symbol);
@@ -489,7 +518,12 @@ V.serverAttack=()=>{
  }
  return attackSummary(info?.attacker_id??'상대 마을',info?.attacker_icon,
   Math.max(-100,Number(attackDetail.weighted_return_pct)*100),[...hits.values()].map(row=>({...row,change:Math.max(-100,row.change)})),
-  attackDetail.loss??info?.loss,attackDetail.broken_buildings?.map(row=>row.name));
+  sentSide?undefined:attackDetail.loss??info?.loss,attackDetail.broken_buildings?.map(row=>row.name),back,sentSide?sentInfo?.reward??0:undefined);
+};
+V.sentd=()=>{
+ const row=loadSent()[R.i];
+ if(!row)return V.alerts();
+ return attackSummary(row.who,row.icon??'house',row.change,row.rows??[],undefined,[],'alertTab:atk',row.reward??0);
 };
 V.alertd=()=>{
  const a=S.atks?.[R.i];
@@ -501,18 +535,34 @@ V.alertd=()=>{
 
 const firstDemoFriends=()=>({friends:[],incoming:[{nickname:'바다 마을 08',icon:'battle',buildings:3}],outgoing:[]});
 const friendsKey=KEY+'.friends';
-let friends, friendsBusy=false, friendsError='';
+let friends=connectedAccount?undefined:demoFriends(), friendsRefresh, friendsBusy=false, friendsError='';
 const friendName=()=>connectedAccount?nickname:S.name;
 function demoFriends(){
  try{return JSON.parse(localStorage.getItem(friendsKey))??firstDemoFriends()}
  catch{return firstDemoFriends()}
 }
-function refreshFriends(route){
- friends=undefined;friendsError='';
- if(!connectedAccount){friends=demoFriends();return}
- getFriends().then(rows=>{if(R===route){friends=rows;draw()}},()=>{
-  if(R===route){friendsError='친구 목록을 불러오지 못했어요.';draw()}
- });
+function refreshFriendNotifications(){
+ if(account&&tutorial?.step==='done')refreshFriends();
+}
+function refreshFriends(){
+ if(!connectedAccount||friendsBusy||friendsRefresh)return;
+ const request=friendsRefresh=getFriends();
+ request.then(rows=>{
+  if(friendsRefresh!==request)return;
+  const before=friends?.incoming.length??0;
+  const changed=JSON.stringify(friends)!==JSON.stringify(rows);
+  if(!friends)friendsError='';
+  friends=rows;
+  if(R.s==='friends'&&changed){
+   if(rows.incoming.length&&R.tab==null)R.tab='req';
+   const input=$('.ff-friend-form input'), draft=input?.value, focused=input===document.activeElement;
+   draw(true);
+   const newInput=$('.ff-friend-form input');
+   if(newInput&&draft!=null){newInput.value=draft;if(focused)newInput.focus({preventScroll:true})}
+  }else if(R.s==='home'&&before!==rows.incoming.length)draw(true);
+ },()=>{
+  if(friendsRefresh===request&&R.s==='friends'&&!friends){friendsError='친구 목록을 불러오지 못했어요.';draw(true)}
+ }).finally(()=>{if(friendsRefresh===request)friendsRefresh=undefined});
 }
 function friendRows(rows,group,empty){
  const act=(label,action,name,style='flat')=>btn(label,action+':'+esc(name),style,`aria-label="${esc(name)} ${label}" ${friendsBusy?'disabled':''}`);
@@ -553,14 +603,15 @@ async function changeFriend(action,name){
  if(!friends||friendsBusy)return;
  if(!name)return;
  const route=R;
+ const before=friends.incoming.length;
  if(action==='request'&&name===friendName()){friendsError='내 닉네임에는 요청을 보낼 수 없어요.';draw();return}
+ friendsRefresh=undefined;
  friendsBusy=true;friendsError='';draw();
  const finishWaiting=connectedAccount?waitOnScreen('친구 정보를 처리하고 있어요'):undefined;
  try{
   if(connectedAccount){
    await ({request:requestFriend,accept:acceptFriend,remove:removeFriend,drop:n=>removeFriend(n,true)})[action](name);
-   const rows=await getFriends();
-   if(R===route)friends=rows;
+   friends=await getFriends();
   }else editDemoFriends(action,name);
  }catch(error){
   // 상대가 먼저 처리했으면 목록을 새로 받아 지금 상태를 보여 줘요.
@@ -569,7 +620,11 @@ async function changeFriend(action,name){
   friendsError=error.status===409&&action==='drop'?'이미 친구가 됐어요.':error.status===404?(action==='request'?'그 닉네임을 찾지 못했어요.':'요청이나 친구를 찾지 못했어요.')
    :error.status===409?'이미 친구이거나 요청을 보냈어요.'
    :error.status===422?'닉네임을 확인해 주세요.':'친구 정보를 처리하지 못했어요. 다시 시도해 주세요.';
- }finally{finishWaiting?.();friendsBusy=false;if(R===route||R.s==='friends')draw()}
+ }finally{
+  finishWaiting?.();friendsBusy=false;
+  if(R===route||R.s==='friends')draw();
+  else if(R.s==='home'&&before!==friends.incoming.length)draw(true);
+ }
 }
 
 const SHOP_SECTORS=['it','mobility','finance','health','industrial','materials','energy','consumer','media','etf'];
@@ -583,7 +638,7 @@ const shopArt=(sector,height,width,level=2)=>{
 };
 const num=n=>Math.round(n).toLocaleString('ko-KR');
 const cashTag=()=>`<span class="ff-shop-cash" aria-label="현금 ${won(S.cash)}"><small>현금</small><b>${won(S.cash)}</b></span>`;
-const shopTile=(sector,action,name,art,aria='')=>`<button type="button" class="bd" data-a="${action}" ${aria}>${art??shopArt(sector,60,84)}<span class="cap"><b>${esc(name)}</b></span></button>`;
+const shopTile=(sector,action,name,art,aria='')=>`<button type="button" class="bd" data-a="${action}" ${aria}>${art??shopArt(sector,108,124)}<span class="cap"><b>${esc(name)}</b></span></button>`;
 const ownedQty=c=>S.hold[c]?.q??0;
 const priceReady=c=>S.px[c]>0&&(!connectedAccount||live.has(c));
 const marketLabel=()=>connectedAccount?(guidedServer()?'연습 거래':'계좌 연동'):'모의 거래';
@@ -592,16 +647,16 @@ const capText=v=>!v?'':v>=1e12?`${(v/1e12).toLocaleString('ko-KR',{maximumFracti
 function shopFirm(c){
  const [name,sector,,rate]=STOCKS[c],q=ownedQty(c),ready=priceReady(c),info=stockInfo[c]??{};
  const where=[info.market,info.group??shopSectors[sector]].filter(Boolean).join(' · ');
- const tags=[info.cap?`<em>시총 ${capText(info.cap)}</em>`:'',info.holders?`<em>${num(info.holders)}명 보유</em>`:'',q?`<em class="mine">내 ${num(q)}주</em>`:''].join('');
+ const tags=[info.cap?`<em>시총 ${capText(info.cap)}</em>`:'',info.holders?`<em>${num(info.holders)}명 보유</em>`:'',''].join('');
  return `<button type="button" class="ff-shop-firm" data-a="quick:buy:${esc(c)}">
- <span class="ff-firm-name"><b>${esc(name)}</b><small>${esc(where)}</small></span>
+ <span class="ff-firm-name"><span class="ff-firm-title"><b>${esc(name)}</b>${q?`<em class="mine">${num(q)}주 보유</em>`:''}</span><small>${esc(where)}</small></span>
  <span class="ff-firm-price">${ready?`<b>${won(S.px[c])}</b>${noRate.has(c)?'':`<small class="${cl(rate)}">오늘 ${sg(rate)}</small>`}`:`<small>${checkedPrices.has(c)?'현재가 없음':'시세 확인 중'}</small>`}</span>
  ${tags?`<span class="ff-firm-tags">${tags}</span>`:''}<span class="ff-firm-go" aria-hidden="true">${ic(I.fwd,16)}</span></button>`;
 }
 function shopCodes(){
  if(connectedAccount)return lists[listKey()]?.keys??[];
  const q=(R.q||'').trim().toLowerCase(),rank=c=>{const i=DEMO_POPULAR.indexOf(c);return i<0?99:i};
- const codes=BASE.filter(c=>STOCKS[c][1]===R.k&&c!=='gk'&&(!q||STOCKS[c][0].toLowerCase().includes(q)||STOCKS[c][4]?.startsWith(q)));
+ const codes=BASE.filter(c=>(R.k==='all'||STOCKS[c][1]===R.k)&&c!=='gk'&&(!q||STOCKS[c][0].toLowerCase().includes(q)||STOCKS[c][4]?.startsWith(q)));
  return shopSort==='popular'?codes.sort((a,b)=>rank(a)-rank(b)):codes;
 }
 function shopResults(){
@@ -617,11 +672,12 @@ function shopResults(){
  return codes.map(shopFirm).join('')+empty+footer;
 }
 const shopSortControls=()=>`<div class="ff-shop-sort" role="group" aria-label="정렬">${Object.entries(SORTS).map(([key,label])=>`<button type="button" data-a="sort:${key}" aria-pressed="${key===shopSort}" aria-label="${label}">${key==='cap'?'시총순':label}</button>`).join('')}</div>`;
+const shopSearch=()=>`<label class="ff-shop-search">${ic(I.search,17)}<input id="shopq" type="search" value="${esc(R.q||'')}" placeholder="종목명이나 코드 검색" aria-label="종목 검색" maxlength="30" autocomplete="off" enterkeyhint="search"></label>`;
 function shopFirms(){
  const groups=connectedAccount?GROUPS[CODE[R.k]]||[]:[];
  const groupControls=groups.length>1?`<div class="grow" role="group" aria-label="상세 업종">${[['','전체'],...groups].map(([g,n])=>`<button type="button" data-a="grp:${g}" aria-pressed="${g===(R.g||'')}">${n}</button>`).join('')}</div>`:'';
  return `<div class="ff-shop-tools">
- <label class="ff-shop-search">${ic(I.search,17)}<input id="shopq" type="search" value="${esc(R.q||'')}" placeholder="종목명이나 코드 검색" aria-label="종목 검색" maxlength="30" autocomplete="off" enterkeyhint="search"></label>
+ <div class="ff-shop-find">${shopSearch()}${shopSortControls()}</div>
  ${groupControls}</div>
  <div class="ff-market-scroll"><div class="ff-shop-list ff-shop-results" aria-label="종목">${shopResults()}</div></div>`;
 }
@@ -636,10 +692,10 @@ function shopCatalog(){
 }
 // 주문 창 맨 위의 배너: 종목 이름과 현금
 const marketBanner=title=>`<header class="ff-market-banner"><h2>${esc(title)}</h2>${cashTag()}</header>`;
-function shopWindow(title,body,{kind='catalog',result=false}={}){
+function shopWindow(title,body,{kind='catalog',result=false,sector=''}={}){
  const preview=kind==='order'&&!result;
  const village=preview?orderVillage():myVillage({layout:'home'});
- const banner=result?'':preview?marketBanner(title):`<header class="ff-market-banner ff-market-banner--shop"><h2 class="ff-market-sign">상점</h2>${cashTag()}</header>`;
+ const banner=result?'':preview?marketBanner(title):`<header class="ff-market-banner ff-market-banner--shop"><h2 class="ff-market-sign">${esc(sector||'상점')}</h2>${cashTag()}</header>`;
  // 종목 목록에는 업종 화면으로 돌아가는 단추를 닫기 옆에 둬요.
  const foot=!result&&!preview&&S.tut==null?`<footer class="ff-market-foot">${kind==='firms'?btn('뒤로가기','go:trade','flat'):''}${btn('닫기','go:home','flat')}</footer>`:'';
  return `<div class="ff-stage ff-market-stage" data-market="${kind}">
@@ -647,13 +703,14 @@ function shopWindow(title,body,{kind='catalog',result=false}={}){
  <div class="ff-village" ${preview?'':'aria-hidden="true"'}>${village}</div>${preview?orderLabel():''}<section class="ff-market-panel">${banner}${body}${foot}</section></div></div>`;
 }
 const sectorHead=(label,controls='')=>`<div class="ff-market-heading"><h2>${esc(label)}</h2>${controls}</div>`;
-V.trade=()=>shopWindow('상점',`${S.tut===2&&R.practiceSector?sectorHead(shopSectors.industrial):''}<div class="ff-market-scroll">${shopCatalog()}</div>`);
+// 업종을 고르기 전에도 위쪽 검색창으로 전체 종목에서 찾을 수 있어요. 튜토리얼 중에는 업종 고르기만 보여요.
+V.trade=()=>shopWindow('상점',`${S.tut===2&&R.practiceSector?sectorHead(shopSectors.industrial):''}${S.tut==null?`<div class="ff-shop-tools">${shopSearch()}</div>`:''}<div class="ff-market-scroll">${shopCatalog()}</div>`);
 V.stock=()=>{
  if(R.o||R.done)return V.order();
  if(R.c==='gk'&&S.tut!=null){
   return shopWindow('상점',sectorHead(STOCKS.gk[0])+`<div class="ff-market-scroll"><div class="ff-shop-list"><article class="ff-shop-own"><div><b>${esc(STOCKS.gk[0])}</b><small>${num(ownedQty('gk'))}주 보유</small><span>${won(S.px.gk)} / 주</span></div>${btn('매도','order:sell','sell')}</article></div></div>`,{kind:'firms'});
  }
- return shopWindow('상점',sectorHead(shopSectors[R.k],shopSortControls())+shopFirms(),{kind:'firms'});
+ return shopWindow('상점',shopFirms(),{kind:'firms',sector:shopSectors[R.k]});
 };
 
 // 차트는 기본 1년이에요. 1일은 분봉, 나머지는 일봉(/charts?interval=day)에서 잘라 써요.
@@ -736,7 +793,7 @@ function order(){
  const qty=`<div class="ff-order-qty"><div class="ff-order-step">
  <button type="button" data-a="qty:-1" aria-label="1주 줄이기" ${busy||n<=1?'disabled':''}>−</button><b aria-live="polite">${num(n)}주</b>
  <button type="button" data-a="qty:1" aria-label="1주 늘리기" ${busy||n>=MAX_ORDER_QTY?'disabled':''}>+</button></div>
- <button type="button" data-a="qty:one" ${busy}>1주</button><button type="button" data-a="qty:10" ${busy}>10주</button><button type="button" data-a="qty:max" ${busy||!max?'disabled':''}>${sell?'전량':'최대'}</button></div>`;
+ <button type="button" data-a="qty:min" ${busy||n<=1?'disabled':''}>최소</button><button type="button" data-a="qty:10" aria-label="10주 늘리기" ${busy||n>=MAX_ORDER_QTY?'disabled':''}>+10주</button><button type="button" data-a="qty:max" ${busy||!max?'disabled':''}>${sell?'전량':'최대'}</button></div>`;
  return `<div class="ff-market-scroll ff-order-body">
  <div class="ff-order-meta"><span><small>현재가 (1주)</small><b>${priceReady(c)?won(p):'현재가 없음'}</b></span><span><small>${num(ownedQty(c))}주 보유${sell&&S.hold[c]?` · 평균 매수가 ${won(S.hold[c].a)}`:''}</small><b>주문 후 ${value}</b></span></div>
  ${mix?`<p class="mixline">포함 업종 ${Object.entries(mix).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([sector,weight])=>`${shopSectors[sector]} ${weight}%`).join(' · ')}</p>`:''}
@@ -785,15 +842,16 @@ V.tier=()=>{
  const cards=steps.map((step,i)=>`<article class="ff-tier-card" data-tier="${esc(step.name)}" data-state="${state(i)}">
   <div class="ff-tier-art">${tierEmblem(step.name)}</div>
   <strong>${esc(step.name)}</strong>
+  ${state(i)==='locked'&&step.floor?`<small class="ff-tier-cap">${ic(I.lock,13)}${won(step.floor)}부터</small>`:''}
   ${step.name==='영웅'?'<small class="ff-tier-ranking">TOP 10</small>':''}</article>`).join('');
- const road=steps.map((step,i)=>`<button type="button" data-a="tierGo:${i}" data-tier="${esc(step.name)}" aria-pressed="${i===at}"${i===at?' aria-current="true"':''} aria-label="${esc(step.name)} 보기">${tierEmblem(step.name,true)}</button>`).join('');
+ const road=steps.map((step,i)=>`<button type="button" data-a="tierGo:${i}" data-state="${state(i)}" data-tier="${esc(step.name)}" aria-pressed="${i===at}"${i===at?' aria-current="true"':''} aria-label="${esc(step.name)} 보기">${tierEmblem(step.name,true)}</button>`).join('');
  return {body:`<div class="ff-tier-view">
   <div class="ff-tier-stage">
    <button type="button" class="ff-tier-arrow" data-a="tierMove:-1" aria-label="이전 티어">${ic(I.back,18)}</button>
    <div class="ff-tier-track" data-at="${at}" data-index="${at}" role="region" aria-label="티어 순서, 옆으로 넘겨 보세요">${cards}</div>
    <button type="button" class="ff-tier-arrow" data-a="tierMove:1" aria-label="다음 티어">${ic(I.fwd,18)}</button>
   </div>
-  <div class="ff-tier-road">${road}</div>
+  <div class="ff-tier-road" style="--p:${steps.length>1?at/(steps.length-1):0}">${road}</div>
   <section class="ff-tier-top" aria-label="영웅 TOP 10" ${steps[at].name==='영웅'?'':'hidden'}><h4>영웅 TOP 10</h4><p>순위는 아직 서버에서 집계하지 않아요</p></section>
   <section class="ff-tier-goal" ${steps[at].name==='영웅'?'hidden':''}>
    <p><span>내 총자산</span><b>${won(total)}</b></p>
@@ -816,12 +874,12 @@ let pushBusy=false,pushMessage='';
 V.conf=()=>{
  const permission=pushPermission(),enabled=connectedAccount&&pushEnabled();
  const disabled=!connectedAccount||permission==='unsupported'||permission==='denied'||pushBusy;
- const message=!connectedAccount?'로그인한 기기에서 공격 알림을 받을 수 있어요.':permission==='unsupported'?'이 브라우저에서는 공격 알림을 받을 수 없어요.':permission==='denied'?'브라우저 설정에서 알림을 허용해 주세요.':pushMessage;
+ const message=!connectedAccount?'로그인한 기기에서 알림을 받을 수 있어요.':permission==='unsupported'?'이 브라우저에서는 푸시 알림을 받을 수 없어요.':permission==='denied'?'브라우저 설정에서 알림을 허용해 주세요.':pushMessage;
  return {title:'설정',body:`<div class="ff-settings">
   <section><h3>테마</h3><div class="ff-light-options" role="group" aria-label="마을 테마">${Object.entries(lightModes).map(([mode,label])=>
   btn(label+(mode===villageLight?ic(I.check,12):''),'vlight:'+mode,'flat',`aria-pressed="${mode===villageLight}"`)).join('')}</div></section>
-  <section><h3>알림</h3><div class="ff-settings-row"><span>공격 알림</span>
-  <button type="button" class="ff-push-switch" role="switch" aria-checked="${enabled}" aria-label="공격 알림" data-a="changePush" ${disabled?'disabled':''}><span aria-hidden="true">${enabled?'켜짐':'꺼짐'}</span><span class="ff-push-track" aria-hidden="true"></span></button></div>
+ <section><h3>알림</h3><div class="ff-settings-row"><span>공격·친구 요청 알림</span>
+  <button type="button" class="ff-push-switch" role="switch" aria-checked="${enabled}" aria-label="공격·친구 요청 알림" data-a="changePush" ${disabled?'disabled':''}><span aria-hidden="true">${enabled?'켜짐':'꺼짐'}</span><span class="ff-push-track" aria-hidden="true"></span></button></div>
   ${message?`<p class="mut" role="status">${message}</p>`:''}</section></div>`};
 };
 V.villageName=()=>dialog('마을 이름','',
@@ -857,8 +915,8 @@ if(connectedAccount)getMe().then(me=>{if(!iconChanged){profileIcon=me.icon;refre
 // 내 마을 스트레스 테스트
 const CK=Object.keys(CARD);
 // 손패는 승인된 공격 카드 46장의 그림만 써요. 체험 모드의 예시 카드도 같은 그림으로 보여요.
-function hand(cards,sel,act,used={}){
- return globalThis.renderLearningHand(cards,sel,act,used,{esc,btn,ic,describe:previewFace});
+function hand(cards,sel,act,used={},status=''){
+ return globalThis.renderLearningHand(cards,sel,act,used,{esc,btn,ic,describe:previewFace,status});
 }
 let serverCards=null,cardsLoad=null,selfRun=null,cardsError=false;
 const loadCards=()=>cardsLoad??=getGameCards().then(c=>serverCards=c.filter(card=>previewCard(card.code)),e=>{cardsLoad=null;throw e});
@@ -879,6 +937,14 @@ let fx;
 function stopFx(){fx?.stop();fx=undefined}
 addEventListener('pagehide',stopFx);
 const fxTargets=f=>held().map(h=>({id:h.k,loss:-impact(f,h.n,h.s)}));
+// 연출 중 손패가 사라져도 건너뛰기는 카드가 있던 위치 바로 위에 둬요.
+function attackHandInset(){
+ const slot=$('.battle-hand-row .battle-card-slot');
+ const stage=slot?.closest('.ff-stage');
+ if(!stage)return;
+ const bounds=stage.getBoundingClientRect();
+ if(bounds.width)return (bounds.bottom-slot.getBoundingClientRect().top)*stage.offsetWidth/bounds.width;
+}
 V.self=()=>{const list=connectedAccount?needCards():null,pickFrom=codes=>hand(codes,R.f,'selfuse')+'<div class="battle-preview-host"></div>';
  return st('교육용 스트레스 테스트','go:acct',myVillage({layout:'self',hit:R.hit?selfHit():undefined}),R.hit?`<div class="ff-storm"></div><div class="stormkm">${km('worry')}</div>`
   :R.fx?(fx?'':villageLoading('결과를 불러오는 중이에요'))
@@ -890,14 +956,13 @@ const bars=a=>{const m=Math.max(...a.map(x=>Math.abs(x[1])),1);return `<div clas
 const open=id=>id===1||S.done[id-1]!=null, cur=()=>STAGES.find(s=>S.done[s.id]==null);
 const selectedStage=()=>S.tut!=null?practiceVillage():STAGES.find(s=>s.id===R.m);
 const starTxt=n=>`<span class="best" role="img" aria-label="별 ${n}개">${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i></span>`;
-const sectorChips=(hold,extra='',action='')=>{
+const sectorChipList=hold=>{
  const weights={};
  hold.forEach(([,sector,weight])=>weights[sector]=(weights[sector]||0)+weight);
- const chips=Object.entries(weights).sort((a,b)=>b[1]-a[1]).map(([sector,weight])=>
+ return Object.entries(weights).sort((a,b)=>b[1]-a[1]).map(([sector,weight])=>
   `<span><i style="background:${secColor(sector)}"></i>${SEC[sector]} <b>${Math.round(weight)}%</b></span>`).join('');
- return action?`<button type="button" class="scoutc ff-scout-button" data-a="${action}" aria-haspopup="dialog" aria-label="마을 업종 비중과 상세 포트폴리오 보기">${chips}<span class="ff-scout-more">상세 보기 ${ic(I.fwd,12)}</span></button>`
-  :`<section class="scoutc" aria-label="마을 업종 비중">${chips}${extra}</section>`;
 };
+const sectorChips=hold=>`<section class="scoutc" aria-label="마을 업종 비중">${sectorChipList(hold)}</section>`;
 // 마을 아틀라스의 건물을 지도 단계의 둥근 칸 안에 맞춰요.
 const mapArt=(sector,level,size)=>{
  const column=(ZONES[sector]??ZONES.etf).atlas,[left,top,right,bottom]=approvedBounds[column][level-1];
@@ -1215,14 +1280,14 @@ function livePractice(){
 function playLivePractice(){
  const run=ses;
  if(!run?.server||run.phase!=='pick'||!run.sel)return;
- const code=run.sel;
+ const code=run.sel,handInset=attackHandInset();
  run.phase='processing';
  return tutorialAction('attack',()=>playTutorial(code),async result=>{
   const damage=result.result.impact_details.map(row=>({id:row.symbol,returnPercent:row.impact_pct*100}));
   // 서버 결과로도 같은 공격 연출을 돌리고, 연출과 파손 그림 준비가 둘 다 끝나면 바꿔요
   stopFx();
   const info=tutorialCards?.find(c=>c.code===code);
-  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:code,key:serverCardKey(code),type:info?.category,name:info?.name||result.result.card_name,targets:damage.map(d=>({id:d.id,loss:-d.returnPercent}))});
+  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:code,key:serverCardKey(code),type:info?.category,name:info?.name||result.result.card_name,targets:damage.map(d=>({id:d.id,loss:-d.returnPercent})),handInset});
   const [reveal]=await Promise.all([mountedStreet?.prepareDamage(damage),mine.done]);
   reveal?.();
   if(fx===mine)mine.aftermath();
@@ -1350,37 +1415,46 @@ async function travel(friend){
   else $('[data-a="raidStart"]')?.focus({preventScroll:true});
  }
 }
-// 낸 장수와 방금 카드의 피해를 알려 주고, 낸 카드는 손패 뒤로 보내요.
-function cardPicker(z,act){
- const last=z.plays.at(-1),sum=Math.max(-100,z.plays.reduce((total,play)=>total+play.change,0));
- return `<div class="raid-count" role="status"><p>${last?'다음 카드를':'카드를 위로'} 밀어 올려요 <b>${z.picked.length} / ${RAID_CARDS}</b></p>${last?`<p>${esc(cardName(last.card))} <em class="${cl(last.change)}">${sg(last.change)}</em><span>누적 <em class="${cl(sum)}">${sg(sum)}</em></span></p>`:''}</div>`
-  +hand(z.cards,z.sel,act,Object.fromEntries(z.picked.map(c=>[c,true])));
+// 낸 카드는 손패 뒤로 보내고 남은 사용 횟수를 함께 보여 줘요.
+function cardPicker(z,act,controls=''){
+ const capacity=Math.min(RAID_CARDS,z.cards.length);
+ const remaining=Math.max(0,capacity-z.picked.length);
+ const status=`${controls}<p class="raid-count" role="status">사용 가능 카드 ${remaining}/${capacity}</p>`;
+ return hand(z.cards,z.sel,act,Object.fromEntries(z.picked.map(c=>[c,true])),status);
 }
 V.battle=()=>{const z=raid,s=z.s;
  street=z.street??=districtStreet({holdings:z.holdings,cash:0,layout:'battle'});
  const back=z.friend?'go:friends':'go:home';
- // 한 장이라도 냈으면 정찰로 돌아가 다시 고를 수 없어요. 뒤로가기는 이 마을을 떠나요.
+ // 첫 카드를 내기 전에는 정찰로 돌아가고, 그 뒤에는 마을을 떠나요.
  const rescout=z.phase==='pick'&&!z.picked.length;
- const head=hud(esc(s.t),{back:rescout?'raidBack':back,backLabel:rescout?'정찰로':z.friend?'친구 목록으로':'내 마을로',mode:'raid',value:z.holdings.reduce((sum,h)=>sum+h.value,0)})
-  + sectorChips(s.hold,'','raidPortfolio');
+ const returnButton=btn('후퇴하기',rescout?'raidBack':back,'flat raid-return');
+ const values=new Map();
+ let total=0;
+ for(const {sector,value} of z.holdings){
+  total+=value;
+  values.set(sector,(values.get(sector)??0)+value);
+ }
+ const sectors=[...values].filter(([,value])=>value>0).sort((a,b)=>b[1]-a[1]).map(([sector,value])=>({
+  label:SEC[sector]??sector,share:value/total*100,color:secColor(sector),
+ }));
+ const head=renderRaidHud({
+  title:s.t,
+  value:total,sectors,expanded:Boolean(z.portfolio),portfolio:z.portfolio?raidPortfolioRows(z.holdings,total):'',
+ });
  let over='';
- if(z.phase==='scout')over=`<div class="raid-actions">${btn(z.friend?'친구 목록':'다른 마을',z.friend?back:'raidNext','flat')}${btn(z.reserving?'전투 준비 중':'전투','raidStart','pri',z.reserving?'disabled':'')}</div>`;
- if(z.phase==='pick')over=cardPicker(z,'raidUse');
+ if(z.phase==='scout')over=`<div class="raid-actions">${returnButton}${z.friend?'':btn('다른 마을','raidNext','flat')}${btn(z.reserving?'전투 준비 중':'전투','raidStart','pri',z.reserving?'disabled':'')}</div>`;
+ if(z.phase==='pick')over=cardPicker(z,'raidUse',returnButton);
  if(z.waitingForResult)over='<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>';
  if(z.phase==='end'){const d=-z.result.villageReturnPercent,k=z.result.stars??stars(s,d);
   const money=z.owner?`<p class="ctr mut">${z.result.fee>0?`${k?`보상 <b>+${won(z.result.reward)}</b> · `:''}출정비 −${won(z.result.fee)}`:'오늘 받을 수 있는 보상을 다 받았어요'}</p>`:'';
   over=`<section class="ff-popsheet raid-result" aria-label="전투 결과">${starRow(k,z.seen)}${k?'<h3 class="popt ctr">승리!</h3>':''}<div class="ctr"><small class="mut">카드 ${RAID_CARDS}장 · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></div>${money}${detailButton}<div class="row2">${btn('내 마을로','go:home','flat')}${btn(z.friend?'친구 목록':'다음 마을',z.friend?back:'raidNext')}</div>${note}</section>`;
   z.seen=true}
- return {header:head,street:street.markup,overlay:over,dialog:z.portfolio?raidPortfolio(z):z.detail?raidDetail(z.result):'',phase:z.phase,mode:'raid'};
+ return {header:head,street:street.markup,overlay:over,dialog:z.detail?raidDetail(z.result):'',phase:z.phase,mode:'raid'};
 };
-function raidPortfolio(z){
- const total=z.holdings.reduce((sum,h)=>sum+h.value,0);
- const rows=[...z.holdings].sort((a,b)=>b.value-a.value);
- return `<div class="scrim detp-scrim" data-a="raidPortfolio"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-labelledby="ff-raid-portfolio-title">
- <header><h3 class="popt" id="ff-raid-portfolio-title">${esc(z.s.t)} 포트폴리오</h3><button type="button" class="ff-dialog-x" data-a="raidPortfolio" aria-label="닫기">${ic(I.x,17)}</button></header>
- <div class="ff-portfolio-total"><span>총 평가가치</span><b>${won(total)}</b></div>
- <ul class="ff-impact-rows">${rows.map(h=>{const weight=total?h.value/total*100:0;
- return `<li><div><span><b>${esc(h.name)}</b><small>${SEC[h.sector]??''} · ${won(h.value)}</small></span><strong>${r1(weight).toFixed(1)}%</strong></div><meter min="0" max="100" value="${weight}" aria-label="${esc(h.name)} 비중"></meter></li>`;}).join('')}</ul></section>`;
+function raidPortfolioRows(holdings,total){
+ const rows=[...holdings].sort((a,b)=>b.value-a.value);
+ return `<ul class="ff-impact-rows">${rows.map(h=>{const weight=total?h.value/total*100:0;
+ return `<li><div><span><b>${esc(h.name)}</b><small>${esc(SEC[h.sector]??h.sector)} · ${won(h.value)}</small></span><strong>${r1(weight).toFixed(1)}%</strong></div><meter style="--sector-color:${secColor(h.sector)}" min="0" max="100" value="${weight}" aria-label="${esc(h.name)} 비중"></meter></li>`;}).join('')}</ul>`;
 }
 function impactRows(rows){
  return `<ul class="ff-impact-rows">${rows.map(row=>`<li><div><b>${esc(row.name)}</b><strong class="${cl(row.change)}">${sg(row.change)}</strong></div>
@@ -1399,6 +1473,7 @@ async function playRaid(flight=Promise.resolve(true)){
  if(!z?.sel||z.phase!=='pick'||R.quit||z.portfolio)return;
  const card=z.sel,final=z.picked.length===RAID_CARDS-1,gone=()=>previewBattle()!==z||R.s!==screen;
  const records=Boolean(z.owner||z.quest);
+ const handInset=attackHandInset();
  z.phase='processing';z.launching=true;z.submitting=final&&records;
  let waiting=records,waitTimer;
  const afterFlight=async()=>{
@@ -1416,34 +1491,44 @@ async function playRaid(flight=Promise.resolve(true)){
   if(z.waitingForResult){z.waitingForResult=false;if(!gone())draw()}
  };
  const launched=afterFlight();
- let step;
- try{
-  if(final&&records){
-   const codes=[...z.picked,card];
-   if(z.quest){
-    const run=await attackQuest(z.quest.code,codes);
-    z.result=questServerResult(z.s,z.holdings,run);
-    S.cash=Number(run.cash_balance);
-    applyQuests(quests.map(row=>row.code===run.quest.code?run.quest:row));
-   }else{
-    // 다른 플레이어 마을은 실제 공격으로 기록되고, 별만큼 보상을 받아요
-    z.result=attackServerResult(z.s,z.holdings,await submitAttack(z.owner,codes,z.reservation));
-    delete z.reservation;
-    S.cash+=z.result.reward-z.result.fee;save();
-   }
-   loadAccount().catch(()=>{}); // 현금과 티어를 서버 값으로 다시 맞춰요
-   step=z.result.steps.at(-1);
+ // 마지막 장은 서버 제출을 바로 시작해요. 연출은 제출과 같은 stress-test 계산으로 먼저 돌리고,
+ // 연출이 끝났는데 결과가 아직 없을 때만 '결과 확인 중'을 보여요.
+ const submitFinal=async()=>{
+  const codes=[...z.picked,card];
+  if(z.quest){
+   const run=await attackQuest(z.quest.code,codes);
+   z.result=questServerResult(z.s,z.holdings,run);
+   S.cash=Number(run.cash_balance);
+   applyQuests(quests.map(row=>row.code===run.quest.code?run.quest:row));
   }else{
-   const play=records?serverPlay(card,(z.preview?.card===card?await z.preview.result:null)??await stressTest(card,z.positions)):practicePlay(z.s,card,z.holdings,z.picked.length);
-   z.plays.push(play);
-   step=stack(z.holdings,z.plays).at(-1);
-   if(final)z.result=practiceRaidResult(z.s,[...z.picked,card],z.holdings);
+   // 다른 플레이어 마을은 실제 공격으로 기록되고, 별만큼 보상을 받아요
+   z.result=attackServerResult(z.s,z.holdings,await submitAttack(z.owner,codes,z.reservation));
+   delete z.reservation;
+   S.cash+=z.result.reward-z.result.fee;save();
+   logSent({id:z.result.attemptId,who:z.owner,icon:null,t:Date.now(),change:z.result.villageReturnPercent,stars:z.result.stars,reward:z.result.reward});
   }
- }catch(error){
+  loadAccount().catch(()=>{}); // 현금과 티어를 서버 값으로 다시 맞춰요
+ };
+ const request=final&&records?submitFinal():null;
+ let answered=false;
+ const outcome=request?.then(()=>{answered=true;return null},error=>{answered=true;return error});
+ const earlyStep=request?(async()=>{
+  try{
+   const result=(z.preview?.card===card?await z.preview.result:null)??await stressTest(card,z.positions);
+   return stack(z.holdings,[...z.plays,serverPlay(card,result)]).at(-1);
+  }catch{return null}
+ })():null;
+ // undo: 연출로 이미 보여 준 이번 카드의 피해를 이전 카드까지의 모습으로 되돌려요.
+ const fail=async(error,undo)=>{
   resultAvailable();
   await launched;
   z.submitting=false;
   if(gone()){leaveRaid(z);return}
+  if(undo){
+   const before=z.plays.length?stack(z.holdings,z.plays).at(-1):null;
+   if(before)(await mountedStreet?.prepareDamage(before.buildings))?.();
+   else mountedStreet?.resetDamage();
+  }
   z.phase='pick';
   if(error.status!==409){toast(final&&records?'공격을 기록하지 못했어요. 다시 밀어 올려 주세요':'결과를 불러오지 못했어요. 다시 밀어 올려 주세요');return}
   if(z.owner&&/Target village is busy|Raid reservation expired/.test(error.message)){
@@ -1455,22 +1540,50 @@ async function playRaid(flight=Promise.resolve(true)){
   z.picked=[];z.plays=[];mountedStreet?.resetDamage();
   toast(z.quest?'손패가 바뀌었어요. 카드를 다시 골라 주세요':'손패가 바뀌었거나 출정비가 모자라요');
   getHand().then(cards=>{if(!gone()&&z.phase==='pick'){z.cards=cards.map(c=>c.code).filter(previewCard);draw()}},()=>{});
-  return;
- }
- resultAvailable();
+ };
+ let step;
+ try{
+  if(request){
+   step=await earlyStep;
+   // 연출용 계산을 못 받았으면 예전처럼 서버 결과를 기다렸다가 연출해요
+   if(!step){await request;step=z.result.steps.at(-1)}
+   resultAvailable();
+  }else{
+   const play=records?serverPlay(card,(z.preview?.card===card?await z.preview.result:null)??await stressTest(card,z.positions)):practicePlay(z.s,card,z.holdings,z.picked.length);
+   z.plays.push(play);
+   step=stack(z.holdings,z.plays).at(-1);
+   if(final){
+    z.result=practiceRaidResult(z.s,[...z.picked,card],z.holdings);
+    logSent({id:'demo-'+Date.now(),who:z.s.t,icon:null,t:Date.now(),change:z.result.villageReturnPercent,reward:z.result.reward,rows:z.holdings.map((h,i)=>({name:h.name,change:z.result.buildings[i]?.returnPercent??0}))});
+   }
+  }
+ }catch(error){return fail(error)}
+ if(!request)resultAvailable();
  await launched;
  if(gone())return;
- z.picked.push(card);
+ if(!request)z.picked.push(card);
  await mountedStreet?.ready;
  if(gone())return;
  const mount=mountedStreet;
- if(!mount){z.phase=final?'end':'pick';z.submitting=false;draw();return}
+ if(!mount){
+  if(request){const error=await outcome;resultAvailable();if(error)return fail(error);z.picked.push(card)}
+  z.phase=final?'end':'pick';z.submitting=false;draw();return;
+ }
  stopFx();
  const info=serverCards?.find(c=>c.code===card);
- const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card,key:serverCardKey(card)??card,type:info?.category,name:cardName(card),targets:step.targets});
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card,key:serverCardKey(card)??card,type:info?.category,name:cardName(card),targets:step.targets,handInset});
  const [reveal]=await Promise.all([mount.prepareDamage(step.buildings),mine.done]);
  if(gone())return;
  if(mount===mountedStreet)reveal?.();
+ if(request){
+  // 연출이 끝났는데 서버 결과가 아직이면 그때부터 로딩을 보여요.
+  if(!answered){waiting=true;z.waitingForResult=true;draw()}
+  const error=await outcome;
+  resultAvailable();
+  if(gone()){leaveRaid(z);return}
+  if(error)return fail(error,true);
+  z.picked.push(card);
+ }
  if(!final){
   z.phase='pick';draw();
   $('.battle-hand-row [data-a^="pick:"]')?.focus({preventScroll:true});
@@ -1651,7 +1764,7 @@ function draw(keep) {
  const activeMarket=$('.ff-market-modal')?.contains(document.activeElement)?document.activeElement.dataset.a:null;
  const sameScreen = draw.last === R.s;
  const logPopup = R.s === 'log';
- const popup = logPopup || ['alerts','alertd','serverAttack','tier','friends','conf'].includes(R.s) ? V[R.s]() : null;
+ const popup = logPopup || ['alerts','alertd','serverAttack','sentd','tier','friends','conf'].includes(R.s) ? V[R.s]() : null;
  const home = R.s === 'home' || R.s === 'acct' || popup;
 
  street=undefined;
@@ -1661,7 +1774,7 @@ function draw(keep) {
   const view=homeScreen();
   if(keep===true)view.village=homeVillage;else homeVillage=view.village;
   render({...shell,toast:toastInVillage?'':shell.toast,kind:'home',home:{...view,announcement:toastInVillage?toastMsg:undefined,dialog:popup?{
-  ...popup,title:popup.title??(logPopup?'거래 내역':R.s==='friends'?'친구':R.s==='tier'?'티어':popup.back?'받은 공격 상세':'받은 공격'),
+  ...popup,title:popup.title??(logPopup?'거래 내역':R.s==='friends'?'친구':R.s==='tier'?'티어':popup.back?(R.s==='sentd'||R.side==='atk'?'공격 상세':'받은 공격 상세'):'전투 기록'),
   dismiss:()=>{
    const from=R.s,back=(logPopup||from==='tier')&&R.from==='acct'?'acct':'home';
    nav({s:back});
@@ -1734,6 +1847,7 @@ function draw(keep) {
 }
 function markTier(track,index){
  track.dataset.index=index;
+ [...track.children].forEach((card,i)=>card.toggleAttribute('data-focus',i===index));
  $$('.ff-tier-road button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
  $$('.ff-tier-arrow').forEach((button,i)=>button.disabled=i?index>=track.children.length-1:index<=0);
  // 영웅 칸을 보면 승급 목표 대신 TOP 10을 보여요.
@@ -1788,7 +1902,11 @@ function nav(r){
   safeOrders.busy=true;safeOrders.error=false;
   getOrders().then(rows=>{safeOrders.rows=rows},()=>{safeOrders.error=true}).finally(()=>{safeOrders.busy=false;if(R.s==='log')draw()});
  }
- if(r.s==='friends')refreshFriends(r);
+ if(r.s==='friends'){
+  friendsError='';
+  if(friends?.incoming.length&&r.tab==null)r.tab='req';
+  refreshFriends();
+ }
  if(connectedAccount&&r.s==='alerts'&&R.s!=='serverAttack'){
   received=undefined;receivedError=false;
   loadReceived(); // 응답이 올 때는 아래에서 R이 종 화면으로 바뀐 뒤라, 목록을 그리고 배지를 지워요
@@ -1842,6 +1960,13 @@ const A={
   $(`[data-a="vlight:${mode}"]`)?.focus({preventScroll:true});
  },
  serverAttack:id=>loadDestination('결과를 불러오는 중이에요',async()=>({s:'serverAttack',id,detail:await getAttack(id).catch(()=>null)})),
+ sentAttack:id=>loadDestination('결과를 불러오는 중이에요',async()=>({s:'serverAttack',id,side:'atk',detail:await getAttack(id).catch(()=>null)})),
+ sentd:i=>{if(loadSent()[+i])nav({s:'sentd',i:+i})},
+ alertTab:tab=>{
+  if(R.s!=='alerts'){nav({s:'alerts',tab:tab==='atk'?'atk':'def'});return}
+  R.tab=tab==='atk'?'atk':'def';draw();
+  $(`[data-a="alertTab:${R.tab}"]`)?.focus({preventScroll:true});
+ },
  visitFriend:name=>visitFriend(name),
  fightFriend:name=>travel(name),
  acceptFriend:name=>changeFriend('accept',name),
@@ -1939,7 +2064,7 @@ finishOrder:()=>{
 qty:v=>{
  if(orderPending||!R.o)return;
  delete R.orderError;
- R.n=v==='max'?Math.max(1,orderMax(R.c,R.o==='sell')):v==='one'?1:v==='10'?10:Math.max(1,Math.min(MAX_ORDER_QTY,R.n+Number(v)));
+ R.n=v==='max'?Math.max(1,orderMax(R.c,R.o==='sell')):v==='min'?1:Math.max(1,Math.min(MAX_ORDER_QTY,R.n+Number(v)));
  draw();
 },
 fill:()=>{
@@ -1972,7 +2097,7 @@ rename:()=>{S.name=NAMES[(NAMES.indexOf(S.name)+1)%NAMES.length];draw()},confok:
 
 pick:(c,button)=>{
  if(previewCardPlaying())return;
- if(R.s==='battle'){if(raid?.phase!=='pick'||!raid.cards.includes(c)||raid.picked.includes(c))return;raid.sel=c}
+ if(R.s==='battle'){if(raid?.phase!=='pick'||raid.portfolio||!raid.cards.includes(c)||raid.picked.includes(c))return;raid.sel=c}
  else if(R.s==='self'){if(R.hit)return;R.f=c}
  else if(ses?.phase==='pick'&&ses.cards.includes(c)&&!Object.hasOwn(ses.used,c)&&!ses.picked?.includes(c)&&!R.quit){
   if(ses.sel!==c)ses.readCard=false;
@@ -1981,16 +2106,16 @@ pick:(c,button)=>{
  }
  else return;
  const z=previewBattle();
- if((z?.owner||z?.quest)&&z.picked.length<RAID_CARDS-1&&z.preview?.card!==c){
+ if((z?.owner||z?.quest)&&z.preview?.card!==c){
   z.preview={card:c,result:stressTest(c,z.positions).catch(()=>null)};
  }
  if(button.matches('.attack-card-button'))previewOrigin={rect:button.getBoundingClientRect(),keyboard:button.matches(':focus-visible')};
  draw();
-},selfuse:()=>{if(!R.f||R.fx||R.hit)return;const run=R,f=R.f;clearTimeout(timer);stopFx();R.fx=1;draw();
+},selfuse:()=>{if(!R.f||R.fx||R.hit)return;const run=R,f=R.f,handInset=attackHandInset();clearTimeout(timer);stopFx();R.fx=1;draw();
  // 실제 계정은 서버 결과가 와야 어느 건물이 얼마나 맞는지 알아서, 결과를 받은 뒤 연출을 돌려요
  const req=connectedAccount?selfTest(f):Promise.resolve();
  req.then(()=>{if(R!==run)return;const sc=connectedAccount?selfRun?.card:null;
-  const mine=fx=playAttack({stage:()=>$('.ff-stage'),card:f,key:connectedAccount?serverCardKey(f):undefined,type:sc?.category,name:sc?.name,targets:connectedAccount?held().map(h=>({id:h.k,loss:-selfRun.imp(h.k)})):fxTargets(f)});draw();
+  const mine=fx=playAttack({stage:()=>$('.ff-stage'),card:f,key:connectedAccount?serverCardKey(f):undefined,type:sc?.category,name:sc?.name,targets:connectedAccount?held().map(h=>({id:h.k,loss:-selfRun.imp(h.k)})):fxTargets(f),handInset});draw();
   return mine.done.then(()=>{if(R!==run||fx!==mine)return;delete R.fx;R.hit=1;draw();mine.aftermath();timer=setTimeout(()=>{if(R===run)nav({s:'selfr',f})},2200)})},
  ()=>{if(R===run){delete R.fx;toast('결과를 불러오지 못했어요');draw()}})},
 node:id=>pickStage(id),play:id=>{if(R.s==='map'&&String(selectedStage()?.id)===id&&(id==='p'||open(+id))){if(guidedServer())startLivePractice();else startSes(id)}},quit:()=>{if(S.tut!=null)return;if(ses.phase!=='processing'&&!(ses.quest?ses.picked:Object.keys(ses.used)).length)return A.go('map');R.quit=1;draw();$('[data-a="close"].ff-btn')?.focus()},
@@ -2011,12 +2136,12 @@ raidStart:async()=>{
  }
  z.phase='pick';draw();$('[data-a^="pick:"]')?.focus({preventScroll:true});
 },
-raidBack:()=>{if(raid?.phase!=='pick'||raid.picked.length)return;leaveRaid(raid);raid.phase='scout';raid.sel=null;draw()},
+raidBack:()=>{if(raid?.phase!=='pick'||raid.picked.length)return;leaveRaid(raid);raid.phase='scout';raid.sel=null;raid.portfolio=false;draw();$('[data-a="raidStart"]')?.focus({preventScroll:true})},
 raidNext:()=>travel(),raidUse:()=>playRaid(),
 raidPortfolio:()=>{
  if(R.s!=='battle'||!raid||raid.phase==='processing'||raid.detail||raid.reserving||previewCardPlaying())return;
  raid.portfolio=!raid.portfolio;draw();
- $(raid.portfolio?'.detp button':'[data-a="raidPortfolio"]')?.focus({preventScroll:true});
+ $('.ff-raid-chevron')?.focus({preventScroll:true});
 },
 detail:()=>{
  const result=R.s==='battle'?raid:R.s==='ses'?ses:null;
@@ -2034,7 +2159,7 @@ recapok:()=>{
  nav({s:connectedAccount?'home':'villageName'});
  if(connectedAccount){
   toast(`${esc(accountVillageName || nickname)}님, 환영해요`,'',true);
-  loadPrices(true);loadReceived();
+  loadPrices(true);loadReceived();refreshFriendNotifications();
  }
 },
 };
@@ -2042,6 +2167,7 @@ recapok:()=>{
 async function playCard(){
  const z=ses;
  if(!z?.sel||Object.hasOwn(z.used,z.sel)||z.phase!=='pick'||R.quit)return;
+ const handInset=attackHandInset();
  z.card=z.sel;
  z.sel=null;
  z.phase='processing';
@@ -2055,7 +2181,7 @@ async function playCard(){
  emitCard('use',z);
  // 연출과 파손 그림 준비를 함께 기다려요. 나가기 창이 떠 있으면 revealCard가 보류하고, 계속하기에서 이어가요.
  stopFx();
- const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,key:serverCardKey(z.card),targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,key:serverCardKey(z.card),targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent})),handInset});
  const [reveal]=await Promise.all([mount.prepareDamage(z.result.buildings),mine.done]);
  if(ses!==z||mount!==mountedStreet)return;
  z.reveal=reveal;
@@ -2088,7 +2214,7 @@ const uiSound=el=>{
  const a=el.dataset.a||'',c=el.classList,label=`${el.getAttribute('aria-label')||''} ${el.textContent.trim()}`.trim();
  if(['fill','use','tutorialUse'].includes(a))return null;
  if(c.contains('ff-card'))return 'card';
- if(c.contains('ff-hud-btn')||['quit','raidBack','cancelOrder','close'].includes(a)||/^(취소|닫기|뒤로)|닫기|뒤로 가기/.test(label))return 'back';
+ if(c.contains('ff-hud-btn')||c.contains('raid-return')||['quit','raidBack','cancelOrder','close'].includes(a)||/^(취소|닫기|뒤로)|닫기|뒤로 가기/.test(label))return 'back';
  if(/^(order|quick):sell/.test(a)||c.contains('ff-btn--sell'))return 'confirmLow';   // 매도 버튼은 매수보다 낮은 띠링
  if(c.contains('ff-btn--pri')||c.contains('ff-btn--buy')||/^(order|quick):/.test(a)||el.closest('.acts')&&/^go:(map|trade|battle)$/.test(a))return 'confirm';
  if(/^(kind|node|stock|qty|grp|scope|step):/.test(a)||c.contains('ff-vt')||c.contains('bd')||el.getAttribute('role')==='tab'||el.hasAttribute('aria-pressed'))return 'select';
@@ -2097,6 +2223,7 @@ const uiSound=el=>{
 document.addEventListener('click',e=>{if(traveling)return;const el=e.target.closest?.('#app button, #app [role="button"], #app [data-a]');const k=el&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&uiSound(el);if(k)sfx(k)},true);
 document.addEventListener('click',e=>{if(traveling)return;const j=e.target.closest('[data-j]');if(j){if(connectedAccount)return;const k=j.dataset.j;if(k==='market'){S.market=!S.market;save();draw();return}ses=null;clearTimeout(timer);if(k==='reset'){const m=S.market;S=fresh();S.market=m;nav({s:'start'})}else if(k==='skip'){const m=S.market;S=fresh();S.market=m;S.began=true;S.cash=10011000;nav({s:'home'})}else if(k==='full'){STAGES.forEach(s=>S.done[s.id]??=1);save();nav({s:'map'})}else{if(k!=='start'&&k!=='pf'&&S.tut!=null){S.tut=null;S.hold={};S.cash=10011000;S.px.gk=10000;S.log=[]}if(k==='home'&&!S.began){S.began=true;S.cash=10011000}if(k==='map'&&!S.began){S.began=true;S.cash=10011000}nav({s:k})}return}
  if(!e.target.closest('#app'))return;
+ if(R.s==='battle'&&raid?.portfolio&&!e.target.closest('.ff-raid-hud,.raid-return')){A.raidPortfolio();return}
  if(guidedServer()){
   if(orderPending)return;
   const control=e.target.closest('.tutorial-exit, .tutorial-error [data-a]');
@@ -2105,6 +2232,9 @@ document.addEventListener('click',e=>{if(traveling)return;const j=e.target.close
  }
  const skip=e.target.closest('.tutorial-skip');
  if(skip){act(skip);return}
+ const inStreet=mountedStreet?.root.contains(e.target);
+ // 끌어서 지도를 옮긴 직후의 클릭은 거리에서 이미 걸러요.
+ if(inStreet&&['ses','battle'].includes(R.s)&&!e.target.closest('[data-a]')&&cancelRaisedCard())return;
  const step=currentGuide(),t=R.s===step?.[0]?step:null;
  if(R.s==='ses'&&S.tut!=null&&ses?.phase==='processing')return;
  if(t){
@@ -2121,7 +2251,6 @@ document.addEventListener('click',e=>{if(traveling)return;const j=e.target.close
   if(['use','tutorialUse','tutorialSector'].includes(el.dataset.a)||guidedServer()&&el.dataset.a==='fill'){act(el);return}
   S.tut++;act(el);save();draw();return;
  }
- const inStreet=mountedStreet?.root.contains(e.target);
  const inspectTile=inStreet&&!e.detail&&e.target.closest('[data-inspect]');
  if(inspectTile){mountedStreet.inspect(e,inspectTile);return}
  // 모험·전투 마을의 건물을 누르면 업종과 종목 이름을 보여 줘요(끌어 넘긴 직후의 클릭은 빼요).
@@ -2149,7 +2278,8 @@ document.addEventListener('keydown',e=>{
   }
  }
  if(e.key==='Escape'&&S.tut==null){
-  if($('.detp'))return raid?.portfolio?A.raidPortfolio():A.detail();
+  if(R.s==='battle'&&raid?.portfolio)return A.raidPortfolio();
+  if($('.detp'))return A.detail();
   const preview=$('.battle-preview-focus');
   if(preview&&liftedCard()&&!previewCardPlaying()){
    return cancelRaisedCard();
@@ -2163,7 +2293,27 @@ document.addEventListener('submit',e=>{
  e.preventDefault();
  if(!traveling)changeFriend('request',String(new FormData(e.target).get('nickname')??'').trim());
 });
+// 한글을 조합하는 중에 화면을 바꾸면 글자가 끊겨서, 조합이 끝난 뒤에 옮겨요.
+let composing=false;
+document.addEventListener('compositionstart',()=>{composing=true});
+document.addEventListener('compositionend',()=>{composing=false});
 document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='shopq'&&R.s==='trade'){
+  R.q=t.value;
+  clearTimeout(searchTimer);
+  const route=R;
+  const go=()=>{
+   if(R!==route||R.s!=='trade')return;
+   if(composing){searchTimer=setTimeout(go,120);return}
+   if(!t.value.trim())return;
+   resetLists();
+   nav({s:'stock',k:'all',q:t.value});
+   const next=$('#shopq');
+   if(next&&R.s==='stock'){next.focus({preventScroll:true});next.setSelectionRange(next.value.length,next.value.length)}
+  };
+  searchTimer=setTimeout(go,200);
+  return;
+ }
  if(t.id==='shopq'){
   R.q=t.value;
   clearTimeout(searchTimer);

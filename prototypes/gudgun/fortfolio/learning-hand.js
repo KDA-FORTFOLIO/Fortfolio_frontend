@@ -1,9 +1,9 @@
 // Shared by the Gudgun review and the Vite learning and stress-test screens.
-globalThis.renderLearningHand = function(cards,sel,act,used,{describe,esc,btn,ic}){
+globalThis.renderLearningHand = function(cards,sel,act,used,{describe,esc,btn,ic,status=''}){
  const label=act==='selfuse'?'스트레스 테스트 카드':'공격 카드';
  const lifted=cards.includes(sel)&&describe(sel).face?sel:null;
  const handOrder=[...cards.filter(c=>!Object.hasOwn(used,c)),...Object.keys(used)];
- return `<div class="hand battle-hand"><div class="ff-hand battle-hand-row${sel&&!lifted?' has-selection':''}" role="group" aria-label="${label}">${handOrder.map(c=>{
+ return `<div class="hand battle-hand">${status}<div class="ff-hand battle-hand-row${sel&&!lifted?' has-selection':''}" role="group" aria-label="${label}">${handOrder.map(c=>{
   if(c===lifted)return `<div class="battle-card-slot battle-card-slot--empty" data-lifted-card="${esc(c)}" aria-hidden="true"></div>`;
   const spent=Object.hasOwn(used,c);
   const selected=!spent&&c===sel;
