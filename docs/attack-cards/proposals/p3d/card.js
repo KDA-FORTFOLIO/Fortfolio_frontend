@@ -9,7 +9,7 @@ $('hand').innerHTML = Object.keys(THEMES).map(key => CARDS.find(c => c.theme ===
 const grid = turned => {
   $('grid').innerHTML = Object.entries(THEMES).map(([key, t]) => {
     const cards = CARDS.filter(c => c.theme === key);
-    return `<section style="--c:${t.color}"><h3>${emblem(t)}${t.label}<small>${cards.length}장</small></h3>
+    return `<section id="${key}" style="--c:${t.color}"><h3>${emblem(t)}${t.label}<small>${cards.length}장</small></h3>
       <div class="grid${turned ? ' grid--backs' : ''}">${cards.map(c => button(c, 'cell', turned ? back(c) : front(c))).join('')}</div></section>`;
   }).join('');
 };
