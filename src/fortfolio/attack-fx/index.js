@@ -172,7 +172,6 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * @param {string} [input.key] 서버 카드가 빌려 쓰는 그림 키(art.ts serverCardKey). CODE_FX에 없는 카드일 때 써요
  * @param {string} [input.type] 서버가 준 카드 유형(예: '금리 급등' 또는 'rate'). 없으면 이름·코드로 추정해요
  * @param {string} [input.name] 카드 이름. 유형을 추정할 때 써요
- * @param {number} [input.handInset] 무대 아래에서 손패의 카드 위쪽까지 거리(CSS px)
  * @param {{id: string, loss: number, selector?: string}[]} input.targets 종목별 손실률(%, 내리면 양수).
  *   건물은 selector로 찾고, 없으면 키움 거리의 .ff-vt[data-k=id]로 찾아요
  * @param {(id: string, color: string) => void} [input.onHit] 연출이 건물에 닿는 순간 불러요. 마을이 그 건물을 바로 무너뜨려요(district.js)
@@ -180,13 +179,12 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  *   done: 착탄·확산이 끝나면(또는 건너뛰면) 풀려요. 이때 부르는 쪽이 파손 그림으로 다시 그려요.
  *   aftermath: 다시 그린 뒤 불러요. 파손된 건물에 연기·가스·물·잔해를 남겨요.
  */
-export function playAttack({ stage, card, key, type, name, targets, handInset, onHit }) {
+export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   const kind = effectFor({ card, key, type, name });
   const hits = targets.filter(t => t.loss >= HIT_LOSS).sort((a, b) => b.loss - a.loss);
   const layer = document.createElement('div');
   layer.className = 'ff-afx';
   layer.innerHTML = '<canvas aria-hidden="true"></canvas><button type="button" class="ff-afx-skip"><span>건너뛰기</span></button>';
-  if (handInset != null) layer.style.setProperty('--ff-afx-hand-inset', `${handInset}px`);
   const canvas = layer.querySelector('canvas'), ctx = canvas.getContext('2d');
   const ground = document.createElement('canvas'), gctx = ground.getContext('2d');   // 땅에 그리는 것(금·물·그을음). 건물 몸체 자리는 지워요
   let live = [], spawned = [], raf = 0, last = 0, stopped = false, muted = false, box = { x: 0, y: 0, w: 1, h: 1, k: 1 };
@@ -465,7 +463,7 @@ export function playAttack({ stage, card, key, type, name, targets, handInset, o
     })));
     await wait(TIMING.settle);
   }
-  // 화면 위쪽 UI(마을 이름 줄, 포트폴리오 카드, 소리·건너뛰기 버튼 등)가 끝나는 높이. 하늘을 나는 것들은 이보다 아래로 날아야 보여요
+  // 화면 위쪽 UI(마을 이름 줄, 포트폴리오 카드, 소리 버튼 등)가 끝나는 높이. 하늘을 나는 것들은 이보다 아래로 날아야 보여요
   function skyTop() {
     const st = stage(); if (!st) return box.h * 0.1;
     let bottom = 0;

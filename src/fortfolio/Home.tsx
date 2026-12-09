@@ -149,7 +149,7 @@ function HomeHeader({ villageName, alerts, friendRequests, renameVillage, emblem
                   <button type="button" data-a="go:conf" aria-haspopup="dialog">설정</button>
                   <button type="button" data-a="go:log" aria-haspopup="dialog">거래 내역</button>
                   {canLogout && <button type="button" className="ff-logout-trigger" aria-haspopup="dialog" onClick={() => { setMenu(false); logoutDialog.current?.showModal() }}>로그아웃</button>}
-                  <button type="button" aria-haspopup="dialog" onClick={() => { setMenu(false); exitDialog.current?.showModal() }}>게임 종료</button>
+                  <button type="button" className="ff-menu-exit" aria-haspopup="dialog" onClick={() => { setMenu(false); exitDialog.current?.showModal() }}>게임 종료</button>
                 </div>
               </>
             )}

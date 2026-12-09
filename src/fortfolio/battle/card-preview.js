@@ -95,7 +95,7 @@ export function syncPreviewSelection(host, key, { origin, previousCards, onPlay,
   if (!host || !sample) {
     if (lifted !== undefined && returning) sfx('cardReturn')
     lifted = undefined
-    if (returning) animateReturn(host, returning)
+    if (returning && host.parentElement.dataset.mode !== 'raid') animateReturn(host, returning)
     if (host) slidePreviewHand(host, previousCards)
     return
   }
@@ -124,7 +124,7 @@ export function syncPreviewSelection(host, key, { origin, previousCards, onPlay,
   if (lifted !== key) { sfx('cardLift'); sfx('cardMotif', fx) }
   lifted = key
   positionPreview(host, guideSpace)
-  if (returning) animateReturn(host, returning)
+  if (returning && host.parentElement.dataset.mode !== 'raid') animateReturn(host, returning)
   slidePreviewHand(host, previousCards)
 
   if (origin?.keyboard) flipper.element.focus({ preventScroll: true })

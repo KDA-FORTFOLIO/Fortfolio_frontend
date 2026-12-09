@@ -33,7 +33,7 @@
 
 .ff-raid-summary {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
@@ -50,6 +50,7 @@
   font-size: 14px;
   line-height: 1.2;
 }
+.ff-raid-summary .ff-avatar { width: 26px; }
 .ff-raid-total {
   display: flex;
   align-items: baseline;

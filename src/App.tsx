@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { ApiError, debugUser, getMe, getToken } from './api'
 import { signOut } from './push'
 import EnterScreen, { Gate } from './EnterScreen'
@@ -15,6 +15,10 @@ export type Frame = { revision: number; webview: boolean; toast: string } & (
 )
 
 type Screen = 'checking' | 'offline' | 'enter' | 'app'
+
+const BattleOverlay = memo(function BattleOverlay({ markup }: { markup: string }) {
+  return <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: markup }} />
+})
 
 export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickname: string) => void }) {
   const [screen, setScreen] = useState<Screen>(() => demo || debugUser ? 'app' : getToken() ? 'checking' : 'enter')
@@ -110,7 +114,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
                   <div className="ff-stage ses" data-phase={frame.battle.phase} data-mode={frame.battle.mode} inert={Boolean(frame.battle.dialog)}>
                     <div key={frame.battle.sceneKey} className="ff-village" dangerouslySetInnerHTML={{ __html: frame.battle.street }} />
                     <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.header }} />
-                    <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.overlay }} />
+                    <BattleOverlay markup={frame.battle.overlay} />
                     <div className="battle-preview-host" />
                   </div>
                   <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.dialog }} />

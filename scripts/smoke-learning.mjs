@@ -317,6 +317,13 @@ try {
   assert.equal(await mix.getByRole('button').count(), 1);
   assert.deepEqual(await raidPage.locator('.raid-actions button').allTextContents(), ['후퇴하기', '다른 마을', '전투']);
   assert.equal(await raidPage.getByRole('button', {name:'후퇴하기', exact:true}).getAttribute('data-a'), 'go:home');
+  const scoutActions = await raidPage.locator('.raid-actions button').evaluateAll(buttons => {
+    return buttons.map(button => button.getBoundingClientRect().toJSON());
+  });
+  const [retreat, nextVillage, fight] = scoutActions;
+  assert.ok(retreat.y === nextVillage.y && retreat.x < nextVillage.x);
+  assert.ok(retreat.bottom < fight.y && nextVillage.bottom < fight.y);
+  assert.ok(fight.x === retreat.x && Math.abs(fight.right - nextVillage.right) <= 1);
   const slices = await mix.locator('.ff-raid-bar > span').evaluateAll(parts =>
     parts.map(part => getComputedStyle(part).backgroundColor));
   const swatches = await mix.getByRole('list', {name: '업종별 비중'}).locator('i').evaluateAll(parts =>
@@ -332,13 +339,19 @@ try {
   await holdings.waitFor({state:'hidden'});
   assert.ok(await portfolio.evaluate(button => button === document.activeElement));
   await tap(raidPage, 'raidStart');
+  assert.equal(await mix.getByRole('button', {name: '돌아가기'}).count(), 1);   // 첫 카드를 내기 전에는 정찰로 돌아가요
   const remaining = count => raidPage.getByRole('status').filter({hasText: new RegExp(`^사용 가능 카드 ${count}/3$`)});
   await remaining(3).waitFor();
   const firstCard = raidPage.locator('.battle-hand-row .attack-card-button:not([disabled])').first();
   const firstCode = await firstCard.getAttribute('data-card');
+  await raidPage.locator('.battle-hand-row').evaluate(row => { window.initialHand = row; });
   await firstCard.tap();
   const preview = raidPage.locator('.battle-preview-focus .flipper');
   await preview.waitFor();
+  assert.ok(await raidPage.locator('.battle-hand-row').evaluate(row => row === window.initialHand));
+  await firstCard.tap();
+  assert.ok(await raidPage.locator('.battle-hand-row').evaluate(row => row === window.initialHand));
+  assert.notEqual(await raidPage.locator('[data-lifted-card]').getAttribute('data-lifted-card'), firstCode);
   assert.equal(await raidPage.locator('.raid-count').isVisible(), false);
   const villageBounds = await raidView.boundingBox();
   await raidPage.touchscreen.tap(villageBounds.x + 24, villageBounds.y + villageBounds.height / 2);
@@ -363,9 +376,20 @@ try {
         return (handCard.getBoundingClientRect().top - rect.bottom) * node.offsetWidth / rect.width;
       });
       assert.ok(gap >= 24 && gap <= 32, `카드와 손패 사이 간격이 ${gap.toFixed(1)}px예요`);
-      assert.equal(await raidPage.locator('.raid-count').isVisible(), false);
+      await raidPage.locator('.raid-count').waitFor({ state: 'hidden' });
     }
+    if (i === 0) await raidPage.emulateMedia({ reducedMotion: 'no-preference' });
     await preview.press('ArrowUp');
+    if (i === 0) {
+      const skipAttack = raidPage.locator('.ff-afx-skip');
+      await skipAttack.waitFor();
+      const stageBounds = await raidPage.locator('.ses').boundingBox();
+      const skipBounds = await skipAttack.boundingBox();
+      assert.ok(stageBounds.x + stageBounds.width - (skipBounds.x + skipBounds.width) <= 16);
+      assert.ok(stageBounds.y + stageBounds.height - (skipBounds.y + skipBounds.height) <= 16);
+      await skipAttack.tap();
+      await raidPage.emulateMedia({ reducedMotion: 'reduce' });
+    }
     if (i < 2) await remaining(2 - i).waitFor();
   }
   await raidPage.locator('.raid-result').waitFor();
