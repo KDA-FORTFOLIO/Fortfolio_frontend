@@ -627,7 +627,7 @@ async function changeFriend(action,name){
  }
 }
 
-const SHOP_SECTORS=['it','mobility','finance','health','industrial','materials','energy','consumer','media','etf'];
+const SHOP_SECTORS=['it','mobility','finance','health','industrial','materials','energy','consumer','media'];   // ETF는 상점에서 뺐어요(업종 9칸 = 3×3)
 const shopSectors={...SEC,finance:'금융·부동산',all:'전체 종목'};
 const shopArt=(sector,height,width,level=2)=>{
  const column=(ZONES[sector]??ZONES.industrial).atlas;
@@ -638,7 +638,7 @@ const shopArt=(sector,height,width,level=2)=>{
 };
 const num=n=>Math.round(n).toLocaleString('ko-KR');
 const cashTag=()=>`<span class="ff-shop-cash" aria-label="현금 ${won(S.cash)}"><small>현금</small><b>${won(S.cash)}</b></span>`;
-const shopTile=(sector,action,name,art,aria='')=>`<button type="button" class="bd" data-a="${action}" ${aria}>${art??shopArt(sector,108,124)}<span class="cap"><b>${esc(name)}</b></span></button>`;
+const shopTile=(sector,action,name,art,aria='')=>`<button type="button" class="bd" data-a="${action}" ${aria}>${art??shopArt(sector,86,74)}<span class="cap"><b>${esc(name)}</b></span></button>`;
 const ownedQty=c=>S.hold[c]?.q??0;
 const priceReady=c=>S.px[c]>0&&(!connectedAccount||live.has(c));
 const marketLabel=()=>connectedAccount?(guidedServer()?'연습 거래':'계좌 연동'):'모의 거래';

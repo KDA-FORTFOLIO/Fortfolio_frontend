@@ -500,7 +500,7 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff .ff-street--district .ff-vt:focus-visible{outline:2px solid var(--focus)}
 
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .bd{position:relative;display:grid;min-width:0;overflow:hidden;padding:4px 4px 0;border:1px solid var(--line);border-radius:var(--radius-md);background:#fff;box-shadow:var(--shadow-control);color:var(--ink);text-align:left;cursor:pointer;transition:translate .12s var(--ff-ease-out),box-shadow .12s var(--ff-ease-out)}.bd:active{translate:0 1px}
 .bd .plot{align-items:center;border:0;border-radius:var(--radius-card);background:color-mix(in srgb,var(--c) 6%,var(--surface-sunken))}
 .plot{position:relative;isolation:isolate;display:flex;justify-content:center;width:100%}
@@ -841,9 +841,10 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff-market-stage .shelf{gap:10px}
 .ff-market-stage .shelf>.bd:only-child{grid-column:1 / -1;justify-self:center;width:min(100%,168px)}
 .ff-market-stage .bd{padding:4px 4px 0;background:var(--surface);border-color:var(--v-edge);text-align:center}
-.ff-market-stage .bd .plot{height:124px;overflow:hidden}
+.ff-market-stage .bd .plot{height:92px;overflow:hidden}
+.ff-market-stage .shelf>.bd:only-child .plot{height:124px}  /* 튜토리얼의 굳건주식 한 칸은 크게 그대로 */
 .ff-market-stage .bd .cap{justify-content:center;min-height:32px;padding:2px}
-.ff-market-stage .bd .cap b{font-size:13px;line-height:1.2;white-space:normal;word-break:keep-all}
+.ff-market-stage .bd .cap b{font-size:12px;line-height:1.2;white-space:normal;word-break:keep-all}
 
 .ff-shop-tools{display:grid;flex:none;gap:8px;padding:10px 12px 4px}
 .ff-shop-find{display:flex;align-items:center;gap:8px;min-width:0}
