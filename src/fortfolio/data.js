@@ -37,4 +37,12 @@ const STAGES=[
 // KRICS 2단계 업종 24개, 1단계 코드별
 const GROUPS={'10':[['1010','에너지'],['1020','기초 화학'],['1030','유틸리티']],'20':[['2010','소재']],'30':[['3010','자본재'],['3020','배터리 및 전기 장비'],['3030','기업 서비스'],['3040','무역 및 물류 서비스'],['3050','복합 기업']],'40':[['4010','자동차 및 부품'],['4020','모빌리티 서비스']],'50':[['5010','IT 소프트웨어'],['5020','IT 하드웨어'],['5030','반도체 및 디스플레이'],['5040','IT 서비스']],'60':[['6010','금융'],['6020','부동산']],'70':[['7010','필수소비재'],['7020','자유소비재']],'80':[['8010','헬스케어 제품 및 서비스'],['8020','제약 및 바이오']],'90':[['9010','통신 서비스'],['9020','미디어'],['9030','콘텐츠']]};
 
-export { CARD, CH, GROUPS, ICON, IMP, K, MW, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total };
+// 건물 말풍선에 업종 옆으로 산업그룹(KRICS 2단계)을 보여 줘요. 시제품 종목은 KRICS 분류(백엔드 krics_stocks.csv)를 넣어 두고,
+// 서버에서 받은 종목은 받을 때 noteGroup으로 더해요.
+const GROUP_CODE={'삼성전자':'5030','SK하이닉스':'5030','삼성전기':'5020','LG화학':'1020','롯데케미칼':'1020','현대차':'4010','기아':'4010','KB금융':'6010','신한지주':'6010','아모레퍼시픽':'7010','호텔신라':'7020','셀트리온':'8020','유한양행':'8020','POSCO홀딩스':'2010','고려아연':'2010','NAVER':'9020','카카오':'9020','HD현대중공업':'3010','한화에어로스페이스':'3010'};
+const GROUP_NAME=Object.fromEntries(Object.values(GROUPS).flat());
+const groupByName=new Map(Object.entries(GROUP_CODE).map(([name,code])=>[name,GROUP_NAME[code]]));
+const noteGroup=(name,group)=>{if(name&&group)groupByName.set(name,group)};
+const groupOf=name=>groupByName.get(name);
+
+export { CARD, CH, GROUPS, ICON, IMP, K, MW, groupOf, noteGroup, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total };

@@ -122,8 +122,8 @@
 .ff-acct-row .meta { font-size: 11px; color: var(--ink-muted); }
 .ff-acct-row .meta b { color: var(--ink); font-weight: 700; }
 .ff-acct-row .ret { font-size: 11px; text-align: right; }
-.ff-acct-row .cells { grid-column: 1 / -1; margin-top: 6px; display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; }
-.ff-acct-row .cells i { height: 5px; border-radius: 1.5px; background: var(--track); }
+.ff-acct-row .cells { grid-column: 1 / -1; margin-top: 6px; display: block; height: 5px; overflow: hidden; border-radius: 3px; background: var(--track); }
+.ff-acct-row .cells i { display: block; height: 100%; min-width: 2px; border-radius: 3px; }
 .ff-risk { grid-template-columns: 1fr 1fr; }
 .ff-risk h4, .ff-risk .ff-golink { grid-column: 1 / -1; }
 .ff-risk .worst, .ff-risk .best { display: grid; gap: 1px; font-size: 11px; color: var(--ink-muted); }

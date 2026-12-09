@@ -493,6 +493,8 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 /* 무너짐 연출(district.js crumble): 덧그린 건물·흙먼지·조각 */
 .district-collapse{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .district-collapse>canvas{position:absolute}
+.district-scaffold{position:absolute;border:1.5px dashed #a8742a;border-bottom:0;border-radius:2px 2px 0 0;background:repeating-linear-gradient(0deg,transparent 0 8px,rgb(168 116 42 / 55%) 8px 9.5px),repeating-linear-gradient(90deg,transparent 0 calc(50% - 1px),rgb(168 116 42 / 45%) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px));pointer-events:none}
+.district-site{position:absolute;aspect-ratio:2/1;border-radius:50%;background:radial-gradient(closest-side,rgb(196 160 98 / 70%),rgb(196 160 98 / 35%) 70%,transparent);pointer-events:none}
 .district-dust{position:absolute;border-radius:50%;background:radial-gradient(circle,#e9dcc4 0%,#cdb994cc 45%,#b8a58200 70%);pointer-events:none}
 .district-chip{position:absolute;background:#7c6a55;border-radius:1px;pointer-events:none}
 .district-frame{transform-origin:50% 42%}
@@ -762,6 +764,7 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff .vinfo{position:absolute;z-index:3;margin:0;transform:translate(-50%,-100%);display:grid;justify-items:center;gap:1px;padding:6px 12px 7px;border-radius:14px;background:var(--panel);border:1.5px solid var(--v-edge);box-shadow:0 3px 0 var(--v-side),0 6px 12px rgb(40 62 48 / .16);white-space:nowrap;pointer-events:none;animation:vinfo-in .16s var(--ff-ease-out) both}
 .ff .vinfo small{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--ink-muted)}
 .ff .vinfo small i{width:8px;height:8px;border-radius:3px;background:var(--c)}
+.ff .vinfo small em{font-style:normal;font-weight:600;white-space:nowrap}
 .ff .vinfo b{font-size:14px;font-weight:800;color:var(--ink)}
 @keyframes vinfo-in{from{opacity:0;transform:translate(-50%,calc(-100% + 6px))}}
 @media (prefers-reduced-motion:reduce){.ff .vinfo{animation:none}}
@@ -1253,10 +1256,10 @@ html,body{touch-action:pan-x pan-y}
 .ff .ff-tier-arrow:last-child{right:0}
 .ff .ff-tier-arrow:disabled{opacity:0;pointer-events:none}
 .ff .ff-tier-road{position:relative;display:flex;justify-content:space-between;padding:0 4px}
-.ff .ff-tier-road::before,.ff .ff-tier-road::after{content:"";position:absolute;left:18px;top:50%;height:4px;translate:0 -50%;border-radius:2px;background:var(--track);width:calc(100% - 36px)}
+.ff .ff-tier-road::before,.ff .ff-tier-road::after{content:"";position:absolute;z-index:0;left:18px;top:50%;height:4px;translate:0 -50%;border-radius:2px;background:var(--track);width:calc(100% - 36px)}
 .ff .ff-tier-road::after{background:var(--brand);width:calc((100% - 36px)*var(--p,0))}
 .ff .ff-tier-road button[data-state=locked] svg{opacity:.72;filter:saturate(.6)}
-.ff .ff-tier-road button{position:relative;width:36px;height:40px;padding:3px;border:0;border-radius:12px;background:none;cursor:pointer}
+.ff .ff-tier-road button{position:relative;z-index:1;width:36px;height:40px;padding:3px;border:0;border-radius:12px;background:none;cursor:pointer}
 .ff .ff-tier-road button svg{transition:scale .15s ease-out}
 .ff .ff-tier-road button[aria-pressed=true] svg{scale:1.18}
 .ff .ff-tier-road button[data-state=now]{background:var(--tier-hi);box-shadow:inset 0 0 0 1.5px var(--tier-edge)}

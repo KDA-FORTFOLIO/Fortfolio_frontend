@@ -3,7 +3,7 @@ import atlas from '../../../prototypes/gudgun/fortfolio/street/village-buildings
 import tutorialHouse from '../../../prototypes/gudgun/fortfolio/street/house-yard-kiwoom.png?url';
 import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
 import {cl, esc, sg} from '../display.ts';
-import {SEC} from '../data.js';
+import {SEC, groupOf} from '../data.js';
 import {mountHomeCamera} from './home-camera.js';
 import {ZONES, damageState, levelFor} from './layout.js';
 
@@ -421,6 +421,66 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       moving.forEach(([made, stage, gentle]) => crumble(made, stage, color, gentle));
     }
 
+    // 처음 산 종목: 마을의 빈 필지에 비계가 서고, 건물이 아래층부터 한 층씩 올라간 뒤 흙먼지가 걷혀요.
+    // 건물은 캔버스에서 잠깐 빼 두고(빈 필지), 무너짐 연출과 같은 판 위에 그 건물 그림을 덧그려 올려요.
+    async function construct(id) {
+      await ready;
+      if (!current || signal.aborted || still.matches) return;
+      const stock = current.sprites.find(sprite => sprite.id === id);
+      if (!stock || stock.house || stock.building) return;
+      if (!artImage.naturalWidth) await artImage.decode().catch(() => {});
+      const made = buildingCopy(stock);
+      if (!made || signal.aborted) return;
+      const {copy, box, ground} = made;
+      const repaint = () => { ++generation; scene.paintReady(canvas, current, selectedId ? {buildingId: selectedId} : undefined); };
+      stock.building = true;
+      repaint();
+      // 홈 지도가 화면보다 넓어서 새 건물이 밖에 있으면 보이게 옮겨요.
+      const view = camera?.state;
+      if (view) {
+        const toRoot = (value, offset, size, pan) => offset + size / 2 + pan + (value - size / 2) * view.zoom;
+        const mx = toRoot(stock.left + stock.width / 2, frame.offsetLeft, frame.offsetWidth, view.x);
+        const my = toRoot(stock.top + stock.height / 2, frame.offsetTop, frame.offsetHeight, view.y);
+        camera.reveal(root.clientWidth / 2 - mx, root.clientHeight * .4 - my);
+      }
+      const pct = value => `${Math.max(0, Math.min(100, (value - box.top) / box.height * 100))}%`;
+      const from = pct(ground[1]), to = pct(stock.top - 2);
+      const scaffold = document.createElement('i');
+      scaffold.className = 'district-scaffold';
+      Object.assign(scaffold.style, {left: `${stock.left + stock.width * .1}px`, top: `${stock.top}px`, width: `${stock.width * .8}px`, height: `${ground[1] - stock.top}px`});
+      const site = document.createElement('i');
+      site.className = 'district-site';
+      Object.assign(site.style, {left: `${ground[0]}px`, top: `${ground[1]}px`, width: `${stock.width * .9}px`});
+      collapseLayer.append(site, scaffold, copy);
+      const floors = Math.max(3, Math.min(8, Math.round(stock.height / 18)));
+      const done = [
+        site.animate([{opacity: 0, transform: 'translate(-50%, -50%) scale(.6)'}, {opacity: 1, transform: 'translate(-50%, -50%)', offset: .15}, {opacity: 1, transform: 'translate(-50%, -50%)', offset: .85}, {opacity: 0, transform: 'translate(-50%, -50%)'}],
+          {duration: 2600, easing: 'ease-out', fill: 'forwards'}).finished,
+        scaffold.animate([{clipPath: 'inset(100% 0 0 0)', opacity: 1}, {clipPath: 'inset(0 0 0 0)', opacity: 1, offset: .25}, {clipPath: 'inset(0 0 0 0)', opacity: 1, offset: .8}, {clipPath: 'inset(0 0 0 0)', opacity: 0}],
+          {duration: 2400, delay: 150, easing: 'ease-out', fill: 'both'}).finished,
+        copy.animate([{clipPath: `inset(${from} 0 0 0)`}, {clipPath: `inset(${to} 0 0 0)`}],
+          {duration: 1400, delay: 650, easing: `steps(${floors}, end)`, fill: 'both'}).finished,
+        copy.animate([{transform: 'none'}, {transform: 'scale(1.04, .96)', offset: .4}, {transform: 'none'}],
+          {duration: 320, delay: 2050, easing: 'ease-out'}).finished,
+      ];
+      const size = stock.width * .5;
+      for (let i = 0; i < 10; i++) {                                   // 다 지으면 밑동에서 흙먼지가 퍼지며 걷혀요
+        const dust = document.createElement('i'), an = rnd(-Math.PI, 0) * .9 - .15, d = size * rnd(.6, 1.3);
+        dust.className = 'district-dust';
+        Object.assign(dust.style, {left: `${ground[0] + rnd(-.25, .25) * stock.width}px`, top: `${ground[1] - rnd(0, .06) * stock.height}px`, width: `${size}px`, height: `${size}px`});
+        collapseLayer.append(dust);
+        done.push(dust.animate([
+          {transform: 'translate(-50%, -50%) scale(.3)', opacity: 0},
+          {transform: 'translate(-50%, -50%) scale(.8)', opacity: .9, offset: .2},
+          {transform: `translate(calc(-50% + ${Math.cos(an) * d}px), calc(-50% + ${Math.sin(an) * d * .45 - size * .2}px)) scale(1.6)`, opacity: 0},
+        ], {duration: rnd(1000, 1400), delay: 1900 + rnd(0, 200), easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'backwards'}).finished.then(() => dust.remove(), () => dust.remove()));
+      }
+      await Promise.allSettled(done);
+      stock.building = false;
+      [site, scaffold, copy].forEach(node => node.remove());
+      if (!signal.aborted) repaint();
+    }
+
     async function prepareDamage(buildings) {
       const update = ++damageUpdate;
       const changes = new Map(buildings.map(b => [b.id, b.returnPercent]));
@@ -494,12 +554,12 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       inspected = sprite.id;
       hit.setAttribute('aria-expanded','true');
       const many = sprite.town ? `${sprite.count}종목` : '';
-      frame.insertAdjacentHTML('beforeend', `<p class="vinfo" role="status" style="--c:var(--sector-${sprite.sector});left:clamp(70px,${sprite.left + sprite.width / 2}px,calc(100% - 70px));top:${Math.max(36, sprite.top + sprite.height * .12)}px"><small><i aria-hidden="true"></i>${esc(SEC[sprite.sector] ?? '')}</small><b>${esc(sprite.town ? many : sprite.name)}</b></p>`);
+      frame.insertAdjacentHTML('beforeend', `<p class="vinfo" role="status" style="--c:var(--sector-${sprite.sector});left:clamp(70px,${sprite.left + sprite.width / 2}px,calc(100% - 70px));top:${Math.max(36, sprite.top + sprite.height * .12)}px"><small><i aria-hidden="true"></i>${esc(SEC[sprite.sector] ?? '')}${!sprite.town && groupOf(sprite.name) ? `<em>· ${esc(groupOf(sprite.name))}</em>` : ''}</small><b>${esc(sprite.town ? many : sprite.name)}</b></p>`);
       revealInfo(frame.querySelector('.vinfo'), sprite);
       return true;
     }
 
-    return {ready, pick, selectHome, scene: snapshot, prepareDamage, resetDamage, inspect, clearInspect, repaint: () => paintCanvas(true)};
+    return {ready, pick, selectHome, scene: snapshot, prepareDamage, resetDamage, construct, inspect, clearInspect, repaint: () => paintCanvas(true)};
   }
   return {markup,mount};
 }

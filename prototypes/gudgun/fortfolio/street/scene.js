@@ -2209,6 +2209,7 @@ function spriteRect(stock, level = levelFor(stock), anchor = buildingAnchor(stoc
 
 // 아틀라스 칸을 자르거나 덧그리지 않고 그대로 옮긴다
 function building(stock, shade = true) {
+  if (stock.building) return;                // 짓는 중인 건물은 빈 필지로 두고, 마을 위 연출 판에서 올라가요
   const s = spriteRect(stock);
   const [x, y] = P(...buildingAnchor(stock), 2);
   if (shade) softShade(x + 5, y + 3, FOOT * .52 * (stock.size ?? 1), .2);
