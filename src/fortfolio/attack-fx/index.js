@@ -2,6 +2,7 @@
 // 마을 코드는 건드리지 않아요. 건물 위치는 키움 거리의 건물 버튼(.ff-vt[data-k])에서 읽어요.
 // 그림은 Kenney(CC0) 임시 소스예요. UX/UI 그림이 오면 아래 ART의 파일만 바꿔요.
 import { I, ic } from '../display.ts';
+import { MIN_DAMAGE_LOSS } from '../street/layout.js';
 import missileUrl from './missile.png?url';
 import flameUrl from './flame.png?url';
 import puffUrl from './puff.png?url';
@@ -110,8 +111,8 @@ export function effectFor({ card = '', key, type, name } = {}) {
   return CODE_FX[card] || CARD_FX[card] || CARD_FX[key] || TYPE_FX[cardType({ card, type, name })] || 'missile';
 }
 
-const TIMING = { alert: 650, flight: 900, stagger: 180, spread: 2200, settle: 300, quake: 2400, crack: 1700, pass: 2600, rise: 1500, burn: 2400, inflate: 1100, storm: 2200, chain: 900, lock: 1100, focus: 800, drain: 1300 };
-export const HIT_LOSS = 5;                                   // 파손 그림이 시작되는 손실률(%)과 같아요
+const TIMING = { alert: 460, flight: 720, stagger: 150, spread: 2200, settle: 260, quake: 2400, crack: 1700, pass: 2600, rise: 1500, burn: 2400, inflate: 1100, storm: 2200, chain: 900, lock: 650, focus: 500, drain: 1300 };
+export const HIT_LOSS = MIN_DAMAGE_LOSS;
 
 // ── 그림 준비: 한 번만 받아요
 const IMG = {};
@@ -274,9 +275,10 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     if (!muted && !stopped) IMPACT[kind]?.(amp);
     if (!el || reduced()) return;
     el.animate(Array.from({ length: steps }, (_, i) => {
-      const e = amp * (1 - i / steps);
-      return { transform: i === steps - 1 ? 'none' : `translate(${rnd(-e, e)}px,${rnd(-e, e) * 0.6}px)` };
-    }), { duration: ms });
+      const e = Math.min(amp, 9) * (1 - i / steps) ** 2;
+      const side = i % 2 ? 1 : -1;
+      return { transform: i === steps - 1 ? 'none' : `translate(${e * side}px,${-e * .44}px) rotate(${e * side * .08}deg)` };
+    }), { duration: ms, easing: 'ease-out' });
   }
 
   // ── 타격: 스킬 이펙트가 건물에 닿는 순간. 타격 이펙트(hit.js) + 건물 번쩍·움찔 + 히트 스톱
@@ -322,7 +324,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     });
     const el = stage()?.querySelector('.ff-street, .ff-village');
     el?.animate(frames, { duration: ms });
-    layer.animate(frames, { duration: ms });
+    canvas.animate(frames, { duration: ms });
     swayBuildings(ms, amp * sway, env);
   }
   // 건물 휘청임: transform은 파손 그림(납작해짐)이 쓰고 있어서 따로 쓰는 rotate 속성으로 흔들어요

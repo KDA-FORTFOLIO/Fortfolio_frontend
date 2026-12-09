@@ -327,29 +327,21 @@ const SFX = {
   },
   // 앞뒤 뒤집기: 공기를 가르는 '휙' 끝에 살짝 '틱'
   cardFlip() {
-    const k = rnd(0.94, 1.06);
-    noise({ type: 'bandpass', freq: 2600 * k, to: 900 * k, q: 1.4, gain: 0.198, attack: 0.008, release: 0.07 });
-    noise({ at: 0.06, type: 'highpass', freq: 3200, gain: 0.072, attack: 0.001, release: 0.012 });
+    noise({ type: 'bandpass', freq: 2200, to: 760, q: 1.3, gain: 0.23, attack: 0.006, release: 0.10 });
+    tone({ at: 0.045, freq: 600, to: 420, gain: 0.055, release: 0.06 });
   },
+
   // 손패로 돌려놓기: 가벼운 '톡'
   cardReturn() {
     tone({ type: 'triangle', freq: 540, to: 380, gain: 0.14, attack: 0.002, release: 0.05 });
     noise({ type: 'bandpass', freq: 1500, q: 2, gain: 0.07, attack: 0.001, release: 0.02 });
   },
-  // 위로 밀어 날리기: 올라가며 '휘이익' → 꼭대기 '반짝' → 내리꽂혀 분수에서 '쾅'과 빛이 터져요.
-  // 시간은 card-preview.js의 날아가는 그림(꼭대기 0.41초, 착지 0.64초)에 맞췄어요
-  cardPlay() {
-    noise({ type: 'bandpass', freq: 450, to: 3400, q: 1.3, gain: 0.2, attack: 0.3, release: 0.12 });
-    tone({ freq: 320, to: 1250, gain: 0.04, attack: 0.3, release: 0.1 });
-    [2093, 2637, 3136].forEach((f, i) => tone({ at: 0.39 + i * 0.03, freq: f, gain: 0.05, attack: 0.002, release: 0.16 }));
-    noise({ at: 0.45, type: 'bandpass', freq: 3200, to: 700, q: 1.2, gain: 0.12, attack: 0.1, release: 0.09 });
-    const hit = 0.64;
-    tone({ at: hit, freq: 150, to: 48, gain: 0.45, attack: 0.003, release: 0.32 });
-    noise({ at: hit, freq: 2600, to: 260, gain: 0.3, attack: 0.002, release: 0.26 });
-    noise({ at: hit, type: 'highpass', freq: 4200, gain: 0.08, attack: 0.002, release: 0.22 });
-    tone({ at: hit + 0.01, freq: 1047, gain: 0.05, attack: 0.004, release: 0.5 });
-    tone({ at: hit + 0.01, type: 'triangle', freq: 1568, gain: 0.035, attack: 0.004, release: 0.45 });
+  // 위로 밀어 날리기: 올라가며 '휘이익' → 분수에 내리꽂히는 '쿵'(card-preview.js의 날아가는 시간에 맞췄어요)
+  cardLaunch() {
+    noise({ type: 'bandpass', freq: 480, to: 4500, q: 1.2, gain: 0.28, attack: 0.055, release: 0.28 });
+    tone({ at: 0.34, freq: 116, to: 52, gain: 0.24, release: 0.19 });
   },
+
   // 유형 소리: 카드를 집으면 그 카드의 공격 연출을 줄인 예고편 소리가 나요(아래 MOTIF)
   cardMotif(kind) { (MOTIF[kind] || MOTIF.missile)(); },
 };

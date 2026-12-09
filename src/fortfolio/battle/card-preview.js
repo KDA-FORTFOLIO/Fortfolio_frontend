@@ -60,27 +60,31 @@ function slidePreviewHand(host, previousCards) {
   }
 }
 
-function positionPreview(host) {
+function positionPreview(host, guideSpace) {
   const hand = host.parentElement.querySelector('.battle-hand-row')
   if (!hand) return
 
   const bounds = host.getBoundingClientRect()
   const zoom = bounds.width / host.offsetWidth
-  const dockBottom = (bounds.bottom - hand.getBoundingClientRect().top) / zoom + 8
+  const firstCard = hand.querySelector('.attack-card-button') ?? hand
+  const dockBottom = (bounds.bottom - firstCard.getBoundingClientRect().top) / zoom + 30
+  const hud = host.parentElement.querySelector('.scoutc') ?? host.parentElement.querySelector('.ff-hud')
+  const hudBottom = hud ? (hud.getBoundingClientRect().bottom - bounds.top) / zoom : 0
   host.style.setProperty('--preview-dock-bottom', `${dockBottom}px`)
+  host.style.setProperty('--preview-available', `${Math.max(112, host.offsetHeight - dockBottom - hudBottom - guideSpace - 8)}px`)
 }
 
-export function syncPreviewSelection(host, key, { origin, previousCards, onPlay }) {
+export function syncPreviewSelection(host, key, { origin, previousCards, onPlay, onCancel, onFlip, guideSpace = 0 }) {
   if (selection?.host === host && selection?.key === key) {
-    if (selection && !selection.playing) positionPreview(host)
+    if (selection && !selection.playing) positionPreview(host, guideSpace)
     return
   }
   const returning = selection && selection.host === host && !selection.playing && !motion.matches
     ? { key: selection.key, rect: selection.stage.getBoundingClientRect() }
     : null
   if (selection) {
+    selection.resize.disconnect()
     selection.stage.getAnimations().forEach(animation => animation.cancel())
-    selection.flipped.disconnect()
     selection.flipper.destroy()
     selection.host.replaceChildren()
     selection = undefined
@@ -100,15 +104,22 @@ export function syncPreviewSelection(host, key, { origin, previousCards, onPlay 
     <div class="stage"></div>
   </div>`
   const stage = host.querySelector('.stage')
-  const flipper = design.mountFlipper(stage, card, art, { play: previewPlayGesture(stage, host, onPlay) })
-  // 앞뒤가 바뀔 때마다 카드-skin이 aria-label을 바꿔요. 그걸 듣고 '휙' 소리를 내요
-  const flipped = new MutationObserver(() => sfx('cardFlip'))
-  flipped.observe(flipper.element, { attributes: true, attributeFilter: ['aria-label'] })
-  selection = { host, key, fx, stage, flipper, flipped, playing: false }
+  const flipper = design.mountFlipper(stage, card, art, {
+    play: previewPlayGesture(stage, host, onPlay, onCancel),
+    onFlip: showingBack => {
+      sfx('cardFlip')
+      onFlip?.(showingBack)
+    },
+  })
+  const resize = new ResizeObserver(() => {
+    if (selection?.stage === stage && !selection.playing) positionPreview(host, guideSpace)
+  })
+  selection = { host, key, fx, stage, flipper, resize, playing: false }
+  resize.observe(host)
   // 새 카드를 집을 때만 소리를 내요(같은 카드로 화면만 다시 그릴 때는 조용히)
   if (lifted !== key) { sfx('cardLift'); sfx('cardMotif', fx) }
   lifted = key
-  positionPreview(host)
+  positionPreview(host, guideSpace)
   if (returning) animateReturn(host, returning)
   slidePreviewHand(host, previousCards)
 
@@ -123,7 +134,7 @@ export function syncPreviewSelection(host, key, { origin, previousCards, onPlay 
   ], { duration: 260, easing: motionEase(stage) })
 }
 
-function previewPlayGesture(stage, host, onPlay) {
+function previewPlayGesture(stage, host, onPlay, onCancel) {
   let zoom = 1
   let startY = 0
   let autoPlayY = -Infinity
@@ -142,16 +153,14 @@ function previewPlayGesture(stage, host, onPlay) {
     },
     move(dy) {
       if (stage.inert) return
-      const lift = Math.min(0, startY + dy / zoom)
+      const lift = startY + dy / zoom
       stage.style.transform = `translateY(${Math.max(autoPlayY, lift)}px)`
       if (dy < 0 && lift <= autoPlayY) onPlay()
     },
     release(dy) {
       if (stage.inert) return
-      if (dy / zoom <= -Math.min(42, stage.offsetHeight * .24)) {
-        onPlay()
-        return
-      }
+      if (dy / zoom <= -Math.min(42, stage.offsetHeight * .24) && onPlay()) return
+      if (dy / zoom >= 36 && onCancel() !== false) return
       const visual = getComputedStyle(stage).transform
       stage.style.removeProperty('transform')
       if (!motion.matches && visual !== 'none') stage.animate([
@@ -160,6 +169,7 @@ function previewPlayGesture(stage, host, onPlay) {
       ], { duration: 180, easing: motionEase(stage) })
     },
     activate: onPlay,
+    cancel: onCancel,
   }
 }
 
@@ -246,7 +256,7 @@ export async function animatePreviewUse() {
   entry.playing = true
   entry.stage.inert = true
   lifted = undefined
-  sfx('cardPlay')
+  sfx('cardLaunch')
   if (motion.matches) return true
 
   const activeTransform = getComputedStyle(entry.stage).transform
@@ -267,10 +277,10 @@ export async function animatePreviewUse() {
   const transform = (x, y, scale) =>
     `translate(${(x - rect.x - rect.width / 2) / zoom}px, ${(y - rect.y - rect.height / 2) / zoom}px) scale(${scale})`
 
-  const apex = 410
-  const dive = apex + 40
-  const landing = dive + 190
-  const flashDuration = 480
+  const apex = 210
+  const dive = apex + 36
+  const landing = dive + 142
+  const flashDuration = 220
   const duration = landing + flashDuration
   flashPreviewUse(entry.host, (targetX - hostBounds.x) / zoom, (targetY - hostBounds.y) / zoom, landing, flashDuration, entry.fx)
   const flight = entry.stage.animate([
@@ -288,9 +298,3 @@ export async function animatePreviewUse() {
   }
   return entry === selection
 }
-
-// 카드 제목 글꼴
-const font = document.createElement('link')
-font.rel = 'stylesheet'
-font.href = 'https://fonts.googleapis.com/css2?family=Hahmlet:wght@800;900&display=swap'
-document.head.append(font)

@@ -64,7 +64,7 @@ function serverResult(stage, holdings, run) {
       change: Number(result.weighted_return_pct) * 100,
       market: Number(result.market_return_pct) * 100,
       star: result.star,
-      rows: result.impact_details.map(row => ({ name: row.name, change: row.impact_pct * 100 })),
+      rows: result.impact_details.map(row => ({ name: row.name, change: row.impact_pct * 100, reason: row.reason })),
     })),
     stars: run.stars,
     reward: Number(run.reward),

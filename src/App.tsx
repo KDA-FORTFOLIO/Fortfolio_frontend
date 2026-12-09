@@ -11,7 +11,7 @@ const demo = new URLSearchParams(location.search).get('demo') === '1'
 export type Frame = { revision: number; webview: boolean; toast: string } & (
   | { kind: 'home'; home: HomeView }
   | { kind: 'markup'; markup: string }
-  | { kind: 'battle'; battle: {header: string; street: string; overlay: string; dialog: string; phase: string; mode?: string} }
+  | { kind: 'battle'; battle: {sceneKey: string | number; header: string; street: string; overlay: string; dialog: string; phase: string; mode?: string} }
 )
 
 type Screen = 'checking' | 'offline' | 'enter' | 'app'
@@ -88,7 +88,9 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
                 ) : (
                   <Gate pose="worry" title={<>서버에 연결하지<br />못했어요</>}>
                     <div className="row2" role="alert">
-                      <button type="button" className="ff-btn ff-btn--flat" onClick={signOut}>로그아웃</button>
+                      <button type="button" className="ff-btn ff-btn--flat" onClick={() => {
+                        if (window.confirm('로그아웃 하시겠습니까?')) void signOut()
+                      }}>로그아웃</button>
                       <button type="button" className="ff-btn ff-btn--pri" onClick={() => setScreen('checking')}>다시 시도</button>
                     </div>
                   </Gate>
@@ -106,7 +108,7 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
                 <div className="ff-phone" key="battle">
                   {!frame.webview && statusBar}
                   <div className="ff-stage ses" data-phase={frame.battle.phase} data-mode={frame.battle.mode} inert={Boolean(frame.battle.dialog)}>
-                    <div className="ff-village" dangerouslySetInnerHTML={{ __html: frame.battle.street }} />
+                    <div key={frame.battle.sceneKey} className="ff-village" dangerouslySetInnerHTML={{ __html: frame.battle.street }} />
                     <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.header }} />
                     <div className="ff-battle-part" dangerouslySetInnerHTML={{ __html: frame.battle.overlay }} />
                     <div className="battle-preview-host" />
