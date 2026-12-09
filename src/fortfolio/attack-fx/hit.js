@@ -165,27 +165,8 @@ const HITS = {
       const an = i / 14 * TAU + rnd(-0.2, 0.2), ex = Math.cos(an), ey = Math.sin(an) * 0.5;
       return puff('dust', G.x + ex * G.f * 0.9, G.g + G.f * 0.15 + ey * G.f * 0.9, { vx: ex * rnd(70, 110) * S, vy: ey * rnd(70, 110) * S - 6 * S, drag: 0.93, delay: rnd(0, 60), life: rnd(800, 1050), s0: 10 * S, s1: rnd(24, 34) * S, a: 0.75 });
     });
-    const ground = [[-1, 0.5], [1, 0.5], [-1, -0.5], [1, -0.5]].map(([dx, dy]) => {   // 땅의 금: 아이소 방향(2:1)으로 뻗어요
-      const len = rnd(22, 36) * S, sx = G.x + dx * G.f * 0.6, sy = G.g + G.f * 0.2 + dy * G.f * 0.3, pts = [[sx, sy]];
-      for (let i = 1; i <= 4; i++) { const k = i / 4; pts.push([sx + dx * len * k + rnd(-2, 2) * S, sy + dy * len * k + rnd(-2, 2) * S]); }
-      return pts;
-    });
-    const crack = [];                                                                    // 벽의 금: 왼쪽 위에서 오른쪽 아래로 꺾여 내려가는 '하락 차트' 모양
-    for (let i = 0; i <= 7; i++) { const k = i / 7; crack.push(facePt(G, -0.85 + 1.7 * k, 0.78 - 0.55 * k + (i % 2 ? 0.07 : -0.04) * (i && i < 7 ? 1 : 0))); }
     const chunks = burst(7, () => { const [px, py] = facePt(G, rnd(-0.9, 0.9), 1); return { x: px, y: py, vx: rnd(-40, 40) * S, vy: rnd(-90, -20) * S, g: 900, age: -rnd(60, 220), life: rnd(900, 1100), rot: rnd(0, TAU), spin: rnd(-8, 8), r: rnd(1.8, 3.2) * S, col: pick(CONCRETE), fy: G.g + rnd(G.f * 0.1, G.f * 0.7) }; });
     return { life: 1400, update(dt) { stepAll(dust, dt); stepAll(chunks, dt); }, draw(c, t, img, art) {
-      const g = eo(t / 160), a = fade(t, 800, 1350);
-      if (a > 0) {
-        c.lineJoin = 'round'; c.lineCap = 'round';
-        c.globalAlpha = 0.75 * a; c.strokeStyle = '#4a3726'; c.lineWidth = 1.6 * S;
-        for (const pts of ground) { path(c, pts.slice(0, Math.max(2, Math.ceil(pts.length * g)))); c.stroke(); }
-        const w = eo((t - 40) / 260);
-        if (w > 0) {
-          const n = Math.max(2, Math.ceil(crack.length * w));
-          c.globalAlpha = 0.5 * a; c.strokeStyle = '#fff'; c.lineWidth = 2.6 * S; path(c, crack.slice(0, n)); c.stroke();   // 금 가장자리의 밝은 테두리(벽이 갈라진 단면)
-          c.globalAlpha = 0.9 * a; c.strokeStyle = '#33261b'; c.lineWidth = 1.4 * S; path(c, crack.slice(0, n)); c.stroke();
-        }
-      }
       drawPuffs(c, dust, img, art);
       drawChunks(c, chunks, S);
     } };
@@ -241,16 +222,25 @@ const HITS = {
   lightning(x, y, S, G) {
     let arcs = [], next = 0;
     const roof = [G.x, G.g - G.h - G.f / 2 + 4 * S];
-    const edges = [-1, 0, 1].map(u => [facePt(G, u, 1), facePt(G, u, 0)]);              // 건물 세 모서리를 타고 땅까지 흘러내려요
+    const rail = [[x, y], facePt(G, 0, 1), facePt(G, 0, 0)];                            // 번개가 끊기지 않고 지붕 → 앞 모서리를 타고 땅까지 한 줄로 흘러내려요
+    const railLen = Math.hypot(rail[1][0] - x, rail[1][1] - y) + (rail[2][1] - rail[1][1]);
     const sparks = burst(16, () => { const an = rnd(-Math.PI * 0.95, -Math.PI * 0.05); return { x: roof[0] + rnd(-4, 4) * S, y: roof[1], vx: Math.cos(an) * rnd(60, 170) * S, vy: Math.sin(an) * rnd(60, 170) * S, g: 650, drag: 0.98, age: -rnd(0, 120), life: rnd(500, 800), fy: G.g + rnd(0, G.f * 0.5) }; });
     const smoke = burst(3, (_, i) => puff('smoke', roof[0] + rnd(-5, 5) * S, roof[1] - 4 * S, { vx: rnd(-6, 10) * S, vy: -rnd(22, 34) * S, drag: 0.99, delay: 120 + i * 120, life: rnd(900, 1100), s0: 8 * S, s1: rnd(22, 30) * S, a: 0.55 }));
     return { life: 1300, update(dt, t) {
       stepAll(sparks, dt); stepAll(smoke, dt);
       if (t >= next && t < 420) {                                                       // 전기는 60ms마다 모양을 바꿔 지지직 떨려요
         next = t + 60;
-        const jag = (a, b, n) => { const pts = [a]; for (let i = 1; i < n; i++) { const k = i / n; pts.push([a[0] + (b[0] - a[0]) * k + rnd(-2.5, 2.5) * S, a[1] + (b[1] - a[1]) * k]); } pts.push(b); return pts; };
-        const reach = clamp(t / 180);                                                     // 위에서 아래로 내려가며 퍼져요
-        arcs = edges.map(([top, bot]) => jag(top, [top[0] + (bot[0] - top[0]) * reach, top[1] + (bot[1] - top[1]) * reach], 6));
+        let left = clamp(t / 180) * railLen;                                              // 위에서 아래로 타고 내려가요
+        const pts = [rail[0]];
+        for (let i = 1; i < rail.length && left > 0; i++) {
+          const a = rail[i - 1], b = rail[i], seg = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = Math.min(1, left / seg), n = Math.max(2, Math.round(seg * k / (7 * S)));
+          for (let j = 1; j <= n; j++) {
+            const q = k * j / n, end = j === n && k === 1;
+            pts.push([a[0] + (b[0] - a[0]) * q + (end ? 0 : rnd(-3, 3) * S), a[1] + (b[1] - a[1]) * q]);
+          }
+          left -= seg;
+        }
+        arcs = [pts];
       }
     }, draw(c, t, img, art) {
       drawPuffs(c, smoke, img, art);
@@ -258,8 +248,9 @@ const HITS = {
       if (on) {
         c.lineJoin = 'round'; c.lineCap = 'round';
         for (const pts of arcs) {
-          c.globalAlpha = 0.7; c.strokeStyle = '#7a5cff'; c.lineWidth = 4.6 * S; path(c, pts); c.stroke();
-          c.globalAlpha = 1; c.strokeStyle = '#f4f0ff'; c.lineWidth = 2 * S; path(c, pts); c.stroke();
+          c.globalAlpha = 0.3; c.strokeStyle = '#7898ff'; c.lineWidth = 11 * S; path(c, pts); c.stroke();   // 위에서 내리친 번개와 같은 색·굵기로 이어져요
+          c.globalAlpha = 0.85; c.strokeStyle = '#c8dcff'; c.lineWidth = 5 * S; path(c, pts); c.stroke();
+          c.globalAlpha = 1; c.strokeStyle = '#ffffff'; c.lineWidth = 2.2 * S; path(c, pts); c.stroke();
         }
       }
       if (t < 260) { c.globalAlpha = 0.55 * fade(t, 0, 260); c.fillStyle = '#2b2440'; c.beginPath(); c.ellipse(roof[0], roof[1] + 2 * S, 6 * S, 3 * S, 0, 0, TAU); c.fill(); }   // 지붕 위 탄 자국

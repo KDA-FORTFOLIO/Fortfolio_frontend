@@ -462,7 +462,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
         const s = spot(t);
         if (stopped || muted || !s) return resolve();
         if (jet.t < LOCKED + i * TIMING.stagger || (jet.at().x < s.x - 100 && jet.t < FLY * 0.8)) return setTimeout(ready, 30);
-        const p = jet.at(), from = { x: p.x + rnd(-4, 4), y: p.y + 8 };
+        const from = jet.launch();                                     // 날개 밑에 걸린 미사일이 하나씩 떨어져 나가요
         sfx('whoosh');
         add(missile(from, { x: s.x, y: s.hit }, TIMING.flight, () => {
           const size = hits.length ? 80 + Math.min(50, t.loss * 2) : 50;
@@ -490,35 +490,73 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     return Math.max(box.h * 0.06, bottom);
   }
   // 전투기: 위쪽 UI 바로 아래를 왼쪽→오른쪽으로 살짝 내려오며 가로질러요. 땅에는 옅은 그림자가 따라가요
+  const JET_S = 1.1, JET_K = 0.72;          // 전투기 크기, 위에서 비스듬히 내려다보는 납작함
+  const JET_SLOTS = [[2, 17], [2, -17], [-6, 29], [-6, -29]];   // 날개 밑 미사일 자리(앞뒤, 좌우): 가까운 안쪽 → 먼 안쪽 → 가까운 바깥 → 먼 바깥
   function fighter(ms, x0 = -110) {
     const top = Math.min(box.h * 0.4, skyTop() + 26), x1 = box.w + 110, y0 = top, y1 = top + box.h * 0.06, ang = Math.atan2(y1 - y0, x1 - x0);
-    const jet = { z: 7, t: 0, at() { const k = Math.min(1, jet.t / ms); return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 6 }; },
+    const jet = { z: 7, t: 0, fired: 0, at() { const k = Math.min(1, jet.t / ms); return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 6 }; },
+      launch() {                                // 다음 미사일 자리의 화면 위치를 주고 그 미사일을 날개에서 떼요
+        const p = jet.at(), [sx, sy] = JET_SLOTS[jet.fired % JET_SLOTS.length]; jet.fired++;
+        return { x: p.x + sx * JET_S, y: p.y + (sy * JET_K + 3) * JET_S };
+      },
       update(dt) { jet.t += dt; return jet.t < ms; },
       draw(c) {
         const p = jet.at();
         c.save(); c.globalAlpha = 0.13; c.fillStyle = '#1b2350';
-        c.beginPath(); c.ellipse(p.x - 36, p.y + box.h * 0.36, 34, 8, 0, 0, 7); c.fill(); c.restore();
-        c.save(); c.translate(p.x, p.y); c.rotate(ang); c.scale(1.25, 1.25); drawJet(c, jet.t); c.restore();
+        c.beginPath(); c.ellipse(p.x - 30, p.y + box.h * 0.36, 44, 11, 0, 0, 7); c.fill(); c.restore();
+        c.save(); c.translate(p.x, p.y); c.rotate(ang); c.scale(JET_S, JET_S); drawJet(c, jet.t, jet.fired); c.restore();
       } };
     return jet;
   }
-  function drawJet(c, t) {                    // 오른쪽을 보는 귀여운 회색 전투기(코드로 그려요)
-    const F = ART.flame, fl = 0.8 + Math.random() * 0.4;
-    c.drawImage(IMG.flame, -33 - F.w * fl + 4, -F.h * 0.32, F.w * fl, F.h * 0.64);   // 꼬리 불꽃
-    c.lineJoin = 'round'; c.strokeStyle = '#2f3644'; c.lineWidth = 1.1;
-    const shape = (fill, pts) => { c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); c.stroke(); };
-    shape('#7d8796', [[4, -2], [-13, -11], [-21, -11], [-12, -1]]);                 // 먼 쪽 날개
-    shape('#9aa4b2', [[-19, -3], [-28, -15], [-34, -15], [-31, -2]]);               // 꼬리 날개
-    c.fillStyle = '#d5dbe4'; c.beginPath();                                          // 몸통
-    c.moveTo(34, 1); c.quadraticCurveTo(26, -6, 10, -6); c.lineTo(-29, -4); c.quadraticCurveTo(-35, -1, -33, 3);
-    c.lineTo(-27, 5); c.lineTo(14, 5); c.quadraticCurveTo(28, 5, 34, 1); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = 'rgba(60,70,90,.22)'; c.beginPath(); c.moveTo(30, 2.6); c.lineTo(14, 5); c.lineTo(-27, 5); c.lineTo(-30, 2); c.closePath(); c.fill();   // 배 그늘
-    c.fillStyle = '#e5484d'; c.fillRect(-24, -4, 3.5, 8.6);                          // 빨간 띠
-    c.fillStyle = '#5fb7ff'; c.beginPath(); c.moveTo(21, -4.6); c.quadraticCurveTo(14, -11.5, 3, -6.2); c.closePath(); c.fill(); c.stroke();   // 조종석
-    c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(12, -7.6, 3, 1.1, -0.25, 0, 7); c.fill();
-    shape('#b8c1cd', [[7, 2], [-15, 14], [-24, 14], [-14, 2]]);                     // 가까운 쪽 날개
-    c.fillStyle = '#6b7280'; c.fillRect(-12, 8.4, 9, 2.2);                           // 날개 밑 미사일 걸이
-    if (Math.floor(t / 260) % 2) { c.fillStyle = '#ff5a5a'; c.beginPath(); c.arc(-32, -14, 1.5, 0, 7); c.fill(); }   // 꼬리 깜빡이
+  // 오른쪽으로 날아가는 쌍발 전투기를 위에서 비스듬히 내려다본 모습(코드로 그려요): 넓게 젖힌 날개, 꼬리 날개 두 장, 엔진 불꽃 두 개, 날개 밑 미사일
+  function drawJet(c, t, fired = 0) {
+    const K = JET_K, OUT = '#252d3a', TOP = '#6f7f97', LIGHT = '#8a99b0', DARK = '#4d5a6e';
+    const poly = (fill, pts, stroke = true) => { c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); if (stroke) c.stroke(); };
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    c.save(); c.globalAlpha = 0.18; c.strokeStyle = '#eef3fa'; c.lineWidth = 1.1;      // 빠르게 지나가는 바람 줄
+    for (const [y, l] of [[-18, 40], [-6, 66], [6, 54], [18, 36]]) { c.beginPath(); c.moveTo(-46, y); c.lineTo(-46 - l, y); c.stroke(); }
+    c.restore();
+    const F = ART.flame;                                                                  // 엔진 불꽃 두 개
+    for (const y of [-5, 5]) { const fl = 0.75 + Math.random() * 0.4; c.drawImage(IMG.flame, -42 - F.w * fl * 0.75, y * K - F.h * 0.2, F.w * fl * 0.75, F.h * 0.4); }
+    c.save(); c.scale(1, K); c.strokeStyle = OUT; c.lineWidth = 1;
+    // 수평 꼬리날개
+    poly(DARK, [[-27, -7], [-38, -21], [-45, -21], [-43, -7]]);
+    poly(LIGHT, [[-27, 7], [-38, 21], [-45, 21], [-43, 7]]);
+    // 주날개: 앞이 크게 젖혀진 넓은 삼각꼴(먼 쪽은 그늘, 가까운 쪽은 밝게)
+    poly(DARK, [[14, -8], [-12, -38], [-22, -38], [-22, -8]]);
+    poly(LIGHT, [[14, 8], [-12, 38], [-22, 38], [-22, 8]]);
+    c.save(); c.strokeStyle = 'rgba(30,38,50,.3)'; c.lineWidth = 0.7;                    // 날개 패널 선, 플랩
+    for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(-17, sg * 9); c.lineTo(-18, sg * 37); c.moveTo(5, sg * 14); c.lineTo(-17, sg * 14); c.moveTo(-4, sg * 26); c.lineTo(-17, sg * 26); c.stroke(); }
+    c.restore();
+    // 날개 밑 미사일(아직 안 쏜 것만): 날개 아래로 살짝 비어져 보여요
+    JET_SLOTS.forEach(([x, y], i) => {
+      if (i < fired) return;
+      c.fillStyle = '#dde2ea'; c.beginPath(); c.roundRect(x - 9, y + 1, 18, 3, 1.5); c.fill(); c.stroke();
+      c.fillStyle = '#c94a3d'; c.fillRect(x + 6.5, y + 1.2, 2, 2.6);
+      c.fillStyle = '#7f8896'; c.fillRect(x - 9, y + 0.4, 2.2, 4.2);
+    });
+    // 몸통: 뾰족한 코 → 조종석 → 넓은 공기흡입구 → 엔진 두 개
+    const body = c.createLinearGradient(0, -10, 0, 10); body.addColorStop(0, '#5c6b82'); body.addColorStop(0.45, '#8392aa'); body.addColorStop(1, '#5a687e');
+    c.fillStyle = body; c.beginPath();
+    c.moveTo(48, 0); c.quadraticCurveTo(38, -4.4, 26, -4.8); c.lineTo(16, -9.5); c.lineTo(-32, -9.5); c.lineTo(-40, -8); c.lineTo(-40, 8); c.lineTo(-32, 9.5); c.lineTo(16, 9.5); c.lineTo(26, 4.8); c.quadraticCurveTo(38, 4.4, 48, 0);
+    c.closePath(); c.fill(); c.stroke();
+    poly('#2b3341', [[18, -9.5], [8, -11.5], [-1, -11.5], [-1, -9.5]]); poly('#2b3341', [[18, 9.5], [8, 11.5], [-1, 11.5], [-1, 9.5]]);   // 공기흡입구
+    c.save(); c.strokeStyle = 'rgba(30,38,50,.38)'; c.lineWidth = 0.7;                   // 엔진 사이 홈, 몸통 패널 선
+    c.beginPath(); c.moveTo(-6, 0); c.lineTo(-40, 0); c.moveTo(10, -8); c.lineTo(10, 8); c.moveTo(-14, -9); c.lineTo(-14, 9); c.moveTo(38, -2.5); c.lineTo(38, 2.5); c.stroke(); c.restore();
+    for (const y of [-5, 5]) { c.fillStyle = '#373f4d'; c.beginPath(); c.roundRect(-43, y - 3.6, 4, 7.2, 1.5); c.fill(); c.stroke(); }   // 엔진 노즐
+    // 조종석 유리(앞뒤 두 자리)
+    c.fillStyle = '#22314a'; c.beginPath(); c.ellipse(26, 0, 11, 3.8, 0, 0, 7); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(160,180,205,.5)'; c.beginPath(); c.moveTo(26, -3.6); c.lineTo(26, 3.6); c.stroke();
+    c.fillStyle = 'rgba(220,235,255,.6)'; c.beginPath(); c.ellipse(30, -1.6, 4.2, 1.1, -0.1, 0, 7); c.fill();
+    c.restore();
+    // 수직 꼬리날개 두 장: 엔진 위에서 솟고 살짝 바깥으로 벌어져요(먼 쪽 먼저)
+    c.strokeStyle = OUT; c.lineWidth = 1;
+    for (const sg of [-1, 1]) {
+      const b = sg * 6 * K, o = sg * 2.5;
+      poly(sg < 0 ? DARK : TOP, [[-28, b], [-37, b - 12 + o], [-42, b - 12 + o], [-41, b]]);
+      c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(-38.5, b - 10 + o, 2, 8);
+    }
+    if (Math.floor(t / 260) % 2) { c.fillStyle = '#ff5a5a'; c.beginPath(); c.arc(-17, 38 * K, 1.4, 0, 7); c.fill(); }   // 날개 끝 깜빡이
   }
 
   // ── 가스: 가스 탄두가 마을 한가운데 화수분(분수)에 떨어져 '퍽' 터지고, 버섯구름처럼 솟은 가스가 둥글게 확 퍼져 건물을 덮쳐요
@@ -592,52 +630,94 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     });
   }
 
-  // ── 지진: 약한 떨림·지진파 → 크게 흔들리며 가장 크게 맞은 건물 밑에서 금이 가고, 지진파가 닿은 건물마다 그 둘레로 금이 번져요
-  //    (마을 가운데에서 길게 뻗으면 건물이 구석에 있는 마을에서 금이 빈 길·분수·결과 창으로 지나가 보여요)
+  // ── 지진: 약한 떨림·지진파 → 마을 한가운데 화수분(분수)에서 땅이 크게 쩍 갈라지고, 큰 금이 피해 받는 건물마다 달려가
+  //    닿는 순간 그 건물이 '쿵' 맞아요. 건물 밑동에서는 잔금이 터져 나와요
   let crackSet = null;
-  function quakePlan() {                     // 진앙 = 가장 크게 맞은 건물. 지진파 반경은 가장 먼 표적까지
-    const aims = aimsOf().slice(0, 4).map(h => ({ h, s: spot(h) })).filter(x => x.s);
-    if (!aims.length) { const a = town(); return { o: { x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 6 }, R: 120, aims }; }
-    const o = { x: aims[0].s.x, y: aims[0].s.ground + 4 };
+  function quakePlan() {                     // 진앙 = 화수분(없으면 맞는 건물들 가운데). 금이 가장 먼 표적까지 닿을 만큼 반경을 잡아요
+    const aims = aimsOf().map(h => ({ h, s: spot(h) })).filter(x => x.s);
+    const a = town(), o = fountainSpot() || { x: (a.x0 + a.x1) / 2, y: (a.g0 + a.g1) / 2 + 6 };
     return { o, R: Math.max(110, ...aims.map(x => isoDist(o, x.s.x, x.s.ground) + 60)), aims };
   }
-  function cracks() {                        // 금: 맞은 건물마다 둘레로 5갈래 + 잔가지. 지진파가 닿은 만큼 W.crack(0~1)로 자라요
+  // 갈라진 틈 한 줄: 뿌리 쪽 폭 w0 → 끝 폭 w1(0이면 뾰족). 틈 안은 짙은 흙빛, 둘레는 꺼진 그늘, 아래 가장자리는 빛 받은 턱
+  function fissure(c, vis, w0, w1) {
+    if (vis.length < 2) return;
+    const L = [], Rt = [], n = vis.length - 1;
+    vis.forEach(([x, y], i) => {
+      const [ax, ay] = vis[Math.max(0, i - 1)], [bx, by] = vis[Math.min(n, i + 1)];
+      const len = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / len, ny = (bx - ax) / len, u = i / n;
+      const w = (w0 + (w1 - w0) * Math.pow(u, 0.8)) * (i && i < n ? 0.75 + 0.5 * ((i * 7919) % 5) / 4 : 1);
+      L.push([x + nx * w / 2, y + ny * w / 4]); Rt.push([x - nx * w / 2, y - ny * w / 4]);
+    });
+    c.strokeStyle = 'rgba(70,48,30,.16)'; c.lineWidth = w0 + 4;
+    c.beginPath(); vis.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+    c.fillStyle = '#2B211C'; c.beginPath();
+    L.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); for (let i = n; i >= 0; i--) c.lineTo(...Rt[i]);
+    c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,244,226,.6)'; c.lineWidth = 0.9;
+    c.beginPath(); Rt.forEach(([x, y], i) => (i ? c.lineTo(x, y + 0.6) : c.moveTo(x, y + 0.6))); c.stroke();
+  }
+  function cracks() {                        // 금: W.crack(0~1) × 반경만큼 자라요. 큰 금 끝은 지진파가 그 건물에 닿는 순간 건물에 닿아요
     return groundPaint(1, c => {
       if (W.crack <= 0) return;
-      const { o, R, aims } = quakePlan();
+      const { o, R, aims } = quakePlan(), r = W.crack * R;
       if (!crackSet) {
-        let seed = 7; const srnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-        crackSet = new Map();
-        const roots = aims.length ? aims : [{ h: { id: '' }, s: { w: 90 } }];
-        roots.forEach(({ h, s }, n) => {
-          const set = [], size = s.w * (n ? 1.0 : 1.35);
-          const grow = (x, y, ang, len, d0, w0, depth) => {   // 평면에서 자라고 그릴 때 세로를 반으로 눌러 아이소메트릭으로
-            const pts = [{ x, y, d: d0 }]; let d = d0, an = ang;
-            for (let i = 0; i < len / 7; i++) {
-              an += (srnd() - 0.5) * 0.9; x += Math.cos(an) * 7; y += Math.sin(an) * 7; d += 7; pts.push({ x, y, d });
-              if (depth < 1 && srnd() < 0.14) grow(x, y, an + (srnd() < 0.5 ? -1 : 1) * (0.6 + srnd() * 0.5), size * (0.2 + srnd() * 0.25), d, w0 * 0.55, depth + 1);
+        let seed = 11; const srnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+        // 평면 좌표(진앙 기준, 세로는 화면의 2배 = 아이소 펼침)에서 자라고, 그릴 때 세로를 반으로 눌러요
+        const wander = (x, y, ang, len) => {                                 // 목적지 없이 꺾이며 뻗는 잔금
+          const pts = [[x, y]]; let d = 0, base = ang, zig = 1;
+          while (d < len) { const seg = 3 + srnd() * 7; base += (srnd() - 0.5) * 0.3; zig = srnd() < 0.8 ? -zig : zig; const an = base + zig * (0.2 + srnd() * 0.5); x += Math.cos(an) * seg; y += Math.sin(an) * seg; d += seg; pts.push([x, y]); }
+          return pts;
+        };
+        const seek = (x, y, tx, ty) => {                                     // 목적지(건물 밑동)까지 지그재그로 꺾이며 달려가는 큰 금
+          const pts = [[x, y]]; let zig = 1, drift = 0, guard = 0;
+          while (Math.hypot(tx - x, ty - y) > 10 && guard++ < 200) {
+            const seg = 5 + srnd() * 9; drift = Math.max(-0.4, Math.min(0.4, drift + (srnd() - 0.5) * 0.25)); zig = srnd() < 0.8 ? -zig : zig;
+            const an = Math.atan2(ty - y, tx - x) + drift + zig * (0.25 + srnd() * 0.4);
+            x += Math.cos(an) * seg; y += Math.sin(an) * seg; pts.push([x, y]);
+          }
+          pts.push([tx, ty]); return pts;
+        };
+        const lens = pts => { let d = 0; return pts.map((p, i) => (i ? (d += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])) : 0)); };
+        const mains = aims.map(({ h, s }) => {
+          const tx = s.x - o.x, ty = (s.ground - o.y) * 2, D = Math.hypot(tx, ty), an = Math.atan2(ty, tx);
+          const pts = seek(Math.cos(an) * 20, Math.sin(an) * 20, tx, ty), d = lens(pts), total = d[d.length - 1] || 1;
+          const branches = [];
+          pts.forEach((p, i) => {                                            // 큰 금 중간중간 갈라지는 가지
+            const u = d[i] / total;
+            if (u > 0.12 && u < 0.85 && srnd() < 0.16) {
+              const q = pts[Math.min(pts.length - 1, i + 1)], dir = Math.atan2(q[1] - p[1], q[0] - p[0]) + (srnd() < 0.5 ? -1 : 1) * (0.6 + srnd() * 0.5);
+              branches.push({ at: u, pts: wander(p[0], p[1], dir, 14 + srnd() * 26) });
             }
-            set.push({ pts, w0, d0, len: d - d0 });
-          };
-          for (let i = 0; i < 5; i++) grow(0, 0, i * Math.PI * 0.4 + srnd() * 0.7, size * (0.6 + srnd() * 0.4), 0, n ? 2.6 : 3.4, 0);
-          crackSet.set(h.id, { set, len: size });
+          });
+          const foot = s.w * 0.29, local = [0, 1, 2].map(k => {             // 건물 밑동 앞쪽 반원으로 터지는 잔금
+            const a2 = (k + 0.2 + srnd() * 0.6) / 3 * Math.PI;
+            return wander(tx + Math.cos(a2) * foot, ty + Math.sin(a2) * foot, a2 + (srnd() - 0.5) * 0.4, foot * (0.7 + srnd() * 0.6));
+          });
+          return { id: h.id, pts, d, total, D, branches, local };
         });
+        const star = Array.from({ length: 6 }, (_, k) => wander(Math.cos(k * 1.05) * 18, Math.sin(k * 1.05) * 18, k * 1.05 + (srnd() - 0.5) * 0.5, 16 + srnd() * 22));   // 분수 둘레가 사방으로 쩍
+        crackSet = { mains, star };
       }
       c.lineCap = 'round'; c.lineJoin = 'round';
-      const roots = aims.length ? aims : [{ h: { id: '' }, s: { x: o.x, ground: o.y } }];
-      for (const { h, s } of roots) {
-        const cs = crackSet.get(h.id);
-        if (!cs) continue;
-        const d = isoDist(o, s.x, s.ground), local = Math.max(0, Math.min(1, (W.crack * R - d) / Math.max(1, R - d)));
-        const reach = local * cs.len, ox = s.x, oy = s.ground + 2;
-        for (const cr of cs.set) for (let i = 1; i < cr.pts.length; i++) {
-          const p = cr.pts[i - 1], q = cr.pts[i];
-          if (p.d > reach) break;
-          const k = Math.min(1, (reach - p.d) / (q.d - p.d)), w = Math.max(0.7, cr.w0 * (1 - (p.d - cr.d0) / (cr.len + 8)));
-          const x1 = ox + p.x, y1 = oy + p.y / 2, x2 = ox + p.x + (q.x - p.x) * k, y2 = oy + (p.y + (q.y - p.y) * k) / 2;
-          c.strokeStyle = 'rgba(255,240,220,.55)'; c.lineWidth = w + 1.6; c.beginPath(); c.moveTo(x1, y1 + 1); c.lineTo(x2, y2 + 1); c.stroke();
-          c.strokeStyle = '#2B211C'; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      const scr = ([x, y]) => [o.x + x, o.y + y / 2];
+      const cut = (pts, k) => {                                              // 앞에서부터 k(0~1)만큼만
+        if (k >= 1) return pts.map(scr);
+        const d = []; let sum = 0; pts.forEach((p, i) => d.push(i ? (sum += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])) : 0));
+        const want = k * sum, out = [];
+        for (let i = 0; i < pts.length; i++) {
+          if (d[i] <= want) { out.push(scr(pts[i])); continue; }
+          const f = (want - d[i - 1]) / (d[i] - d[i - 1] || 1);
+          out.push(scr([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f])); break;
         }
+        return out;
+      };
+      const k0 = Math.min(1, r / 40);
+      for (const pts of crackSet.star) fissure(c, cut(pts, k0), 5, 0);
+      for (const m of crackSet.mains) {
+        const k = Math.min(1, r / Math.max(1, m.D)), arrived = k >= 1;
+        for (const b of m.branches) if (k > b.at) fissure(c, cut(b.pts, Math.min(1, (k - b.at) / 0.15)), 4, 0);
+        fissure(c, cut(m.pts, k), 10, arrived ? 3.5 : 1);                   // 분수 쪽이 넓고 건물 쪽으로 가늘어져요
+        if (arrived) { const kl = Math.min(1, (r - m.D) / 40); for (const pts of m.local) fissure(c, cut(pts, kl), 4.5, 0); }
       }
     });
   }
@@ -655,7 +735,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     add(ring(o, 1100, R * 0.9, 0.8)); add(ring(o, 1500, R * 1.1, 0.5));
     for (let i = 0; i < 10; i++) add(dust(o.x + rnd(-12, 12), o.y + rnd(-4, 6), { alpha: 0.7 }));
     await spread(TIMING.crack, R, o, () => {}, (s, h) => {
-      landHit(h, s);
+      landHit(h, s); sfx('thud'); shake(200, 5);                                     // 큰 금이 건물에 닿는 순간 '쿵'
       if (s.x > 0) for (let i = 0; i < 4; i++) add(dust(s.x + rnd(-s.w * 0.4, s.w * 0.4), s.ground - s.body * rnd(0.2, 0.9), { alpha: 0.55 }));   // 벽에서 먼지가 터져 나와요
       for (let i = 0; i < 9; i++) add(dust(s.x + rnd(-16, 16), s.hit + rnd(-4, 30)));
       for (let i = 0; i < 18; i++) add(debris(s.x, s.hit, s.ground + rnd(-2, 4)));
