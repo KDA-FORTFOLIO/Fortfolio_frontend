@@ -61,7 +61,7 @@ export const CARD_FX = {
   drug: 'flood',        // 약값 인하 (반도체 골짜기 패에서 6개가 겹치지 않게)
   fx: TYPE_FX.fx, order: TYPE_FX.cycle,
 };
-// 서버 카드 46장(최종 덱, 2026-12-08. 김정일 사망·이집트 시위는 빠짐)은 사건 내용에 맞춰 연출을 한 장씩 정했어요. 카드 그림·색(art.ts)과는 따로예요.
+// 서버 카드 46장(최종 덱, 2026-12-08. 김정일 사망·이집트 시위는 빠짐)과 업종 특화 15장은 사건 내용에 맞춰 연출을 한 장씩 정했어요. 카드 그림·색(art.ts)과는 따로예요.
 //   지진: 금융 시스템·땅이 무너진 사건   미사일: 전쟁·테러·북한   홍수: 금리가 차오름   불: 유가·과열·거품이 타 버림
 //   번개: 갑자기 내리친 기술·정치 충격   태풍: 중국·무역에서 몰려온 바람   가스: 감염병   돈다발: 환율·외국인 돈이 빠져나감
 //   쇠사슬: 규제·제재·정책이 발을 묶음
@@ -87,6 +87,17 @@ export const CODE_FX = {
   // 쇠사슬 (5): 한미약품 사태·국정농단(note7_turmoil_2016 코드)은 늑장 공시·수사가 발을 묶는 사건이라 쇠사슬로
   japan_export_curbs: 'chain', tariff_shock_2025: 'chain', china_tightening_2010: 'chain', tax_reform_2025: 'chain',
   note7_turmoil_2016: 'chain',
+  // 업종 특화 15장: 사건이 어느 업종에 닿는지보다, 사건이 벌어진 방식에 맞춰 위 기준을 그대로 써요.
+  //   불: 유가가 급락   태풍: 중국·무역발 충격   돈다발: 보조금·배당처럼 돈이 빠져나감   미사일: 북한
+  //   번개: 갑자기 터진 기술·임상 소식   홍수: 메모리 공급이 넘침   쇠사슬: 수출 규제·감리·게임 규제안   지진: 임상 실패로 기대가 무너짐
+  oil_recession_2022: 'fire',
+  china_commodity_crackdown_2021: 'typhoon', us_232_autos_2018: 'typhoon', china_hallyu_ban_2016: 'typhoon',
+  trump_ira_2024: 'cash', ex_dividend_2021: 'cash',
+  nk_summit_cancel_2018: 'missile',
+  apple_car_2021: 'lightning', deepseek_2025: 'lightning', sillajen_trial_2019: 'lightning',
+  memory_winter_2024: 'flood',
+  us_fdpr_2024: 'chain', samsung_bio_audit_2018: 'chain', china_game_rule_2023: 'chain',
+  hlb_trial_2019: 'quake',
 };
 /** 카드 → 유형 키. type은 서버 유형(한글 이름 또는 키), 없으면 이름·코드로 추정해요 */
 export function cardType({ card = '', type, name = '' } = {}) {

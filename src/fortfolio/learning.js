@@ -35,10 +35,12 @@ export function stack(holdings, plays) {
 }
 
 // 낸 카드 한 장의 영향. 첫째·둘째 장은 저장·정산이 없는 stress-test로 먼저 보여 줘요(서버 공격과 같은 계산이에요).
-export function serverPlay(card, result) {
+export function serverPlay(card, result, market) {
   return {
     card,
     change: Number(result.weighted_return_pct) * 100,
+    market: market == null ? undefined : Number(market),
+    rows: result.impact_details.map(row => ({ name: row.name, change: row.impact_pct * 100, reason: row.reason })),
     hit: new Map(result.impact_details.map(row => [row.symbol, row.impact_pct * 100])),
   };
 }
