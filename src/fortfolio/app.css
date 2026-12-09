@@ -1251,7 +1251,7 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .ff-info-body{display:grid;gap:8px;min-width:0}
 .ff .ff-info-brief{margin:0;font-size:13px}
 .ff .ff-info-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.ff .ff-info-tile{display:flex;flex-direction:column;gap:2px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0}
+.ff .ff-info-tile{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .ff .ff-info-tile small{font-size:11px;color:var(--ink-muted)}
 .ff .ff-info-tile b{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ff .ff-info-tile span{font-size:10px;color:var(--ink-muted)}
@@ -1263,11 +1263,41 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .ff-info-chart text.tag{fill:var(--ink);font-weight:700}
 .ff .ff-info-chart line.base{stroke:var(--line);stroke-width:1}
 .ff .ff-info-table{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
-.ff .ff-info-table table{width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ff .ff-info-table th,.ff .ff-info-table td{padding:7px 5px;text-align:right;border-top:1px solid var(--line)}
+.ff .ff-info-table table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ff .ff-info-table th,.ff .ff-info-table td{padding:7px 10px 7px 2px;text-align:right;border-top:1px solid var(--line);overflow:hidden;text-overflow:ellipsis}
+.ff .ff-info-table :is(th,td):first-child{padding-left:10px;padding-right:4px}
+/* 표 맨 오른쪽 숫자가 테두리에 붙지 않게 마지막 열만 여백을 더 줘요 */
+.ff .ff-info-table :is(th,td):last-child{padding-right:14px}
+.ff .ff-info-table.peer :is(th,td):not(:first-child,:last-child){padding-right:8px}
+/* 비교 표는 종목 이름 칸이 넓어서 숫자 칸이 좁아요: 이름 칸 여백을 줄이고 머리글 자간을 살짝 좁혀 '부채비율'이 마지막 칸에 들어가게 해요 */
+.ff .ff-info-table.peer :is(th,td):first-child{padding-left:8px;padding-right:2px}
+.ff .ff-info-table.peer :is(th,td):last-child{padding-right:11px}
+.ff .ff-info-table.peer thead th{letter-spacing:-.03em}
 .ff .ff-info-table thead th{border-top:0;background:var(--surface-sunken);font-weight:700}
 .ff .ff-info-table .l{text-align:left;font-weight:600}
 .ff .ff-info-table td.dn{color:var(--down)}
+/* 용어 설명: 누를 수 있는 표 항목 이름과 가운데 뜨는 설명 팝업 */
+.ff .ff-info-term{padding:4px 0;margin:-4px 0;border:0;background:none;font:inherit;font-weight:600;color:inherit;text-align:left;text-decoration:underline dotted var(--ink-muted);text-underline-offset:3px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ff .ff-term{width:min(320px,calc(100vw - 48px));max-height:calc(100dvh - 96px);padding:0;border:0;border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 12px 32px rgba(0,0,0,.24);overflow:auto}
+.ff .ff-term::backdrop{background:rgba(20,24,16,.45)}
+.ff .ff-term-panel{display:grid;gap:12px;padding:16px 18px 18px;font-size:13px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+.ff .ff-term header{display:flex;align-items:center;gap:8px}
+.ff .ff-term h3{flex:1;margin:0;font-size:17px}
+.ff .ff-term h3 small{margin-left:4px;font-size:12px;font-weight:600;color:var(--ink-muted)}
+.ff .ff-term-x{display:grid;place-items:center;width:36px;height:36px;margin:-8px -8px -8px 0;border:0;border-radius:10px;background:none;color:var(--ink-muted);cursor:pointer}
+.ff .ff-term-lead{margin:0;font-size:15px;font-weight:700}
+.ff .ff-term dl{display:grid;gap:8px;margin:0}
+.ff .ff-term dt{font-size:11.5px;font-weight:700;color:var(--ink-muted)}
+.ff .ff-term dd{margin:2px 0 0}
+.ff .ff-term-now{display:grid;gap:2px;margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-sunken);font-weight:700}
+.ff .ff-term-now small{font-size:11.5px;color:var(--ink-muted)}
 .ff .ff-order-info{display:grid;gap:10px}
 .ff .ff-order-info-toggle{min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.ff .ff-acct-trade:has([data-a^="info:"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 보유 종목 줄: 종목 이름 버튼의 ::after가 줄 전체를 덮어 어디를 눌러도 기업 정보가 열려요. 매수·매도는 그 위(z-index 2). */
+.ff .ff-acct-open{display:flex;align-items:baseline;gap:6px;min-width:0;padding:0;margin:0;border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:inherit;text-align:left;cursor:pointer}
+.ff .ff-acct-open::after{content:"";position:absolute;inset:0;z-index:1;border-radius:10px}
+.ff .ff-acct-open:focus-visible{outline:none}
+.ff .ff-acct-open:focus-visible::after{outline:2px solid var(--focus);outline-offset:-2px}
+.ff .ff-acct-row:has(.ff-acct-open:active){background:var(--surface-sunken)}
+@media (hover:hover){.ff .ff-acct-row:has(.ff-acct-open):hover{background:color-mix(in srgb,var(--surface-sunken) 60%,transparent)}}
+.ff .ff-acct-row .ff-acct-trade{position:relative;z-index:2}

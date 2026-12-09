@@ -274,7 +274,11 @@ function AssetSheet({ view }: { view: HomeView }) {
                 return (
                   <div className="ff-acct-row" data-code={holding.code} key={holding.code}>
                     <span className="bar" style={{ background: holding.color }} />
-                    <span className="nm"><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></span>
+                    {/* 실제 계좌에서는 종목 이름 버튼이 줄 전체를 덮어서(::after) 줄 어디를 눌러도 기업 정보가 열려요. 매수·매도 버튼은 그 위에 있어요. */}
+                    {renameVillage
+                      ? <button type="button" className="nm ff-acct-open" data-a={`info:${holding.code}`} aria-haspopup="dialog"
+                          aria-label={`${holding.name} ${holding.qty.toLocaleString()}주, 기업 정보 보기`}><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></button>
+                      : <span className="nm"><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></span>}
                     <span className="amt num"><small>합계</small>{won(holding.value)}</span>
                     <span className="unit num">1주 <b>{won(holding.price)}</b></span>
                     <span className={`ret num ${cl(holding.rate ?? 0)}`} aria-label={holding.rate == null ? '일간 수익률 확인 중' : `일간 수익률 ${sg(holding.rate)}`}>{holding.rate == null ? '—' : sg(holding.rate)}</span>
@@ -285,8 +289,6 @@ function AssetSheet({ view }: { view: HomeView }) {
                       ))}
                     </span>
                     {renameVillage && <div className="ff-acct-trade row2">
-                      <button type="button" className="ff-btn ff-btn--flat" data-a={`info:${holding.code}`} aria-haspopup="dialog"
-                        aria-label={`${holding.name} 기업 정보`}>정보</button>
                       <button type="button" className="ff-btn ff-btn--flat" data-a={`quick:sell:${holding.code}`}
                         aria-label={`${holding.name} 매도`}>매도</button>
                       <button type="button" className="ff-btn ff-btn--buy" data-a={`quick:buy:${holding.code}`}
