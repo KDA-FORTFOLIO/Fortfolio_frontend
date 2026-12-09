@@ -750,10 +750,10 @@ function infoTabBody(tab,info){
  const none='<p class="mut">DART 사업보고서 재무가 없는 종목이에요(ETF·신규 상장 등).</p>';
  if(tab==='pl'){
   if(!years.length)return none;
-  const row=(label,key,fmt=eok)=>[label,...years.map(y=>fmt(y[key])),...(prev?[yoy(last[key],prev[key])]:[])];
+  const row=(label,key,fmt=eok)=>[label,...years.map(y=>fmt(y[key]))]; // 전년 대비는 지표 탭 첫 줄에 있어요(표가 휴대폰 폭을 넘지 않게)
   return `${infoLegend('매출액','영업이익')}${plChart(years)}
-  ${infoTable([''].concat(years.map(y=>String(y.year)),prev?['전년비']:[]),[row('매출액','revenue'),row('영업이익','operating_income'),row('당기순이익','net_income'),
-   ['영업이익률',...years.map(y=>pctText(y.operating_margin)),...(prev?['']:[])],['순이익률',...years.map(y=>pctText(y.net_margin)),...(prev?['']:[])]])}
+  ${infoTable([''].concat(years.map(y=>String(y.year))),[row('매출액','revenue'),row('영업이익','operating_income'),row('당기순이익','net_income'),
+   ['영업이익률',...years.map(y=>pctText(y.operating_margin))],['순이익률',...years.map(y=>pctText(y.net_margin))]])}
   <p class="ff-info-note">단위: 억원 · ${esc(last.statement)} 재무제표 · 사업보고서(연간)</p>`;
  }
  if(tab==='bs'){
@@ -776,7 +776,7 @@ function infoTabBody(tab,info){
  const tiles=[tile('시가총액',cap?capText(cap):'—'),tile('PER',k?.per?numText(k.per,'배'):k?'적자':'—'),tile('PBR',numText(k?.pbr,'배')),tile('ROE',k?.roe==null?'—':`${Number(k.roe).toFixed(1)}%`),
   tile('EPS',numText(k?.eps,'원')),tile('BPS',numText(k?.bps,'원')),tile('1년 최고',k?.high_250?won(Number(k.high_250)):'—',date(k?.high_250_date)),tile('1년 최저',k?.low_250?won(Number(k.low_250)):'—',date(k?.low_250_date)),
   tile('외국인 소진율',k?.foreign_exhaustion_rate==null?'—':`${Number(k.foreign_exhaustion_rate).toFixed(1)}%`)].join('');
- const brief=last?`<p class="ff-info-brief">${last.year}년 매출 <b>${bigWon(last.revenue)}</b>, 영업이익 <b class="${cl(last.operating_income??0)}">${bigWon(last.operating_income)}</b>${prev?` (전년 대비 ${yoy(last.operating_income,prev.operating_income)})`:''}</p>`:'';
+ const brief=last?`<p class="ff-info-brief">${last.year}년 매출 <b>${bigWon(last.revenue)}</b>${prev?`(전년 대비 ${yoy(last.revenue,prev.revenue)})`:''}, 영업이익 <b class="${cl(last.operating_income??0)}">${bigWon(last.operating_income)}</b>${prev?`(${yoy(last.operating_income,prev.operating_income)})`:''}</p>`:'';
  return `${brief}<div class="ff-info-tiles">${tiles}</div><p class="ff-info-note">${k?'지표: 키움증권 · 10분마다 갱신':'키움 지표를 불러오지 못했어요'}${last?' · 재무: DART 사업보고서':''}</p>`;
 }
 // 종목 정보 본문(자산 시트의 팝업과 주문 화면에서 같이 써요)
