@@ -477,9 +477,21 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     })));
     await wait(TIMING.settle);
   }
-  // 전투기: 화면 위쪽을 왼쪽→오른쪽으로 살짝 내려오며 가로질러요. 땅에는 옅은 그림자가 따라가요
+  // 화면 위쪽 UI(마을 이름 줄, 포트폴리오 카드, 소리·건너뛰기 버튼 등)가 끝나는 높이. 하늘을 나는 것들은 이보다 아래로 날아야 보여요
+  function skyTop() {
+    const st = stage(); if (!st) return box.h * 0.1;
+    let bottom = 0;
+    for (const el of st.querySelectorAll('.ff-hud, .scoutc, .ff-afx-ctl, :scope > div:not([class])')) {
+      const r = el.getBoundingClientRect();
+      if (!r.height || el.closest('.ff-street')) continue;
+      const b = (r.bottom - box.y) / box.k;
+      if (b < box.h * 0.45) bottom = Math.max(bottom, b);
+    }
+    return Math.max(box.h * 0.06, bottom);
+  }
+  // 전투기: 위쪽 UI 바로 아래를 왼쪽→오른쪽으로 살짝 내려오며 가로질러요. 땅에는 옅은 그림자가 따라가요
   function fighter(ms, x0 = -110) {
-    const x1 = box.w + 110, y0 = box.h * 0.09, y1 = box.h * 0.16, ang = Math.atan2(y1 - y0, x1 - x0);
+    const top = Math.min(box.h * 0.4, skyTop() + 26), x1 = box.w + 110, y0 = top, y1 = top + box.h * 0.06, ang = Math.atan2(y1 - y0, x1 - x0);
     const jet = { z: 7, t: 0, at() { const k = Math.min(1, jet.t / ms); return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 6 }; },
       update(dt) { jet.t += dt; return jet.t < ms; },
       draw(c) {
@@ -525,7 +537,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     await wait(TIMING.alert);
     if (muted) return;
     sfx('whoosh');
-    await new Promise(resolve => add(missile({ x: -50, y: box.h * 0.1 }, o, TIMING.flight, () => {
+    await new Promise(resolve => add(missile({ x: -50, y: Math.min(o.y - 60, skyTop() + 20) }, o, TIMING.flight, () => {
       if (!stopped && !muted) { sfx('gasBurst'); shake(320, 5); add(gasBlast(o)); }
       resolve();
     }, (x, y) => gasPuff(x, y, { s0: 6, s1: 18, life: 800, alpha: 0.55 }))));
