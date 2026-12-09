@@ -54,6 +54,8 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
   return (
     <>
       {screen === 'app' && demo && <nav id="side" aria-label="시제품 바로 가기">
+        {/* 화면이 낮아도 보이게 맨 위에 둬요(개발 서버만) */}
+        {import.meta.env.DEV && <><b>연출 확인</b><button type="button" data-j="fxtour">공격 연출 9개 보기</button></>}
         <b>게임</b>
         <button type="button" data-j="start">시작 화면</button>
         <button type="button" data-j="home">내 마을</button>

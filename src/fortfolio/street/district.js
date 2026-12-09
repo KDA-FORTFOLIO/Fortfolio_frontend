@@ -17,6 +17,7 @@ export const approvedBounds = scene.BOUNDS;
 const zone = sector => ({it:'tech', industrial:'industry'})[sector] ?? sector;
 const damageTint = {normal:0, minor:1, moderate:2, severe:3};
 const MIN_PIXEL_RATIO = 1.7;
+const artImage = Object.assign(new Image(), {src: atlas});        // 무너짐 연출이 건물 한 채를 옮겨 그릴 때 써요
 const MAX_CANVAS_EDGE = 2200;
 
 /** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string, tutorial?:boolean, preview?:{id:string,name:string,sector:string,value:number}}} input */
@@ -46,6 +47,11 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     }
     let selectedId, camera;
     let current, zoom = 1, generation = 0, paintFrame = 0, damageUpdate = 0;
+    // 무너짐 연출 판: 캔버스 바로 위, 건물 단추·가격표 아래. 마을을 다시 배치해도(layer.innerHTML) 지워지지 않아요
+    const collapseLayer = document.createElement('div');
+    collapseLayer.className = 'district-collapse';
+    collapseLayer.setAttribute('aria-hidden', 'true');
+    canvas.after(collapseLayer);
     async function paintCanvas(force = false) {
       if (!current || signal.aborted) return;
       const {width, height} = current.fitted;
@@ -307,7 +313,82 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       };
     }
 
-    function commitDamage(changes) {
+    // ── 무너짐: 건물 그림은 모두 캔버스 한 장에 그려져 있어서, 맞은 건물의 '지금 모습'을 그 자리에 잠깐 덧그려 두고
+    //    아래 캔버스는 바로 새 파손 그림으로 바꿔요. 덧그린 건물이 번쩍·움찔한 뒤 흔들리며 주저앉아 사라지면 무너진 건물이 드러나요.
+    //    흙먼지가 밑동에서 피어올라 바뀌는 순간을 가려 줘요.
+    function buildingCopy(stock) {
+      if (stock.house) return null;                                    // 튜토리얼 집은 아틀라스 칸이 아니라서 건너뛰어요
+      const {cellW, cellH, anchorX, anchorY} = scene.ATLAS, {sx, sy, sw, sh} = stock.sprite;
+      const kx = stock.width / sw, ky = stock.height / sh, ox = sx % cellW, oy = sy % cellH;
+      const frameArt = scene.damageFrame(stock)?.image;                // 이미 파손된 건물은 그 파손 그림에서 시작해요
+      const img = frameArt?.naturalWidth ? frameArt : artImage;
+      if (!img.naturalWidth) return null;
+      const box = {left: stock.left - ox * kx, top: stock.top - oy * ky, width: cellW * kx, height: cellH * ky};
+      const copy = document.createElement('canvas'), ratio = Math.min(3, (window.devicePixelRatio || 1) * 1.5);
+      copy.width = Math.max(1, Math.round(box.width * ratio));
+      copy.height = Math.max(1, Math.round(box.height * ratio));
+      const g = copy.getContext('2d');
+      if (img === frameArt) g.drawImage(img, 0, 0, copy.width, copy.height);
+      else g.drawImage(img, sx - ox, sy - oy, cellW, cellH, 0, 0, copy.width, copy.height);
+      Object.assign(copy.style, {left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`,
+        transformOrigin: `${anchorX / cellW * 100}% ${anchorY / cellH * 100}%`});
+      return {copy, box, ground: [box.left + anchorX / cellW * box.width, box.top + anchorY / cellH * box.height]};
+    }
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    function crumble({copy, box, ground}, stage, color, soft) {
+      collapseLayer.append(copy);
+      if (soft) {                                                      // 맞지 않고 조금만 내린 건물: 부드럽게 바뀌기만 해요
+        copy.animate([{opacity: 1}, {opacity: 0}], {duration: 450, easing: 'ease-in', fill: 'forwards'}).finished.then(() => copy.remove(), () => copy.remove());
+        return;
+      }
+      const big = {severe: 1, moderate: .65, minor: .3}[stage] ?? .3, lean = rnd(-1, 1) * 3 * big, ms = 700 + 450 * big;
+      copy.animate([
+        {transform: 'none', filter: 'brightness(1)', opacity: 1},
+        {transform: 'scale(1.05, .9)', filter: `brightness(2.3) drop-shadow(0 0 6px ${color})`, opacity: 1, offset: .08},   // 맞는 순간 번쩍·움찔
+        {transform: 'translateX(-2px) scale(.98, 1.03)', filter: `brightness(1.3) drop-shadow(0 0 3px ${color})`, opacity: 1, offset: .17},
+        {transform: 'translateX(2px)', filter: 'brightness(1)', opacity: 1, offset: .25},
+        {transform: 'translateX(-1.5px)', filter: 'brightness(1)', opacity: 1, offset: .33},
+        {transform: `translate(1px, ${2 * big}%) rotate(${lean * .4}deg) scaleY(${1 - .06 * big})`, filter: 'brightness(.95)', opacity: .95, offset: .48},   // 흔들리다
+        {transform: `translate(0, ${10 * big}%) rotate(${lean}deg) scaleY(${1 - .32 * big})`, filter: 'brightness(.85)', opacity: 0},                    // 주저앉으며 사라져요
+      ], {duration: ms, easing: 'cubic-bezier(.45, 0, .75, 1)', fill: 'forwards'}).finished.then(() => copy.remove(), () => copy.remove());
+      const size = box.width * (.32 + .18 * big), puffs = Math.round(5 + 6 * big);
+      for (let i = 0; i < puffs; i++) {                                // 흙먼지: 무너지기 시작할 때 밑동에서 옆으로 퍼지며 피어올라요
+        const dust = document.createElement('i'), an = rnd(-Math.PI, 0) * .9 - .15, d = size * rnd(.5, 1.2);
+        dust.className = 'district-dust';
+        Object.assign(dust.style, {left: `${ground[0] + rnd(-.18, .18) * box.width}px`, top: `${ground[1] - rnd(0, .12) * box.height}px`, width: `${size}px`, height: `${size}px`});
+        collapseLayer.append(dust);
+        dust.animate([
+          {transform: 'translate(-50%, -50%) scale(.3)', opacity: 0},
+          {transform: 'translate(-50%, -50%) scale(.75)', opacity: .9, offset: .18},
+          {transform: `translate(calc(-50% + ${Math.cos(an) * d}px), calc(-50% + ${Math.sin(an) * d * .45 - size * .25}px)) scale(${1.4 + big * .6})`, opacity: 0},
+        ], {duration: rnd(900, 1300) + 300 * big, delay: ms * .3 + rnd(0, 140), easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'backwards'}).finished.then(() => dust.remove(), () => dust.remove());
+      }
+      for (let i = 0; i < Math.round(6 * big); i++) {                  // 크게 무너질 때는 조각이 튀었다 떨어져요
+        const chip = document.createElement('b'), dx = rnd(-.45, .45) * box.width, up = rnd(.08, .2) * box.height, w = rnd(2, 4);
+        chip.className = 'district-chip';
+        Object.assign(chip.style, {left: `${ground[0]}px`, top: `${ground[1] - box.height * rnd(.15, .4)}px`, width: `${w}px`, height: `${w * .7}px`});
+        collapseLayer.append(chip);
+        chip.animate([
+          {transform: 'translate(0, 0) rotate(0deg)', opacity: 1},
+          {transform: `translate(${dx * .5}px, ${-up}px) rotate(${rnd(-200, 200)}deg)`, opacity: 1, offset: .35},
+          {transform: `translate(${dx}px, ${box.height * .3}px) rotate(${rnd(-400, 400)}deg)`, opacity: 0},
+        ], {duration: rnd(600, 850), delay: ms * .3, easing: 'ease-in', fill: 'backwards'}).finished.then(() => chip.remove(), () => chip.remove());
+      }
+    }
+
+    function commitDamage(changes, {animate = [], soft = [], color = '#fff'} = {}) {
+      const moving = [];
+      if (current && !still.matches && (animate.length || soft.length)) {
+        current.sprites.forEach(stock => {
+          const key = [stock.id, stock.town].find(k => k != null && (animate.includes(k) || soft.includes(k)));
+          if (key == null) return;
+          const next = damageState(-changes.get(stock.id));
+          if (soft.includes(key) && next === damageState(-stock.change)) return;   // 모습이 그대로면 건너뛰어요
+          const made = buildingCopy(stock);
+          if (made) moving.push([made, next, soft.includes(key) && !animate.includes(key)]);
+        });
+      }
       const update = stock => {
         stock.change = changes.get(stock.id);
         stock.damage = damageTint[damageState(-stock.change)];
@@ -337,6 +418,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       }
       ++generation;
       scene.paintReady(canvas, current, selectedId ? {buildingId: selectedId} : undefined);
+      moving.forEach(([made, stage, gentle]) => crumble(made, stage, color, gentle));
     }
 
     async function prepareDamage(buildings) {
@@ -344,12 +426,22 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const changes = new Map(buildings.map(b => [b.id, b.returnPercent]));
       await ready;
       await scene.preload(stocks.map(stock => ({...stock, change: changes.get(stock.id)})));
-      return () => {
+      const shown = new Set();
+      const reveal = () => {
         if (signal.aborted || update !== damageUpdate) return false;
         ++damageUpdate;
-        commitDamage(changes);
+        commitDamage(changes, {soft: [...changes.keys()].filter(id => !shown.has(id))});   // 맞지 않은 건물은 부드럽게 바꿔요
         return true;
       };
+      // 공격 연출이 이 건물에 닿은 순간: 그 건물만 먼저 무너져요. 나머지는 지금 모습 그대로 둬요
+      reveal.hit = (id, color) => {
+        if (signal.aborted || update !== damageUpdate || shown.has(id) || !changes.has(id)) return;
+        shown.add(id);
+        const now = new Map(stocks.filter(stock => stock.change != null).map(stock => [stock.id, stock.change]));
+        shown.forEach(key => now.set(key, changes.get(key)));
+        commitDamage(now, {animate: [id], color});
+      };
+      return reveal;
     }
 
     function resetDamage() {

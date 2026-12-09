@@ -1,6 +1,8 @@
 import '../../../docs/attack-cards/proposals/p3d/cards-data.js'
 import '../../../docs/attack-cards/proposals/p3d/card-skin.js'
 import '../../../docs/attack-cards/proposals/p3d/card-skin.css'
+import { sfx } from '../sound/index.js'
+import { effectFor } from '../attack-fx/index.js'
 
 // 서버 카드 코드로 승인된 46장을 찾아요. 그림은 빌드할 때 함께 묶여서 하위 경로 배포에서도 열려요.
 const art = import.meta.glob('../../../docs/attack-cards/proposals/p3d/art/*.jpg', { eager: true, query: '?url', import: 'default' })
@@ -26,6 +28,7 @@ export function previewFace(key) {
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 let selection
+let lifted   // 마지막으로 집어 든 카드(소리를 한 번만 내려고 기억해요)
 
 export function previewCardPlaying() {
   return selection?.playing === true
@@ -77,24 +80,34 @@ export function syncPreviewSelection(host, key, { origin, previousCards, onPlay 
     : null
   if (selection) {
     selection.stage.getAnimations().forEach(animation => animation.cancel())
+    selection.flipped.disconnect()
     selection.flipper.destroy()
     selection.host.replaceChildren()
     selection = undefined
   }
   const sample = previewCard(key)
   if (!host || !sample) {
+    if (lifted !== undefined && returning) sfx('cardReturn')
+    lifted = undefined
     if (returning) animateReturn(host, returning)
     if (host) slidePreviewHand(host, previousCards)
     return
   }
 
   const { card, art } = sample
-  host.innerHTML = `<div class="battle-preview-focus attack-card-skin" role="group" aria-label="선택한 카드">
+  const fx = effectFor({ card: key })   // 공격 연출 이름. 불빛 색(app.css의 data-fx)과 유형 소리가 이걸 따라가요
+  host.innerHTML = `<div class="battle-preview-focus attack-card-skin" data-fx="${fx}" role="group" aria-label="선택한 카드">
     <div class="stage"></div>
   </div>`
   const stage = host.querySelector('.stage')
   const flipper = design.mountFlipper(stage, card, art, { play: previewPlayGesture(stage, host, onPlay) })
-  selection = { host, key, stage, flipper, playing: false }
+  // 앞뒤가 바뀔 때마다 카드-skin이 aria-label을 바꿔요. 그걸 듣고 '휙' 소리를 내요
+  const flipped = new MutationObserver(() => sfx('cardFlip'))
+  flipped.observe(flipper.element, { attributes: true, attributeFilter: ['aria-label'] })
+  selection = { host, key, fx, stage, flipper, flipped, playing: false }
+  // 새 카드를 집을 때만 소리를 내요(같은 카드로 화면만 다시 그릴 때는 조용히)
+  if (lifted !== key) { sfx('cardLift'); sfx('cardMotif', fx) }
+  lifted = key
   positionPreview(host)
   if (returning) animateReturn(host, returning)
   slidePreviewHand(host, previousCards)
@@ -193,10 +206,11 @@ function motionEase(element) {
   return getComputedStyle(element).getPropertyValue('--ff-ease-out').trim() || 'ease-out'
 }
 
-function flashPreviewUse(host, x, y, delay, duration) {
+function flashPreviewUse(host, x, y, delay, duration, fx) {
   const screenFlash = document.createElement('span')
   screenFlash.className = 'battle-preview-screen-flash'
   screenFlash.setAttribute('aria-hidden', 'true')
+  if (fx) screenFlash.dataset.fx = fx
   const light = document.createElement('i')
   const burst = document.createElement('span')
   burst.className = 'battle-preview-burst'
@@ -231,6 +245,8 @@ export async function animatePreviewUse() {
 
   entry.playing = true
   entry.stage.inert = true
+  lifted = undefined
+  sfx('cardPlay')
   if (motion.matches) return true
 
   const activeTransform = getComputedStyle(entry.stage).transform
@@ -256,7 +272,7 @@ export async function animatePreviewUse() {
   const landing = dive + 190
   const flashDuration = 480
   const duration = landing + flashDuration
-  flashPreviewUse(entry.host, (targetX - hostBounds.x) / zoom, (targetY - hostBounds.y) / zoom, landing, flashDuration)
+  flashPreviewUse(entry.host, (targetX - hostBounds.x) / zoom, (targetY - hostBounds.y) / zoom, landing, flashDuration, entry.fx)
   const flight = entry.stage.animate([
     { transform: activeTransform, opacity: 1, easing: 'cubic-bezier(.22, .53, .35, 1)' },
     { transform: transform(launchX, apexY, riseScale), opacity: 1, offset: apex / duration },

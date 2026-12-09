@@ -1167,8 +1167,9 @@ function playLivePractice(){
   // 서버 결과로도 같은 공격 연출을 돌리고, 연출과 파손 그림 준비가 둘 다 끝나면 바꿔요
   stopFx();
   const info=tutorialCards?.find(c=>c.code===code);
-  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:code,key:serverCardKey(code),type:info?.category,name:info?.name||result.result.card_name,targets:damage.map(d=>({id:d.id,loss:-d.returnPercent}))});
-  const [reveal]=await Promise.all([mountedStreet?.prepareDamage(damage),mine.done]);
+  const prep=mountedStreet?.prepareDamage(damage);   // 연출이 건물에 닿을 때마다 그 건물부터 무너져요(onHit)
+  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:code,key:serverCardKey(code),type:info?.category,name:info?.name||result.result.card_name,targets:damage.map(d=>({id:d.id,loss:-d.returnPercent})),onHit:(id,color)=>prep?.then(r=>r?.hit?.(id,color))});
+  const [reveal]=await Promise.all([prep,mine.done]);
   reveal?.();
   if(fx===mine)mine.aftermath();
   run.result=result;
@@ -1362,8 +1363,9 @@ async function playRaid(){
  if(gone()||mount!==mountedStreet)return;
  stopFx();
  const info=serverCards?.find(c=>c.code===card);
- const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card,key:serverCardKey(card)??card,type:info?.category,name:cardName(card),targets:step.targets});
- const [reveal]=await Promise.all([mount.prepareDamage(step.buildings),mine.done]);
+ const prep=mount.prepareDamage(step.buildings);
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card,key:serverCardKey(card)??card,type:info?.category,name:cardName(card),targets:step.targets,onHit:(id,color)=>prep.then(r=>r?.hit?.(id,color))});
+ const [reveal]=await Promise.all([prep,mine.done]);
  if(gone()||mount!==mountedStreet||!reveal?.())return;
  if(!final){
   z.phase='pick';draw();
@@ -1589,6 +1591,7 @@ function draw(keep) {
   quietHomeProgress=false;
  }
  const nextHand=$('.battle-hand-row');
+ if(nextHand&&!previousHand)sfx('cardDeal',Math.min(5,nextHand.querySelectorAll('.attack-card-button').length||3));   // 손패가 새로 깔릴 때 '촤, 촤, 촥'
  if(nextHand&&previousHand){nextHand.scrollLeft=handScroll;if(activeCard)nextHand.querySelector(`[data-card="${CSS.escape(activeCard)}"]`)?.focus({preventScroll:true})}
  if(nextHand&&R.s==='ses'&&(S.tut!=null||!previousHand||ses.sel))center(ses.sel||ses.cards.find(c=>!Object.hasOwn(ses.used,c)),!!previousHand);
  // 들어 올린 카드는 자리를 비워 두므로 손패를 다시 가운데로 옮기지 않아요.
@@ -1851,8 +1854,9 @@ async function playCard(){
  emitCard('use',z);
  // 연출과 파손 그림 준비를 함께 기다려요. 나가기 창이 떠 있으면 revealCard가 보류하고, 계속하기에서 이어가요.
  stopFx();
- const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,key:serverCardKey(z.card),targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent}))});
- const [reveal]=await Promise.all([mount.prepareDamage(z.result.buildings),mine.done]);
+ const prep=mount.prepareDamage(z.result.buildings);
+ const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,key:serverCardKey(z.card),targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent})),onHit:(id,color)=>prep.then(r=>r?.hit?.(id,color))});
+ const [reveal]=await Promise.all([prep,mine.done]);
  if(ses!==z||mount!==mountedStreet)return;
  z.reveal=reveal;
  z.fx=mine;
@@ -1882,7 +1886,7 @@ function act(el){if(traveling)return;const [k,...v]=el.dataset.a.split(':');A[k]
 // 체결(fill)은 동전 소리, 카드 사용(use)은 공격 연출 소리가 따로 나서 빼요. 화면이 바뀌기 전에 나게 캡처 단계에서 들어요
 const uiSound=el=>{
  const a=el.dataset.a||'',c=el.classList,label=`${el.getAttribute('aria-label')||''} ${el.textContent.trim()}`.trim();
- if(['fill','use','tutorialUse'].includes(a))return null;
+ if(['fill','use','tutorialUse','raidUse','selfuse'].includes(a)||a.startsWith('pick:')||c.contains('attack-card-button')||el.closest('.battle-preview-host'))return null;   // 카드는 card-preview.js가 집기·뒤집기·날리기 소리를 내요
  if(c.contains('ff-card'))return 'card';
  if(c.contains('ff-hud-btn')||['quit','raidBack','cancelOrder','close'].includes(a)||/^(취소|닫기|뒤로)|닫기|뒤로 가기/.test(label))return 'back';
  if(/^(order|quick):sell/.test(a)||c.contains('ff-btn--sell'))return 'confirmLow';   // 매도 버튼은 매수보다 낮은 띠링
@@ -1891,7 +1895,33 @@ const uiSound=el=>{
  return 'tap';
 };
 document.addEventListener('click',e=>{if(traveling)return;const el=e.target.closest?.('#app button, #app [role="button"], #app [data-a]');const k=el&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&uiSound(el);if(k)sfx(k)},true);
-document.addEventListener('click',e=>{if(traveling)return;const j=e.target.closest('[data-j]');if(j){if(connectedAccount)return;const k=j.dataset.j;if(k==='market'){S.market=!S.market;save();draw();return}ses=null;clearTimeout(timer);if(k==='reset'){const m=S.market;S=fresh();S.market=m;nav({s:'start'})}else if(k==='skip'){const m=S.market;S=fresh();S.market=m;S.began=true;S.cash=10011000;nav({s:'home'})}else if(k==='full'){STAGES.forEach(s=>S.done[s.id]??=1);save();nav({s:'map'})}else{if(k!=='start'&&k!=='pf'&&S.tut!=null){S.tut=null;S.hold={};S.cash=10011000;S.px.gk=10000;S.log=[]}if(k==='home'&&!S.began){S.began=true;S.cash=10011000}if(k==='map'&&!S.began){S.began=true;S.cash=10011000}nav({s:k})}return}
+// 확인용(개발 서버만): 전투 마을에서 공격 연출 9개를 차례로 보여 줘요. 건물이 맞는 순간 무너지는 것까지 보고, 다음 연출 전에 원래대로 되돌려요
+const FX_TOUR=[['missile','war_outbreak','미사일'],['gas','pandemic','가스'],['quake','financial_crisis','지진'],['flood','tightening_shock','홍수'],['fire','dotcom_crash','불'],['lightning','memory_winter','번개'],['typhoon','trade_war','태풍'],['cash','yen_carry_unwind','돈다발'],['chain','japan_export_curbs','쇠사슬']];
+let touring=false;
+async function fxTour(){
+ if(touring||traveling)return;
+ touring=true;
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const tag=document.createElement('div');
+ tag.style.cssText='position:absolute;left:50%;top:96px;translate:-50%;z-index:30;padding:6px 14px;border-radius:999px;background:#000b;color:#fff;font:800 15px Pretendard,sans-serif;pointer-events:none';
+ try{
+  if(R.s!=='battle'){if(!S.began){S.began=true;S.cash=10011000}nav({s:'battle'})}                 // 전투 마을은 화면이 다시 그려져도 같은 마을을 유지해요
+  for(let i=0;i<80&&(traveling||R.s!=='battle'||raid?.phase!=='scout'||!mountedStreet);i++)await wait(200);
+  if(R.s!=='battle')return;
+  await mountedStreet.ready;
+  for(const [i,[,code,label]] of FX_TOUR.entries()){
+   const el=$('.ff-stage');if(R.s!=='battle'||!el)break;                       // 다른 화면으로 가면 멈춰요
+   tag.textContent=`${i+1}/9 ${label}`;el.append(tag);
+   const targets=[...el.querySelectorAll('.ff-vt[data-k]')].map((b,n)=>({id:b.dataset.k,loss:[30,18,9,3][n%4]}));   // 크게·중간·조금 무너짐 + 맞지 않은 건물
+   const mount=mountedStreet,prep=mount.prepareDamage(targets.map(t=>({id:t.id,returnPercent:-t.loss})));
+   const run=playAttack({stage:()=>$('.ff-stage'),card:code,targets,onHit:(id,color)=>prep.then(r=>r?.hit?.(id,color))});
+   const [reveal]=await Promise.all([prep,run.done]);reveal?.();run.aftermath();
+   await wait(1800);run.stop();if(mount===mountedStreet)mount.resetDamage();
+   await wait(500);
+  }
+ }finally{tag.remove();touring=false}
+}
+document.addEventListener('click',e=>{if(traveling)return;const j=e.target.closest('[data-j]');if(j){if(connectedAccount)return;const k=j.dataset.j;if(k==='market'){S.market=!S.market;save();draw();return}if(k==='fxtour'){fxTour();return}ses=null;clearTimeout(timer);if(k==='reset'){const m=S.market;S=fresh();S.market=m;nav({s:'start'})}else if(k==='skip'){const m=S.market;S=fresh();S.market=m;S.began=true;S.cash=10011000;nav({s:'home'})}else if(k==='full'){STAGES.forEach(s=>S.done[s.id]??=1);save();nav({s:'map'})}else{if(k!=='start'&&k!=='pf'&&S.tut!=null){S.tut=null;S.hold={};S.cash=10011000;S.px.gk=10000;S.log=[]}if(k==='home'&&!S.began){S.began=true;S.cash=10011000}if(k==='map'&&!S.began){S.began=true;S.cash=10011000}nav({s:k})}return}
  if(!e.target.closest('#app'))return;
  if(guidedServer()){
   if(orderPending)return;
