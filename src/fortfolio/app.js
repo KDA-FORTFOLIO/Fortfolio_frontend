@@ -1,11 +1,11 @@
 import '../../prototypes/gudgun/fortfolio/learning-hand.js';
-import { CARD, CARD_SECTOR, CH, GROUPS, IMP, K, LEGACY_STAGES, PRACTICE, noteGroup, SEC, STAGES as DEMO_STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
+import { CARD, CARD_SECTOR, CH, GROUPS, IMP, K, PRACTICE, noteGroup, SEC, STAGES as DEMO_STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
 import { BADGES, I, ic, tierEmblem, won, swon, r1, sg, cl, esc, r100 } from './display.ts';
 import { attackServerResult, learningHoldings, learningResult, practicePlay, practiceRaidResult, questServerResult, serverPlay, stack } from './learning.js';
 import { exampleHoldings } from './street/sample.js';
 import { LEVEL_KRW, ZONES, levelFor } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
-import { ApiError, attackQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getDuels, getDuel, requestDuel, acceptDuel, dropDuel, duelAttack, duelRematch, forfeitDuel, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
+import { ApiError, getSubquests, openSubquestBox, getTierBoxes, openTierBox, attackQuest, playQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getDuels, getDuel, requestDuel, acceptDuel, dropDuel, duelAttack, duelRematch, forfeitDuel, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
 import { disablePush, enablePush, pushEnabled, pushPermission, signOut } from '../push';
 import { serverCardKey } from './battle/art';
 import { animatePreviewUse, previewCard, previewCardPlaying, previewFace, snapshotPreviewHand, syncPreviewSelection } from './battle/card-preview.js';
@@ -18,6 +18,8 @@ import { checkProgress } from './progress-fx/index.js';
 import { sfx, music } from './sound/index.js';
 import { cardCause, lowConfidence, serverSplit, splitBar, splitKey } from './card-info.js';
 import { isKrxSessionOpen } from './market-hours.js';
+import { applyServer, applyTierServer, boxRange, claimableStage, questState, questView, recordBattle, recordBuy, recordClaim, recordSell, recordTierClaim, sampleInfo, syncLive, tierClaimable, tierRewardView, tierRewards } from './subquests.js';
+import { drawChests, openRewardChest } from './reward-chest/index.js';
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
 const secColor=s=>!Object.hasOwn(ZONES,s)?'var(--ash)':`var(--sector-${s})`;
@@ -27,7 +29,7 @@ const webview = params.get('webview') === '1' ||
   (!params.has('webview') && matchMedia('(max-width: 560px)').matches);
 const connectedAccount = params.get('demo') !== '1';
 // 실제 계정은 서버 마을(id 1~15)과 맞는 예전 단계표를, 체험 모드는 업종 하나씩 배우는 1~8단계가 들어간 단계표를 써요.
-const STAGES = connectedAccount ? LEGACY_STAGES : DEMO_STAGES;
+const STAGES = DEMO_STAGES;
 const reviewMode=import.meta.env.DEV&&!connectedAccount&&params.get('review')==='1';
 const ledgerStorage=reviewMode?sessionStorage:localStorage;
 const KEY = connectedAccount ? 'ff1203' : reviewMode ? 'ff-feedback-review' : 'ff-game-prototype';
@@ -61,7 +63,7 @@ function zoom(){
 export function startFortfolio(render, nickname) {
 let revision = 0, battleSession = 0, raid = null, traveling = false;
 const BASE=Object.keys(STOCKS); // 시제품에 넣어 둔 종목. DB에서 불러온 종목은 코드를 키로 STOCKS에 더해요
-const fresh=()=>({name:NAMES[0],cash:10000,hold:{},px:Object.fromEntries(BASE.map(k=>[k,STOCKS[k][2]])),done:{},log:[],atks:null,atk:null,ch:[],v:4,tut:null,began:false,real:0,market:true,presets:[],ser:null,seatsAt:2});
+const fresh=()=>({name:NAMES[0],cash:10000,hold:{},px:Object.fromEntries(BASE.map(k=>[k,STOCKS[k][2]])),done:{},log:[],atks:null,atk:null,ch:[],v:4,tut:null,began:false,real:0,market:true,presets:[],ser:null,seatsAt:2,sq:null});
 // 이전 튜토리얼 단계 번호를 새 단계에 맞춰 이어가요.
 const tutorialV2=[0,0,1,2,3,4,5,6,7,7,8,9,10,11,12,13,14,15,16,17,18,19,19];
 // v3 → v4: 종목 선택(3)과 다른 카드 안내(12) 단계를 뺐어요.
@@ -83,12 +85,12 @@ for(const c of Object.keys(S.hold))if(c==='k2'||c==='kd'||(!STOCKS[c]&&!S.meta?.
 for(const c in S.meta)STOCKS[c]??=[...S.meta[c],S.px[c]??NaN,0,c];
 for(const c in S.rt)if(STOCKS[c])STOCKS[c][3]=S.rt[c];
 const save=()=>{try{
- const data=connectedAccount?{v:S.v,done:S.done,ch:S.ch,street:S.street,seats:S.seats,seatsAt:S.seatsAt,name:S.name}:S;
+ const data=connectedAccount?{v:S.v,done:S.done,ch:S.ch,street:S.street,seats:S.seats,seatsAt:S.seatsAt,name:S.name,sq:S.sq}:S;
  ledgerStorage.setItem(KEY,JSON.stringify(data));
 }catch{}};
 if(connectedAccount){
  const local=S;
- S={...fresh(),done:local.done,ch:local.ch,street:local.street,seats:local.seats,seatsAt:local.seatsAt,name:local.name,cash:0,px:{}};
+ S={...fresh(),done:local.done,ch:local.ch,street:local.street,seats:local.seats,seatsAt:local.seatsAt,name:local.name,sq:local.sq,cash:0,px:{}};
 }
 // 예전에는 업종이 꼭 넷이면 그릴 때마다 맨 위 업종을 오른쪽 위 자리로 옮겨 그렸어요.
 // 지금은 저장된 자리를 그대로 그리니, 그렇게 보이던 마을은 보이던 자리를 한 번만 그대로 저장해 둬요.
@@ -234,6 +236,7 @@ function openRequests(){
 async function loadTutorialState(next){
  tutorial=next;
  await loadAccount(next.step==='done'?undefined:next);
+ if(next.step==='done')loadServerBoxes().then(()=>draw(),()=>{});
  if(next.step!=='done'){
   S.px.gk=Number(next.stock_price);
   live.add('gk');
@@ -287,6 +290,7 @@ async function placeOrder(){
    route.done.left=S.hold[key]?.q||0;
    route.done.avg=S.hold[key]?.a;
   }catch{account=null}
+  subqTrade({side,key,profit:route.done.pl??0}).catch(()=>{});
  }catch(error){
   route.orderError=error instanceof ApiError&&error.status===409?'현금이나 보유 수량이 부족해요'
    :error instanceof ApiError&&error.status===503?'서버에서 현재가를 확인하지 못했어요'
@@ -456,6 +460,8 @@ const homeScreen = () => {
   tier: tier(),
   canLogout: connectedAccount && !debugUser,
   holdings: rows,
+  quests: S.tut==null?(claimableStage(questState(S),subqCtx())>=0?1:0):undefined,
+  tierBoxes: S.tut==null?tierClaimable(questState(S),subqCtx().tier):0,
   tutorialHolding: S.tut===13 ? rows.find(holding=>holding.code==='gk') : undefined,
  };
 };
@@ -1233,6 +1239,7 @@ V.tier=()=>{
   </div>
   <div class="ff-tier-road" style="--p:${steps.length>1?at/(steps.length-1):0}">${road}</div>
   <section class="ff-tier-top" aria-label="영웅 TOP 10" ${steps[at].name==='영웅'?'':'hidden'}><h4>영웅 TOP 10</h4>${heroTopBody()}</section>
+  ${S.tut==null?tierRewardView(questState(S),subqCtx().tier):''}
   <section class="ff-tier-goal" ${steps[at].name==='영웅'?'hidden':''}>
    <p><span>내 총자산</span><b>${won(total)}</b></p>
    ${percent==null?'':`<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(percent)}" aria-label="다음 티어까지"><i style="width:${percent}%"></i></div>`}
@@ -1471,8 +1478,8 @@ V.map=()=>{
    height+=STEP;
    const side=x<50?'right':'left';
    const badge=locked?ic(I.lock,13):stage.boss?ic(I.crown,14):tutorialMap?ic(I.adventure,14):stage.id===current?'':i+1;
-   const start=picked?`<div class="ff-adventure-start"><b>${esc(stage.t)}</b>${score!=null?starTxt(score):''}${btn(locked?'잠김':score!=null?'다시 하기':'시작','play:'+stage.id,'pri',locked?'disabled':'')}</div>`
-    :`<span class="ff-adventure-name">${esc(stage.t)}${score!=null?starTxt(score):''}</span>`;
+   const start=picked?`<div class="ff-adventure-start"><b>${esc(stage.t)}</b>${score!=null&&!connectedAccount&&!stage.lesson?starTxt(score):''}${btn(locked?'잠김':score!=null?'다시 하기':'시작','play:'+stage.id,'pri',locked?'disabled':'')}</div>`
+    :`<span class="ff-adventure-name">${esc(stage.t)}${score!=null&&!connectedAccount&&!stage.lesson?starTxt(score):''}</span>`;
    return `<div class="ff-adventure-step" data-open="${picked}" data-side="${side}" style="--node-x:${x}%">
     ${picked?`<div class="ff-map-km" aria-hidden="true">${km('point')}</div>`:moon?'<div class="ff-map-decor" aria-hidden="true"><span class="ff-map-moon"></span></div>':''}
     <button type="button" class="ff-adventure-node" data-a="node:${stage.id}" data-state="${locked?'locked':score!=null?'done':'open'}" aria-pressed="${picked}" aria-label="${esc(stage.t)}${locked?', 잠김':''}" ${tutorialMap?'disabled':''}>
@@ -1524,8 +1531,9 @@ let quests=null,questPending=false,recenterMap=false;
 const questId=quest=>+quest.code.replace('stage_','');
 function applyQuests(rows){
  quests=rows;
- S.done=Object.fromEntries(rows.filter(quest=>quest.stars>0).map(quest=>[questId(quest),quest.stars]));
+ S.done=Object.fromEntries(rows.filter(quest=>quest.cleared).map(quest=>[questId(quest),2]));
  save();
+ subqSync({delay:50});
 }
 function refreshQuests(){
  const first=!quests,finishWaiting=first?waitOnScreen('모험 기록을 불러오는 중이에요'):null;
@@ -1537,11 +1545,23 @@ function startQuest(id){
  questPending=true;
  const s=STAGES.find(x=>x.id==id),route=R,selection=R.m,active=()=>R===route&&R.m===selection;
  const finishWaiting=waitOnScreen('모험 마을을 불러오는 중이에요',active);
- Promise.all([getQuests(),getHand(),loadCards()]).then(([rows,dealt])=>{
+ const code='stage_'+s.id,quiz=Boolean(s.lesson);
+ // 1~8단계는 서버가 준 카드 네 장으로 한 장씩 써 보는 퀴즈 마을, 9~15단계는 손패 세 장으로 공격하는 전투 마을이에요.
+ Promise.all([getQuests(),quiz?[]:getHand(),loadCards()]).then(([rows,dealt])=>{
   applyQuests(rows);
   if(!active())return;
-  const quest=rows.find(row=>questId(row)===s.id),cards=dealt.map(c=>c.code).filter(previewCard);
-  if(!quest||cards.length<RAID_CARDS){toast('지금은 이 마을에 갈 수 없어요');return}
+  const quest=rows.find(row=>row.code===code);
+  if(!quest){toast('지금은 이 마을에 갈 수 없어요');return}
+  if(quest.mode==='quiz'&&s.lesson){
+   const cards=(quest.cards??[]).filter(previewCard);
+   if(cards.length<4){toast('지금은 이 마을에 갈 수 없어요');return}
+   const turn=(s.id*3+lessonRun++)%4,hand=[...cards.slice(turn),...cards.slice(0,turn)];
+   ses={s,qz:quest,cards:hand,line:s.tip,sel:null,card:null,phase:'pick',used:{},results:{},holdings:learningHoldings(s),id:++battleSession,attempt:0};
+   nav({s:'ses'});
+   return;
+  }
+  const cards=dealt.map(c=>c.code).filter(previewCard);
+  if(cards.length<RAID_CARDS){toast('지금은 이 마을에 갈 수 없어요');return}
   const sectors=new Map(s.hold.map(([name,sector])=>[name,sector]));
   // 서버 비중은 0~1이라, 건물 크기는 체험 마을과 같은 크기가 되게 맞춰요.
   const holdings=quest.holdings.map(h=>({id:h.symbol,name:h.name,sector:sectors.get(h.name)??'industrial',value:h.weight*1e7}));
@@ -1596,9 +1616,9 @@ function questScreen(){
  if(ph==='pick')over=cardPicker(z,'use');
  if(ph==='explain'){const play=z.plays.at(-1);over=`<section class="ff-popsheet raid-result learn-explain" role="dialog" aria-label="카드 해설"><p class="ctr mut learn-step">방금 쓴 카드 · 써 본 카드 ${z.picked.length}/${RAID_CARDS}</p>${playsList([play],{holdings:z.holdings,open:-2,change:false})}<div class="row2 one">${btn('다음 카드 고르기','explainNext')}</div></section>`}
  if(z.waitingForResult)over='<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>';
- if(ph==='end'){const r=z.result,k=r.stars;
-  const money=r.reward>0?`보상 <b>+${won(r.reward)}</b>`:k?'이미 보상받은 별이에요':'받은 보상이 없어요';
-  over=`<section class="ff-popsheet raid-result learn-end" role="dialog" aria-label="모험 결과">${starRow(k,z.seen)}${k?'<h3 class="popt ctr">승리!</h3>':''}<p class="ctr mut">${money} · 이 마을 최고 별 ${r.best}개</p>${playsList(r.cards,{seen:z.seen,holdings:z.holdings,open:-2,change:false})}<div class="row2">${btn('다시 하기','restartStage','flat')}${btn('모험으로','claim')}</div>${note}</section>`;
+ if(ph==='end'){const r=z.result,k=r.success;
+  const money=r.reward>0?`보상 <b>+${won(r.reward)}</b>`:k?'이미 보상받은 마을이에요':'받은 보상이 없어요';
+  over=`<section class="ff-popsheet raid-result learn-end" role="dialog" aria-label="모험 결과">${k?'<h3 class="popt ctr">승리!</h3>':'<h3 class="popt ctr">아쉬워요</h3>'}<p class="ctr mut">${money}</p>${playsList(r.cards,{seen:z.seen,holdings:z.holdings,open:-2,change:false,stars:false})}<div class="row2">${btn('다시 하기','restartStage','flat')}${btn('모험으로','claim')}</div>${note}</section>`;
   z.seen=true}
  const quit=R.quit&&ph!=='end'?pop(`<h3 class="popt">그만할까요?</h3><span class="mut">${z.submitting?'세 번째 카드까지 보냈어요. 결과는 서버에 기록돼요':'세 장을 다 내기 전에는 기록되지 않아요'}</span><div class="row2">${btn('나가기','go:map','flat')}${btn('계속하기','close')}</div>`):'';
  return {header:head,street:street.markup,overlay:over,dialog:quit,phase:ph,mode:'adventure'};
@@ -2047,6 +2067,7 @@ V.battle=()=>{const z=raid,s=z.s;
  if(z.phase==='pick')over=cardPicker(z,'raidUse','',null);
  if(z.waitingForResult)over='<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>';
  if(z.phase==='end'){const d=-z.result.villageReturnPercent,k=z.result.stars??stars(s,d);
+  if(!z.questCounted){z.questCounted=true;setTimeout(()=>subqBattle(k),0)}
   const money=z.owner?`<p class="ctr mut">${z.result.fee>0?`${k?`보상 <b>+${won(z.result.reward)}</b> · `:''}출정비 −${won(z.result.fee)}`:'오늘 받을 수 있는 보상을 다 받았어요'}</p>`:'';
   const known=z.result.stars!=null;
   over=`<section class="ff-popsheet raid-result" aria-label="전투 결과">${starRow(k,z.seen)}${k?'<h3 class="popt ctr">승리!</h3>':''}${known?'':`<div class="ctr"><small class="mut">카드 ${RAID_CARDS}장 · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></div>`}${money}${raidPlays(z.result,z.seen,z.holdings)}<div class="row2">${btn('내 마을로','go:home','flat')}${btn(z.revenge?'전투 기록':z.friend?'친구 목록':'다음 마을',z.friend?back:'raidNext')}</div>${note}</section>`;
@@ -2076,7 +2097,8 @@ function sectorPain(rows,holdings){
  return {info,worst:list[0]&&list[0][1]<0?list[0]:null};
 }
 // 카드마다 한 줄: 실제 카드 모습 + 별 여부. 누르면 시장과의 비교, 가장 아픈 업종, 종목별 이유가 펼쳐져요.
-function playsList(plays,{seen=true,holdings=[],open=-1,change=true}={}){
+function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true}={}){
+ const got=stars?'별을 받았어요':'승리 조건을 채웠어요',none=stars?'별이 없어요':'승리 조건에 못 미쳤어요';
  return `<ul class="raid-plays" aria-label="사용한 카드">${plays.map((play,index)=>{
   const hit=play.star??(play.market==null?null:play.change<play.market),known=hit!=null,face=previewFace(play.card)?.face;
   const rows=[...play.rows].sort((a,b)=>a.change-b.change);
@@ -2087,9 +2109,9 @@ function playsList(plays,{seen=true,holdings=[],open=-1,change=true}={}){
   const cmp=play.market==null?'':`<div class="raid-cmp" role="img" aria-label="시장 ${sg(play.market)}, 상대 마을 ${sg(play.change)}">
     <div><span>시장</span><span class="raid-bar"><i style="width:${Math.abs(play.market)/scale*100}%"></i></span><b class="${cl(play.market)}">${sg(play.market)}</b></div>
     <div class="vil"><span>마을</span><span class="raid-bar"><i style="width:${Math.abs(play.change)/scale*100}%"></i></span><b class="${cl(play.change)}">${sg(play.change)}</b></div>
-    <p class="raid-why">${known?(hit?(gap<0?`같은 기간 시장보다 ${r1(Math.abs(gap)).toFixed(1)}%p 더 크게 내려서 별을 받았어요.`:'같은 기간 시장보다 더 내려서 별을 받았어요.'):(gap>=0?`같은 기간 시장보다 ${r1(Math.abs(gap)).toFixed(1)}%p 덜 내려서 별이 없어요.`:'같은 기간 시장보다 더 내리지 않아서 별이 없어요.')):`같은 기간 시장은 ${sg(play.market)}였어요.`}</p></div>`;
+    <p class="raid-why">${known?(hit?(gap<0?`같은 기간 시장보다 ${r1(Math.abs(gap)).toFixed(1)}%p 더 크게 내려서 ${got}.`:`같은 기간 시장보다 더 내려서 ${got}.`):(gap>=0?`같은 기간 시장보다 ${r1(Math.abs(gap)).toFixed(1)}%p 덜 내려서 ${none}.`:`같은 기간 시장보다 더 내리지 않아서 ${none}.`)):`같은 기간 시장은 ${sg(play.market)}였어요.`}</p></div>`;
   const badge=known?`<span class="raid-badge ${hit?'hit':'miss'}">${hit?'약점 적중':'빗나감'}</span>`:'';
-  const star=known?`<span class="stars mini${seen?' still':''}" role="img" aria-label="${hit?'별 받음':'별 없음'}"><i style="--n:${index+3}" class="${hit?'f':''}">${STAR}</i></span>`:'';
+  const star=known&&stars?`<span class="stars mini${seen?' still':''}" role="img" aria-label="${hit?'별 받음':'별 없음'}"><i style="--n:${index+3}" class="${hit?'f':''}">${STAR}</i></span>`:'';
   const items=rows.map((row,at)=>{
    const sec=sectorOf(row),hot=worstSector&&sec===worstSector[0]&&at===0;
    return `<li${hot?' class="worst"':''}><div><span><b>${esc(row.name)}</b>${sec?`<small class="raid-sec">${esc(SEC[sec]??sec)}</small>`:''}</span><strong class="${cl(row.change)}">${sg(row.change)}</strong></div>
@@ -2121,17 +2143,17 @@ function placeHint(){
 function lessonPop(z){
  const L=lessonOf(z),clear=z.phase==='end',name=cardName(z.card),sector=SEC[L.sector];
  if(clear){
-  const first=S.done[z.s.id]==null;
-  return `<div class="scrim learn-scrim"></div><section class="ff-pop res learn-pop pop-in" role="dialog" aria-modal="true" aria-label="클리어"><h3 class="popt ctr learn-verdict ok">클리어!</h3><p class="learn-chip"><span>${esc(name)}</span><i aria-hidden="true">→</i><b>${esc(sector)}</b></p><p class="learn-head">${esc(L.head)}</p><ul class="learn-points">${L.points.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><p class="learn-reward">${first?`보상 <b>+${won(REWARD)}</b>`:'이미 보상받은 마을이에요'}</p><div class="row2">${btn('다시 하기','restartStage','flat')}${btn(first?'보상 받기':'모험으로','claim')}</div></section>`;
+  const first=z.qz?z.paid>0:S.done[z.s.id]==null,pay=z.qz?z.paid:REWARD;
+  return `<div class="scrim learn-scrim"></div><section class="ff-pop res learn-pop pop-in" role="dialog" aria-modal="true" aria-label="클리어"><h3 class="popt ctr learn-verdict ok">클리어!</h3><p class="learn-chip"><span>${esc(name)}</span><i aria-hidden="true">→</i><b>${esc(sector)}</b></p><p class="learn-head">${esc(L.head)}</p><ul class="learn-points">${L.points.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><p class="learn-reward">${first?`보상 <b>+${won(pay)}</b>`:'이미 보상받은 마을이에요'}</p><div class="row2">${btn('다시 하기','restartStage','flat')}${btn(first?'보상 받기':'모험으로','claim')}</div></section>`;
  }
  const own=SEC[CARD_SECTOR[z.card]]??'다른',summary=previewCard(z.card)?.card.summary??'';
  return `<div class="scrim learn-scrim"></div><section class="ff-pop res learn-pop pop-in" role="dialog" aria-modal="true" aria-label="오답"><h3 class="popt ctr learn-verdict no">오답입니다</h3><p class="learn-chip no"><span>${esc(name)}</span><i aria-hidden="true">→</i><b>${esc(own)}</b></p><p class="learn-head">${esc(summary)}</p><ul class="learn-points"><li>${esc(name)} 카드는 ${esc(own)} 업종에 닿는 사건이에요</li><li>이 마을은 ${esc(sector)} 회사뿐이라 거의 영향이 없어요</li></ul><div class="row2 one">${btn('다시 고르기','lessonRetry')}</div></section>`;
 }
 function raidDetail(result){
- const items=result.cards.map((play,index)=>`<details class="ff-impact-card" ${index===0?'open':''}><summary><b>${play.star?'★ ':''}${esc(cardName(play.card))}</b><strong class="${cl(play.change)}">${sg(play.change)}</strong></summary>
+ const items=result.cards.map((play,index)=>`<details class="ff-impact-card" ${index===0?'open':''}><summary><b>${play.star&&result.source!=='quest'?'★ ':''}${esc(cardName(play.card))}</b><strong class="${cl(play.change)}">${sg(play.change)}</strong></summary>
  ${play.market==null?'':`<p class="mut">같은 기간 시장 변화 ${sg(play.market)}</p>`}${impactRows([...play.rows].sort((a,b)=>a.change-b.change))}</details>`).join('');
  return `<div class="scrim detp-scrim" data-a="detail"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-labelledby="detp-t"><header><h3 class="popt" id="detp-t">카드가 준 영향</h3><button type="button" class="ff-dialog-x" data-a="detail" aria-label="닫기">${ic(I.x,17)}</button></header>
-  <div class="detp-summary"><b>${dmgText(result.villageReturnPercent)}</b><p>카드 ${RAID_CARDS}장의 영향을 더한 값이에요.${result.stars==null?'':' 마을이 시장보다 더 빠진 카드마다 별(★)을 받아요.'}</p></div>
+  <div class="detp-summary"><b>${dmgText(result.villageReturnPercent)}</b><p>카드 ${RAID_CARDS}장의 영향을 더한 값이에요.${result.stars==null||result.source==='quest'?'':' 마을이 시장보다 더 빠진 카드마다 별(★)을 받아요.'}</p></div>
   <div class="ff-impact-details" aria-label="카드별 영향">${items}</div></section>`;
 }
 // 전투·모험 공통: 한 장씩 써요. 낸 카드의 피해를 마을에 바로 반영한 뒤 다음 카드를 고르고, 세 번째 카드에서 서버에 한 번만 제출해요.
@@ -2455,7 +2477,7 @@ function draw(keep) {
  const activeOrderInfo=previousOrderInfo?.contains(document.activeElement)?document.activeElement.dataset.a:null;
  const sameScreen = draw.last === R.s;
  const logPopup = R.s === 'log';
- const popup = logPopup || ['alerts','alertd','serverAttack','sentd','tier','friends','conf','info'].includes(R.s) ? V[R.s]() : null;
+ const popup = logPopup || ['alerts','alertd','serverAttack','sentd','tier','friends','conf','info','quests'].includes(R.s) ? V[R.s]() : null;
  const home = R.s === 'home' || R.s === 'acct' || popup;
 
  street=undefined;
@@ -2469,7 +2491,7 @@ function draw(keep) {
   dismiss:()=>{
    const from=R.s,code=R.c,back=(logPopup||from==='tier'||from==='info')&&R.from==='acct'?'acct':'home';
    nav({s:back});
-   const trigger=from==='info'?`[data-a="info:${code}"]`:from==='friends'?'.ff-friends-tool':from==='tier'?'.tier':from==='conf'||logPopup?'.ff-menu-tool':'.bell';
+   const trigger=from==='info'?`[data-a="info:${code}"]`:from==='friends'?'.ff-friends-tool':from==='tier'?'.tier':from==='quests'?'.ff-quest-tool':from==='conf'||logPopup?'.ff-menu-tool':'.bell';
    $(trigger)?.focus({preventScroll:true});
   },
  }:undefined}});
@@ -2509,6 +2531,7 @@ function draw(keep) {
  }
  draw.last = R.s;
  if(R.s==='tier')showTier(+($('.ff-tier-track')?.dataset.at??0));
+ if(R.s==='quests'){const view=$('.ff-quest-view');if(view)drawChests(view)}
  mountStreet();
  // 건물 이름표는 마을을 둘러보는 동안만 둬요. 카드를 쓰거나 결과가 뜨면 지워요.
  const inspectors=mountedStreet?.root.querySelector('.district-buildings:has([data-inspect])');
@@ -2564,6 +2587,9 @@ function markTier(track,index){
  // 영웅 칸을 보면 승급 목표 대신 TOP 10을 보여요.
  const hero=track.children[index]?.dataset.tier==='영웅',top=$('.ff-tier-top'),goal=$('.ff-tier-goal');
  if(top&&goal){top.hidden=!hero;goal.hidden=hero}
+ // 티어 보상은 내 티어 칸을 볼 때만 보여요.
+ const rewards=$('.ff-tier-rewards');
+ if(rewards)rewards.hidden=index!==+track.dataset.at;
 }
 function showTier(index,smooth){
  const track=$('.ff-tier-track');if(!track)return;
@@ -2633,6 +2659,161 @@ function toast(a,b='',nearVillage=false){
 // 모험을 하나 깰 때마다 시세가 조금 움직인다(시제품)
 function tick(){const k=Object.keys(S.done).length;BASE.forEach((c,i)=>{if(c==='gk'||live.has(c))return;const m=((i*7+k*5)%9-3.4)/100;S.px[c]=Math.max(100,Math.round(S.px[c]*(1+m)/100)*100)})}
 let quietHomeProgress=false;
+// ── 퀘스트(subquests.js): 단계마다 퀘스트 5개를 모두 깨면 그 단계의 상자를 받아요. 진행은 S.sq에 저장해요.
+const subqCtx=()=>({
+ stages:STAGES,cleared:id=>S.done[id]!=null,total:account?.total??tot(),
+ held:held().filter(h=>h.k!=='gk'&&h.s!=='etf').map(h=>({k:h.k,s:h.s})),
+ // 티어 보상: 가장 높았던 티어까지 첫 달성 상자, 한국 시간 기준 이번 달 상자
+ tier:{best:bestTierIndex(),now:Math.max(0,TIERS.indexOf(tier())),month:new Date(Date.now()+9*36e5).toISOString().slice(0,7)},
+});
+function subqNotify(fresh){
+ if(!fresh.length)return;
+ save();
+ if(R.s==='start'||S.tut!=null)return;
+ const all=claimableStage(questState(S),subqCtx())>=0;
+ toast(all?'퀘스트를 모두 깼어요!':'퀘스트를 깼어요',all?'퀘스트에서 상자를 받아 가세요':fresh.length>1?`${esc(fresh[0].text)} 외 ${fresh.length-1}개`:esc(fresh[0].text));
+}
+// 지금 상태(모험·보유 종목·총자산)로 새로 깬 퀘스트를 기록해요. quiet면 알림 없이 저장만 해요.
+function subqSync({quiet=false,delay=0}={}){
+ if(S.tut!=null)return;
+ const run=()=>{const fresh=syncLive(questState(S),subqCtx());if(quiet){if(fresh.length)save()}else subqNotify(fresh)};
+ delay?setTimeout(run,delay):run();
+}
+// 모의 화면은 예시 지표, 실제 계정은 종목 정보(GET /stocks/{symbol}/info)로 조건을 봐요.
+async function subqInfo(key){
+ if(!connectedAccount)return sampleInfo(key,BASE.filter(k=>k!=='gk'&&STOCKS[k][1]===STOCKS[key]?.[1]));
+ const code=STOCKS[key]?.[4],cached=code&&infos[code];
+ if(cached?.data&&Date.now()-cached.at<600000)return cached.data;
+ if(!code)return null;
+ try{const data=await getStockInfo(code);infos[code]={data,at:Date.now()};return data}catch{return null}
+}
+async function subqTrade({side,key,profit=0}){
+ if(S.tut!=null||!STOCKS[key])return;
+ if(connectedAccount)return loadServerBoxes({notify:true}); // 서버가 매수·매도를 보고 판정해요
+ const state=questState(S);
+ const fresh=side==='sell'?recordSell(state,profit):recordBuy(state,await subqInfo(key)??{});
+ subqNotify([...fresh,...syncLive(state,subqCtx())]);
+}
+function subqBattle(stars){
+ if(S.tut!=null||!Number.isFinite(stars))return;
+ if(connectedAccount)return void loadServerBoxes({notify:true}).catch(()=>{});
+ const state=questState(S);
+ subqNotify([...recordBattle(state,stars),...syncLive(state,subqCtx())]);
+}
+function openQuests(){
+ subqSync({quiet:true});
+ nav({s:'quests',from:'home'});
+ if(connectedAccount&&account)loadServerBoxes().then(()=>{if(R.s==='quests')draw()},()=>{});
+}
+// 실제 계정: 퀘스트 판정과 받은 상자는 서버 값(GET /subquests, /tier/boxes)을 써요.
+async function loadServerBoxes({notify=false}={}){
+ const [rows,boxes]=await Promise.all([getSubquests(),getTierBoxes()]);
+ const state=questState(S),fresh=applyServer(state,rows);
+ applyTierServer(state,boxes,subqCtx().tier.month);
+ if(notify)subqNotify(fresh);else save();
+}
+// 상자를 열면 서버가 종목을 골라 마을에 1주 넣어요. 보유 종목·현금·티어를 다시 불러와요.
+async function openServerBox(open){
+ try{return await open()}
+ catch(error){
+  if(error instanceof ApiError&&error.status===503)toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
+  else if(error instanceof ApiError&&error.status===409)toast('이 상자는 지금 열 수 없어요','이미 열었거나 아직 조건을 채우지 않았어요');
+  else toast('상자를 열지 못했어요','잠시 뒤에 다시 해 보세요');
+  loadServerBoxes().then(()=>draw(),()=>{});
+  return null;
+ }
+}
+const boxReward=box=>{const key=keyOf(box.symbol)??box.symbol;return {key,code:box.symbol,name:box.name,price:Number(box.price)}};
+async function afterServerBox(){
+ await loadAccount().catch(()=>{});
+ await loadServerBoxes().catch(()=>{});
+}
+V.quests=()=>({title:'퀘스트',body:questView(questState(S),subqCtx(),R.qs,R.qhelp)});
+// 상자에서 나올 수 있는 종목: 게임에 있는 일반 종목 중 지금 1주 가격이 그 상자 구간에 드는 것(굳건주식·ETF 제외).
+// 가격대가 높은 상자는 목록에 없는 종목도 필요해서 예시 종목을 더해요(실제 계정은 시세를 받아 와요).
+const BOX_EXTRA=[['삼성전기','it','009150',152000],['KT&G','consumer','033780',142000],['현대모비스','mobility','012330',355000],['삼성SDI','industrial','006400',385000],['LG에너지솔루션','industrial','373220',510000]];
+async function boxPool(stage){
+ const need=[];
+ for(const [name,sector,code,price] of BOX_EXTRA){
+  const key=keyOf(code)??code;
+  if(!STOCKS[key]){STOCKS[key]=[name,sector,price,0,code];S.px[key]=price;(S.meta??={})[key]=STOCKS[key].slice(0,2)}
+  if(connectedAccount&&!live.has(key))need.push(key);
+ }
+ if(need.length)await new Promise(done=>{const wait=setTimeout(done,4000);requestQuotes(need,()=>{clearTimeout(wait);done()})});
+ const [low,high]=boxRange(stage);
+ return Object.keys(STOCKS).filter(k=>k!=='gk'&&STOCKS[k][4]&&STOCKS[k][1]!=='etf'&&(!connectedAccount||live.has(k))&&S.px[k]>=low&&S.px[k]<=high)
+  .map(k=>({key:k,name:STOCKS[k][0],code:STOCKS[k][4],price:S.px[k]}));
+}
+let boxBusy=false;
+async function claimBox(stage){
+ if(boxBusy||R.s!=='quests'||claimableStage(questState(S),subqCtx())!==stage)return;
+ boxBusy=true;
+ try{
+  let reward;
+  if(connectedAccount){
+   const opened=await openServerBox(()=>openSubquestBox(stage+1));
+   if(!opened?.box)return;
+   reward=boxReward(opened.box);
+   recordClaim(questState(S),stage,reward);save();
+   afterServerBox().then(()=>draw());
+  }else{
+   const pool=await boxPool(stage);
+   if(R.s!=='quests'||claimableStage(questState(S),subqCtx())!==stage)return;
+   reward=pool[Math.floor(Math.random()*pool.length)];
+   if(!reward)return toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
+  }
+  openRewardChest({
+   rank:stage,reward,
+   note:connectedAccount?'마을에 건물로 들어갔어요.':'',
+   onOpen:()=>{
+    if(connectedAccount)return;
+    recordClaim(questState(S),stage,{key:reward.key,code:reward.code,name:reward.name,price:reward.price});
+    const h=S.hold[reward.key];S.hold[reward.key]=h?{q:h.q+1,a:(h.q*h.a+reward.price)/(h.q+1)}:{q:1,a:reward.price};
+    save();
+   },
+   onClose:opened=>{
+    if(opened){subqSync({quiet:true});R.qs=Math.min(stage+1,5)}
+    if(R.s==='quests'){draw();$('.ff-quest-road [aria-pressed="true"]')?.focus({preventScroll:true})}
+   },
+  });
+ }finally{boxBusy=false}
+}
+// 티어 보상 상자('f3' = 3번 티어 첫 달성, 'm' = 이번 달 월간). 상자 구간은 그 티어의 단계 상자와 같아요.
+async function claimTierBox(id){
+ if(boxBusy||R.s!=='tier')return;
+ const tc=subqCtx().tier,item=tierRewards(questState(S),tc).find(row=>row.id===id);
+ if(!item||item.claimed)return;
+ boxBusy=true;
+ try{
+  let reward;
+  if(connectedAccount){
+   const opened=await openServerBox(()=>openTierBox(item.kind==='first'?item.id:'m'));
+   if(!opened)return;
+   reward=boxReward(opened);
+   recordTierClaim(questState(S),item,tc,reward);save();
+   afterServerBox().then(()=>draw());
+  }else{
+   const pool=await boxPool(item.rank);
+   if(R.s!=='tier'||tierRewards(questState(S),subqCtx().tier).find(row=>row.id===id)?.claimed!==false)return;
+   reward=pool[Math.floor(Math.random()*pool.length)];
+   if(!reward)return toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
+  }
+  openRewardChest({
+   rank:item.rank,reward,
+   note:connectedAccount?'마을에 건물로 들어갔어요.':'',
+   onOpen:()=>{
+    if(connectedAccount)return;
+    recordTierClaim(questState(S),item,tc,{key:reward.key,code:reward.code,name:reward.name,price:reward.price});
+    const h=S.hold[reward.key];S.hold[reward.key]=h?{q:h.q+1,a:(h.q*h.a+reward.price)/(h.q+1)}:{q:1,a:reward.price};
+    save();
+   },
+   onClose:opened=>{
+    if(opened)subqSync({quiet:true});
+    if(R.s==='tier'){draw();$('.ff-tier-rewards button')?.focus({preventScroll:true})}
+   },
+  });
+ }finally{boxBusy=false}
+}
 function flipTutorialCard(showingBack){
  if(!showingBack||R.s!=='ses'||S.tut!==CARD_USE_GUIDE||!ses?.sel||ses.readCard)return;
  ses.readCard=true;
@@ -2711,6 +2892,10 @@ const A={
  },
  tierGo:i=>showTier(+i,true),
  tierMove:d=>showTier(+($('.ff-tier-track')?.dataset.index??0)+ +d,true),
+ questStage:i=>{if(R.s!=='quests'||!/^[0-5]$/.test(i))return;R.qs=+i;draw();$(`.ff-quest-road [data-a="questStage:${i}"]`)?.focus({preventScroll:true})},
+ questClaim:i=>claimBox(+i),
+ tierClaim:id=>claimTierBox(id),
+ questHelp:id=>{if(R.s!=='quests')return;const was=R.qhelp;R.qhelp=id||null;draw();$(id?'.ff-quest-help .ff-btn--pri':`[data-a="questHelp:${was}"]`)?.focus({preventScroll:true})},
  askRemoveFriend:name=>{
   if(R.s!=='friends'||friendsBusy||!friends?.friends.some(row=>row.nickname===name))return;
   R.remove=name;draw();
@@ -2743,6 +2928,7 @@ const A={
  retryOrders:()=>nav({s:'log',from:R.from}),
 go:s=>{
  if((s==='log'||s==='tier')&&S.tut==null){nav({s,from:R.s==='acct'?'acct':'home'});if(s==='tier')loadHeroTop();return}
+ if(s==='quests'&&S.tut==null)return openQuests();
  if(s==='trade'&&guidedServer()&&tutorial.step==='start')return tutorialAction('start',()=>advanceTutorial('start'),()=>{S.tut=2;R={s:'trade'}});
  if(s==='home'&&R.s==='home')return;
  if(s==='map'&&ses){const m=ses.s.id;ses=null;return nav({s,m})}
@@ -2827,6 +3013,7 @@ fill:()=>{
  S.log.unshift({n,q,a,t:sell?'매도':'매수',...(sell?{pl}:{})});
  sfx(sell?'sell':'buy');
  nav(S.tut!=null?{s:'home'}:{s:'order',c,done:{sell,first:!h,n,q,p,a,pl,cost:sell?h.a:undefined,left:ownedQty(c),avg:S.hold[c]?.a,growth}});
+ subqTrade({side:o,key:c,profit:pl??0}).catch(()=>{});
 },
 rename:()=>{S.name=NAMES[(NAMES.indexOf(S.name)+1)%NAMES.length];draw()},confok:()=>{
  const name=$('#nm').value.trim();
@@ -2897,7 +3084,7 @@ detail:()=>{
 },restartStage:()=>{if(ses?.phase==='end')startSes(ses.s.id)},
 again:()=>{if(!ses||!['end','show'].includes(ses.phase)||R.quit)return;if(Object.keys(ses.used).length>=ses.cards.length)return;mountedStreet?.resetDamage();Object.assign(ses,{phase:'pick',detail:false,seen:false,card:null,result:null,line:ses.s.tip});draw();$('[data-a^="pick:"]')?.focus()},
 finish:()=>{if(ses?.server&&ses.phase==='show'){ses.phase='end';draw();return}if(!ses||!['pick','show'].includes(ses.phase)||!Object.keys(ses.used).length||R.quit)return;ses.phase='end';draw();$('.ses [data-a="claim"],.ses [data-a="prac"],.ses .ff-popsheet [data-a="again"]')?.focus()},
-claim:()=>{if(ses?.phase!=='end'||R.quit)return;if(ses.quest){const m=ses.s.id;ses=null;return nav({s:'map',m})}const s=ses.s,n=s.lesson?2:stars(s,best()[1]),f=S.done[s.id]==null,b=tier();if(n){S.done[s.id]=Math.max(S.done[s.id]||0,n);if(f){S.cash+=REWARD;tick()}}ses=null;nav({s:'map',m:s.id});if(f&&n)toast('보상을 받았어요',tier()!==b?`${tier()} 티어!`:'+'+won(REWARD))},
+claim:()=>{if(ses?.phase!=='end'||R.quit)return;if(ses.quest||ses.qz){const m=ses.s.id,paid=ses.paid;ses=null;nav({s:'map',m});if(paid>0)toast('보상을 받았어요','+'+won(paid));return}const s=ses.s,n=s.lesson?2:stars(s,best()[1]),f=S.done[s.id]==null,b=tier();if(n){S.done[s.id]=Math.max(S.done[s.id]||0,n);if(f){S.cash+=REWARD;tick();subqSync({delay:2800})}}ses=null;nav({s:'map',m:s.id});if(f&&n)toast('보상을 받았어요',tier()!==b?`${tier()} 티어!`:'+'+won(REWARD))},
 prac:()=>{if(ses?.server&&ses.phase==='end'){ses=null;return nav({s:'home'})}if(ses?.s!==PRACTICE||ses.phase!=='end')return;S.cash+=1e7;S.px.gk=11000;ses=null;nav({s:'home'})},skipTutorial:()=>{if(connectedAccount)return;const m=S.market;S=fresh();S.market=m;S.began=true;S.cash=1e7;ses=null;clearTimeout(timer);save();nav({s:'home'})},
 recapok:()=>{
  S.tut=null;
@@ -2915,6 +3102,8 @@ async function playCard(){
  z.card=z.sel;
  z.sel=null;
  z.phase='processing';
+ // 실제 계정의 퀴즈 마을은 정답·보상을 서버가 정해요. 연출은 같은 시간에 먼저 돌려요.
+ const verdict=z.qz?playQuest(z.qz.code,z.card).then(run=>({run}),error=>({error})):null;
  z.result=learningResult(`${z.s.id}:${z.id}:${++z.attempt}`,z.s,z.card,z.holdings);
  z.results[z.card]=z.result;
  draw();
@@ -2929,6 +3118,17 @@ async function playCard(){
  const mine=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:z.card,key:serverCardKey(z.card),targets:z.result.buildings.map(b=>({id:b.id,loss:-b.returnPercent})),onHit:(id,color)=>prep.then(r=>r?.hit?.(id,color))});
  const [reveal]=await Promise.all([prep,mine.done]);
  if(ses!==z||mount!==mountedStreet)return;
+ if(verdict){
+  const {run,error}=await verdict;
+  if(ses!==z||mount!==mountedStreet)return;
+  if(error){
+   // 서버가 받지 못했으니 이번 카드는 쓰지 않은 것으로 돌려요.
+   mount.resetDamage();delete z.results[z.card];Object.assign(z,{phase:'pick',card:null,result:null,fx:null});
+   toast('카드를 기록하지 못했어요. 다시 골라 주세요');draw();return;
+  }
+  z.correct=run.correct;z.paid=Number(run.reward);
+  if(z.paid>0||run.correct){S.cash=Number(run.cash_balance);if(quests)applyQuests(quests.map(row=>row.code===run.quest.code?run.quest:row));loadAccount().catch(()=>{})}
+ }
  z.reveal=reveal;
  z.fx=mine;
  revealCard(z);
@@ -2939,7 +3139,7 @@ function revealCard(z){
  z.reveal=null;
  if(!reveal())return;
  z.used[z.card]=-z.result.villageReturnPercent;
- z.phase=S.tut==null?(lessonOf(z)&&z.card!==z.s.lesson.right?'wrong':'end'):'show';
+ z.phase=S.tut==null?(lessonOf(z)&&(z.qz?!z.correct:z.card!==z.s.lesson.right)?'wrong':'end'):'show';
  if(S.tut!=null){S.tut++;save()}
  draw();
  if(z.fx===fx)fx?.aftermath();

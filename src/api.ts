@@ -336,13 +336,15 @@ export const getAttack = (id: string) => api<AttackResult>('/attacks/' + encodeU
 // An attack plays three different cards from my hand, in order, and uses the hand up.
 export const submitAttack = (defender_id: string, card_codes: string[], reservation_id?: string) =>
   api<AttackResult>('/attacks', { method: 'POST', body: JSON.stringify({ defender_id, card_codes, reservation_id }) })
-// Learning mode: NPC villages with my best stars. An attack plays three hand cards like PvP; only new stars pay, with no fee.
+// Learning mode: NPC villages. quiz villages (stages 1-8) play one of four cards at a time; battle villages (9-15) take three hand cards.
+// A village is cleared on its first success, which pays its chapter reward once. There are no stars.
 export type Quest = {
-  code: string; title: string; chapter: number; star_reward: Decimal; stars: number
+  code: string; title: string; chapter: number; sector_code: string | null; reward: Decimal; cleared: boolean
+  mode: 'quiz' | 'battle'; cards: string[] | null
   holdings: { symbol: string; name: string; weight: number }[]
 }
 export type QuestAttack = {
-  quest: Quest; stars: number; reward: Decimal; cash_balance: Decimal
+  quest: Quest; success: boolean; reward: Decimal; cash_balance: Decimal
   weighted_return_pct: Decimal; destruction_pct: Decimal; card_results: AttackCardResult[]
 }
 // 1대1 대전(FRONTEND_GUIDE 13-1). 요청한 사람이 선공이고, 앱이 GET /duels/{id}를 몇 초마다 불러 상대 공격을 받아요.
@@ -380,9 +382,28 @@ export const duelAttack = (id: string, card_codes: string[]) =>
 export const duelRematch = (id: string, again: boolean) =>
   api<Duel>(duelPath(id) + '/rematch', { method: 'POST', body: JSON.stringify({ again }) })
 export const forfeitDuel = (id: string) => api<Duel>(duelPath(id) + '/forfeit', { method: 'POST' })
+export type QuestPlay = {
+  card_code: string; card_name: string; correct: boolean; reward: Decimal; quest: Quest; cash_balance: Decimal
+  impact: { weighted_return_pct: Decimal; holdings: { symbol: string; name: string; weight: number; impact_pct: number }[] }
+}
 export const getQuests = () => api<Quest[]>('/quests')
+export const playQuest = (code: string, card_code: string) =>
+  api<QuestPlay>(`/quests/${encodeURIComponent(code)}/play`, { method: 'POST', body: JSON.stringify({ card_code }) })
 export const attackQuest = (code: string, card_codes: string[]) =>
   api<QuestAttack>(`/quests/${encodeURIComponent(code)}/attack`, { method: 'POST', body: JSON.stringify({ card_codes }) })
+// Sub-quests: stages 1-6 of five tasks each, judged by the server. A cleared stage's box, and a tier box, put one share
+// of a random stock in the box's price band straight into the village (bought at the live price).
+export type SubquestBox = { symbol: string; name: string; price: Decimal; opened_at: string }
+export type Subquest = {
+  stage: number; tier: string; min_price: Decimal; max_price: Decimal | null; cleared: boolean; box: SubquestBox | null
+  tasks: { key: 'adventure' | 'battle' | 'shop1' | 'shop2' | 'village'; title: string; done: boolean }[]
+}
+// box: f0-f5 = first time at that tier, m2026-12 = that month's box (open it as 'm').
+export type TierBox = { box: string; rank: number; symbol: string; name: string; price: Decimal; opened_at: string }
+export const getSubquests = () => api<Subquest[]>('/subquests')
+export const openSubquestBox = (stage: number) => api<Subquest>(`/subquests/${stage}/open`, { method: 'POST' })
+export const getTierBoxes = () => api<TierBox[]>('/tier/boxes')
+export const openTierBox = (box: string) => api<TierBox>(`/tier/boxes/${encodeURIComponent(box)}/open`, { method: 'POST' })
 export const getTutorial = () => api<TutorialState>('/tutorial')
 export const advanceTutorial = (step: 'start' | 'buy' | 'sell') =>
   api<TutorialState>('/tutorial/' + step, { method: 'POST' })

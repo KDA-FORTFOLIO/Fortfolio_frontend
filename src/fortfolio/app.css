@@ -660,7 +660,7 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff .pg.shop{background:var(--surface-sunken)}
 .ff .pg.shop-mine{--mine-outline:var(--v-edge)}
 /* 알림 숫자: 버튼 모서리에 걸친 빨간 배지. */
-.ff :is(.bell,.ff-friends-tool) i{
+.ff :is(.bell,.ff-friends-tool,.ff-quest-tool) i{
  position:absolute;top:-8px;right:-6px;box-sizing:border-box;min-width:18px;height:18px;padding:0 4px;
  border-radius:var(--radius-pill);background:#e5383b;color:#fff;
  font-size:11px;font-style:normal;font-weight:800;line-height:18px;font-variant-numeric:tabular-nums;
@@ -1484,6 +1484,7 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .learn-points li{position:relative;padding:0 0 0 16px;font-size:13px;line-height:1.55;color:var(--ink);word-break:keep-all}
 .ff .learn-points li::before{content:"";position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--brand)}
 /* 받을 티어 상자가 있으면 티어 칩 모서리에 빨간 점 */
+.ff .hs .tier .ff-tier-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--danger,#d8402f);box-shadow:0 0 0 1.5px var(--panel)}
 
 /* 1:1 duel: my name always on the left; the attacking side wears a ring */
 .ff .ff-duel-bar{position:absolute;z-index:4;top:8px;inset-inline:14px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;pointer-events:none}

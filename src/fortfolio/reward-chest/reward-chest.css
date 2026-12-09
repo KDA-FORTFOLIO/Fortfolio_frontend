@@ -1,0 +1,145 @@
+/* 성채 상자와 열기 화면. 크기는 화면(vh)이 아니라 이 팝업 자체(cqh·cqw)를 기준으로 해서 폰 틀 안에서도 맞아요. */
+@property --lid { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --latch { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+.chest-art { position: relative; isolation: isolate; width: 100%; aspect-ratio: 420 / 300; }
+.chest-shadow {
+  position: absolute; z-index: -1; width: 80%; height: 16%; left: 10%; top: 68%;
+  border-radius: 50%; background: radial-gradient(ellipse closest-side, #2a1c3162, #2a1c3124 65%, transparent);
+}
+.chest-assembly, .chest-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 성채 그림은 열린 뚜껑이 서 있을 자리까지 위로 더 길어요. */
+.chest-layer { inset: auto; left: 0; top: -23.34%; width: 100%; height: 123.34%; }
+.chest-shadow { left: 15%; top: 61%; width: 72%; height: 22%; }
+
+#ff-unboxing {
+  --reward-ease: cubic-bezier(.23, 1, .32, 1);
+  --open-delay: 365ms;
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  overflow: hidden; border: 0; padding: 0; margin: 0; background: #17172e; color: #fff;
+  container-type: size; word-break: keep-all; overflow-wrap: anywhere;
+}
+#ff-unboxing::backdrop { background: #17172eea; }
+#ff-unboxing :is(h2, p) { margin: 0; }
+.unbox-screen {
+  position: relative; display: grid; grid-template-rows: minmax(120px, 1fr) auto; justify-items: center;
+  width: 100%; height: 100%; isolation: isolate;
+  padding: 16px 16px clamp(48px, 11cqh, 110px); text-align: center;
+}
+.unbox-art { position: relative; display: grid; place-items: center; width: 100%; min-height: 0; }
+.unbox-art::before {
+  content: ""; position: absolute; inset: -15% -18%; pointer-events: none;
+  background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--tier-edge) 36%, transparent), transparent);
+}
+.unbox-chest {
+  position: relative; width: min(100%, 460px, 58cqh); margin-top: 9%; padding: 0; border: 0; background: none;
+  color: inherit; font-family: inherit; cursor: pointer;
+}
+.unbox-chest:disabled { cursor: default; }
+#ff-unboxing .unbox-chest:focus-visible { outline: none; }
+.unbox-chest:focus-visible .chest-assembly { filter: drop-shadow(0 0 2px #ffffffb0) drop-shadow(0 0 5px var(--tier-mid)); }
+/* 안내는 박스 없이 글자만, 상자 아래에 둬요. */
+.unbox-hint {
+  position: absolute; inset: auto 0 12%; pointer-events: none;
+  color: #fff; font-size: 15px; font-weight: 750; line-height: 1.5;
+}
+#ff-unboxing[data-opening] .unbox-hint { visibility: hidden; }
+.unbox-light, .unbox-beam { position: absolute; pointer-events: none; opacity: 0; }
+.unbox-light {
+  left: 51%; top: 51%; width: min(100%, 590px); aspect-ratio: 1; translate: -50% -50%;
+  background: radial-gradient(closest-side, var(--tier-hi), color-mix(in srgb,var(--tier-mid) 55%,transparent) 40%, transparent);
+}
+.unbox-bottom { position: relative; z-index: 1; width: min(100%, 350px); }
+
+.stock-result {
+  visibility: hidden; opacity: 0; display: grid; gap: 10px; padding: 10px;
+  border-radius: 17px; border: 1px solid #fff; background: #fffdf8; color: var(--ink);
+  box-shadow: 0 12px 36px #0004; text-align: left;
+}
+.result-stock { display: flex; align-items: center; gap: 12px; padding: 3px 4px; }
+.result-icon { flex: none; display: grid; place-items: center; width: 45px; height: 45px; border-radius: 12px; background: var(--tier-hi); color: var(--tier-ink); }
+.stock-code { display: block; color: var(--ink-muted); font-size: 11px; line-height: 1.2; }
+.result-stock p { margin-top: 3px; font-size: clamp(19px, 6cqw, 25px); line-height: 1.2; letter-spacing: -.04em; font-weight: 800; }
+.result-stock p strong { color: var(--brand); white-space: nowrap; }
+.result-note { padding: 0 4px; color: var(--ink-muted); font-size: 12px; line-height: 1.45; }
+.confirm-button { width: 100%; min-height: 45px; }
+#ff-unboxing[data-result] .stock-result { visibility: visible; opacity: 1; }
+
+/* 열기: 상자를 누르면 좌우로 흔들리고 가볍게 튀며, 뒤쪽 경첩을 따라 뚜껑이 열려요. */
+#ff-unboxing[open]:not(.instant) .unbox-chest { animation: chest-pop 440ms var(--reward-ease) both; }
+#ff-unboxing[data-opening]:not(.instant) .chest-assembly { transform-origin: 50% 77%; animation: castle-jolt 645ms var(--reward-ease) both; }
+.chest-art { --lid: 0; --latch: 0; }
+#ff-unboxing[data-opening]:not(.instant) .chest-art { animation: castle-open 660ms linear 165ms both; }
+#ff-unboxing[data-opening]:not(.instant) .unbox-light { animation: glow-burst 940ms var(--reward-ease) var(--open-delay) both; }
+.castle-light-burst { position: absolute; inset: 0; z-index: 1; pointer-events: none; clip-path: var(--burst-mask); }
+.castle-light-burst::before {
+  content: ""; position: absolute; left: var(--burst-x); top: var(--burst-y); translate: -50% -50%;
+  width: 65%; aspect-ratio: 1.6; opacity: 0;
+  background: radial-gradient(closest-side, #fffbe8 12%, var(--tier-hi) 27%, color-mix(in srgb, var(--tier-mid) 56%, transparent) 60%, transparent);
+}
+#ff-unboxing[data-opening]:not(.instant) .castle-light-burst::before { animation: glow-burst 970ms var(--reward-ease) var(--open-delay) both; }
+.castle-light-burst .unbox-beam { inset: var(--burst-y) auto auto var(--burst-x); width: 0; height: 0; opacity: 1; }
+.unbox-ray {
+  position: absolute; left: 0; top: calc(var(--ray-width) * -.5);
+  width: calc(var(--reach) * 150cqh); /* 화면 끝까지 닿도록 아주 길게(팝업이 넘치는 부분을 잘라요) */
+  height: var(--ray-width); transform: rotate(var(--angle)); transform-origin: left center;
+}
+.unbox-ray::before, .unbox-ray::after { content: ""; position: absolute; inset: 0; opacity: 0; transform-origin: left center; }
+.unbox-ray::before {
+  background: linear-gradient(90deg, #fffbe8, var(--tier-hi) 5%, color-mix(in srgb, var(--tier-mid) 64%, transparent) 26%, color-mix(in srgb, var(--tier-mid) 34%, transparent));
+  clip-path: polygon(0 47%, 8% 0, 100% 38%, 100% 62%, 8% 100%, 0 53%);
+}
+.unbox-ray::after {
+  inset: -90% 0;
+  background: linear-gradient(90deg, var(--tier-hi), color-mix(in srgb, var(--tier-mid) 42%, transparent) 22%, color-mix(in srgb, var(--tier-mid) 20%, transparent));
+  filter: blur(8px);
+  clip-path: polygon(0 47%, 10% 12%, 100% 42%, 100% 58%, 10% 88%, 0 53%);
+}
+#ff-unboxing[data-opening]:not(.instant) .unbox-ray::before,
+#ff-unboxing[data-opening]:not(.instant) .unbox-ray::after {
+  animation: ray-reach 970ms var(--reward-ease) calc(var(--open-delay) + var(--ray-delay)) both;
+}
+#ff-unboxing[data-result]:not(.instant) .stock-result { animation: result-appear 280ms var(--reward-ease) both; }
+#ff-unboxing.instant[data-result] .stock-result { animation: result-fade 160ms var(--reward-ease) both; }
+#ff-unboxing.instant[data-opening] .unbox-light { opacity: .28; }
+#ff-unboxing.instant[data-opening] .chest-art { --lid: 1; --latch: 1; }
+
+@keyframes chest-pop {
+  0% { opacity: 0; transform: translateY(27%) scale(.9); }
+  66% { opacity: 1; transform: translateY(-3%) scale(1.055); }
+  100% { transform: none; }
+}
+@keyframes castle-jolt {
+  0%, 100% { transform: none; }
+  13% { transform: translateX(-2%) rotate(-7deg) scaleY(.98); }
+  27% { transform: translateX(3%) translateY(-3%) rotate(7deg); }
+  40% { transform: translateX(-1%) rotate(-5deg); }
+  52% { transform: scale(1.045, .91); }
+  70% { transform: translateY(-11%) rotate(2deg) scale(.98, 1.045); }
+  88% { transform: translateY(1%) scale(1.025, .955); }
+}
+@keyframes castle-open {
+  0% { --latch: 0; --lid: 0; animation-timing-function: var(--reward-ease); }
+  24% { --latch: 1; --lid: .02; animation-timing-function: var(--reward-ease); }
+  34% { --latch: 1; --lid: .1; animation-timing-function: var(--reward-ease); }
+  69% { --latch: 1; --lid: 1.025; animation-timing-function: var(--reward-ease); }
+  100% { --latch: 1; --lid: 1; }
+}
+@keyframes glow-burst {
+  0% { opacity: 0; transform: scale(.9); }
+  25% { opacity: .9; transform: scale(1.03); }
+  100% { opacity: .34; transform: scale(1.11); }
+}
+@keyframes ray-reach {
+  0% { opacity: 0; transform: scale(.06, .52); }
+  15% { opacity: 1; transform: scale(.53, 1.18); }
+  42% { opacity: .94; transform: scale(1, 1); }
+  100% { opacity: .4; transform: scale(1.1, .76); }
+}
+@keyframes result-appear { from { opacity: 0; transform: translateY(15px) scale(.98); } }
+@keyframes result-fade { from { opacity: 0; } }
+
+@container (max-height: 630px) {
+  .unbox-screen { padding-top: 12px; padding-bottom: 12px; }
+  .unbox-chest { width: min(100%, 440px, 54cqh); }
+}
