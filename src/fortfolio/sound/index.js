@@ -336,10 +336,19 @@ const SFX = {
     tone({ type: 'triangle', freq: 540, to: 380, gain: 0.14, attack: 0.002, release: 0.05 });
     noise({ type: 'bandpass', freq: 1500, q: 2, gain: 0.07, attack: 0.001, release: 0.02 });
   },
-  // 위로 밀어 날리기: 올라가며 '휘이익' → 분수에 내리꽂히는 '쿵'(card-preview.js의 날아가는 시간에 맞췄어요)
+  // 위로 밀어 날리기: 올라가며 '휘이익'. 분수에 내리꽂히는 소리는 cardImpact가 맡아요
   cardLaunch() {
     noise({ type: 'bandpass', freq: 480, to: 4500, q: 1.2, gain: 0.28, attack: 0.055, release: 0.28 });
-    tone({ at: 0.34, freq: 116, to: 52, gain: 0.24, release: 0.19 });
+  },
+  // 카드가 분수대에 내리꽂혀요: 묵직한 '콰앙' + 쩍 갈라지는 소리 + 분수 물이 '촤아' 튀고 + 맑은 여운. at은 착지까지 남은 초
+  cardImpact(at = 0) {
+    tone({ at, freq: 150, to: 36, gain: 1.0, attack: 0.003, release: 0.6 });                                 // 바닥이 울리는 저음
+    noise({ at, freq: 3200, to: 180, gain: 0.85, attack: 0.002, release: 0.45 });                             // 콰앙
+    noise({ at, type: 'highpass', freq: 3800, gain: 0.3, attack: 0.001, release: 0.05 });                     // 쩍
+    noise({ at: at + 0.03, type: 'bandpass', freq: 1100, to: 320, q: 0.8, gain: 0.6, attack: 0.02, release: 0.75 });   // 물이 촤아
+    noise({ at: at + 0.04, type: 'highpass', freq: 2600, gain: 0.24, attack: 0.02, release: 0.55 });
+    tone({ at: at + 0.02, freq: 1047, gain: 0.05, attack: 0.004, release: 0.7 });                             // 맑은 여운
+    tone({ at: at + 0.02, type: 'triangle', freq: 1568, gain: 0.035, attack: 0.004, release: 0.6 });
   },
 
   // 유형 소리: 카드를 집으면 그 카드의 공격 연출을 줄인 예고편 소리가 나요(아래 MOTIF)
