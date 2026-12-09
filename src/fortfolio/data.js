@@ -10,14 +10,14 @@ const IMP={chip:[-28,-3,-3,-2,-2,-1,-8,-3,-5],oil:[-3,-26,-8,-2,-5,-2,-6,-1,-9],
 const WHY={chip:{it:'메모리값이 내려 매출이 줄어요',materials:'반도체 소재 주문이 줄어요',industrial:'공장 설비 주문이 줄어요'},oil:{energy:'원료비가 올라 이익이 줄어요',mobility:'차를 모는 비용이 늘어요',consumer:'운송비가 올라요',materials:'공장 연료비가 올라요',industrial:'연료비가 올라요'},rate:{it:'미래 이익의 값이 깎여요',energy:'빌린 돈의 이자가 늘어요',mobility:'할부 이자가 올라 차가 덜 팔려요',finance:'대출로 버는 이자가 늘어요',consumer:'쓸 돈이 줄어요',health:'연구비를 빌리기 어려워요',materials:'투자 비용이 늘어요',media:'미래 이익의 값이 깎여요',industrial:'투자 비용이 늘어요'},fx:{it:'달러로 번 돈의 값이 올라요',mobility:'수출로 번 돈의 값이 올라요',energy:'수입 원료가 비싸져요',consumer:'수입 물건이 비싸져요',materials:'수입 원료가 비싸져요'},crisis:{it:'전자제품 수요가 줄어요',energy:'공장이 덜 돌아가요',mobility:'새 차 구매를 미뤄요',finance:'못 갚는 대출이 늘어요',consumer:'소비가 줄어요',health:'자금을 구하기 어려워요',materials:'건설·제조 수요가 줄어요',media:'광고가 줄어요',industrial:'투자와 주문이 멈춰요'},virus:{it:'공장과 물류가 늦어져요',energy:'이동이 줄어 수요가 줄어요',mobility:'공장이 멈추고 차가 덜 팔려요',finance:'못 갚는 대출이 늘어요',consumer:'가게와 여행객이 줄어요',health:'진단·치료 수요가 늘어요',materials:'공장이 덜 돌아가요',industrial:'주문과 운송이 늦어져요',media:'집에서 보는 시간이 늘어요'},china:{it:'중국의 부품 주문이 줄어요',energy:'화학제품 수출이 줄어요',mobility:'중국 판매가 줄어요',consumer:'중국 소비가 줄어요',materials:'철강·금속값이 내려요',industrial:'장비 수출이 줄어요'},ad:{it:'전자제품이 덜 팔려요',mobility:'새 차 구매를 미뤄요',consumer:'물건이 덜 팔려요',media:'기업이 광고비를 줄여요'},drug:{health:'같은 약을 팔아도 덜 벌어요'},order:{industrial:'배와 장비 주문이 취소돼요',materials:'철판 주문이 줄어요'}};
 const mixOf=(name,sec)=>({[sec]:100});
 const impact=(f,name,sec)=>Object.entries(mixOf(name,sec)).reduce((a,[s,w])=>a+IMP[f][K.indexOf(s)]*w/100,0);
-const reason=(f,sec,v)=>WHY[f][sec]||(Math.abs(v)<.05?'직접 영향이 없어요':'직접 영향이 작아요');
+const reason=(f,sec,v)=>WHY[f]?.[sec]||(Math.abs(v)<.05?'직접 영향이 없어요':'직접 영향이 작아요');
 const total=(f,hold)=>hold.reduce((a,h)=>a+impact(f,h[0],h[1])*h[2]/100,0);
 const kospi=f=>Object.entries(MW).reduce((a,[s,w])=>a+IMP[f][K.indexOf(s)]*w/100,0);
 
 // CH: [장 이름, 장을 처음 열 때 키우마 한마디]   tip: 정찰할 때 한마디   aha: 가장 아픈 카드를 썼을 때 덧붙이는 말
 const CH=[['위기와 업종','마을들이 위기에 얼마나 버티는지 보러 가요!'],['더 많은 업종','먼 마을까지 왔어요. 처음 보는 업종이 많아요!'],['포트폴리오로 보기','이제 만만치 않은 마을들이에요. 마음껏 흔들어 봐요!']];
 const PRACTICE={id:'p',t:'연습 마을',tip:'정보기술 건물이 제일 커요!',hold:[['삼성전자','it',80],['KB금융','finance',20]],best:'chip'};
-const STAGES=[
+const LEGACY_STAGES=[
 {id:1,c:0,s:'it',t:'반도체 골짜기',hold:[['삼성전자','it',50],['SK하이닉스','it',35],['KB금융','finance',15]],best:'chip',tip:'반도체 값이 흔들리면 누가 가장 아플까요?'},
 {id:2,c:0,s:'energy',t:'화학 항구',hold:[['LG화학','energy',45],['롯데케미칼','energy',40],['신한지주','finance',15]],best:'oil',tip:'화학 회사는 기름으로 만든 원료를 써요.'},
 {id:3,c:0,s:'mobility',t:'바퀴 언덕',hold:[['현대차','mobility',50],['기아','mobility',35],['NAVER','media',15]],best:'rate',tip:'차는 할부로 사는 사람이 많아요.'},
@@ -34,6 +34,38 @@ const STAGES=[
 {id:14,c:2,s:'health',t:'시소 마을',tt:[10,13,16],hold:[['카카오','media',65],['셀트리온','health',25],['신한지주','finance',10]],best:'ad',tip:'어떤 위기에는 오히려 커지는 마을이래요.',aha:'비중이 큰 건물 하나가 마을을 끌고 갔어요.'},
 {id:15,c:2,s:'boss',t:'마지막 성',boss:1,tt:[10,14,18],hold:[['삼성전자','it',35],['SK하이닉스','it',20],['KB금융','finance',15],['현대차','mobility',15],['HD현대중공업','industrial',15]],best:'crisis',tip:'마지막 성이에요! 시장을 대표하는 큰 종목이 다 모였어요.',aha:'시장을 대표하는 종목을 모으면 시장 전체와 함께 흔들려요.'}];
 
+// ── 모험 1~8단계(체험 모드): 업종 하나로만 된 마을 + 카드 4장(정답 1장·오답 3장) ──
+// 정답 카드는 그 업종에 크게 닿는 업종 특화 사건이고, 오답 카드는 다른 업종 사건이라 이 마을에는 거의 영향이 없어요.
+// (업종 특화 카드에 정답이 없는 소비재는 1~8단계에서 뺐어요.)
+const CARD_SECTOR={memory_winter_2024:'it',deepseek_2025:'it',us_fdpr_2024:'it',us_232_autos_2018:'mobility',apple_car_2021:'mobility',ex_dividend_2021:'finance',sillajen_trial_2019:'health',hlb_trial_2019:'health',samsung_bio_audit_2018:'health',china_commodity_crackdown_2021:'materials',china_hallyu_ban_2016:'media',china_game_rule_2023:'media',nk_summit_cancel_2018:'industrial',trump_ira_2024:'industrial',oil_recession_2022:'energy'};
+// 교육용 영향표: 자기 업종은 크게(−28~−32%), 나머지 업종은 거의 안 움직이게(−0.6~−1.6%) 해요.
+Object.entries(CARD_SECTOR).forEach(([code,own],n)=>{IMP[code]=K.map((k,i)=>k===own?-(28+n%5):-(((n*7+i*5)%6)+3)/5)});
+const LESSON={
+ it:{right:'memory_winter_2024',wrong:['ex_dividend_2021','china_hallyu_ban_2016','hlb_trial_2019'],head:'메모리 반도체 호황이 꺾이면 정보기술 회사의 매출이 크게 줄어요',points:['삼성전자·SK하이닉스는 메모리 반도체를 팔아 번 돈이 커요','메모리 값이 내려갈 거란 전망만 나와도 실적 기대가 한꺼번에 꺼져요'],why:'메모리값이 내려 매출이 줄어요'},
+ energy:{right:'oil_recession_2022',wrong:['apple_car_2021','hlb_trial_2019','china_game_rule_2023'],head:'유가가 급락하면 정유 회사가 재고 손실을 입어요',points:['정유·화학 회사는 원유를 미리 사서 쌓아 둬요','유가가 급락하면 비싸게 산 재고의 가치가 떨어져 이익이 줄어요'],why:'재고 가치가 떨어져 이익이 줄어요'},
+ mobility:{right:'us_232_autos_2018',wrong:['sillajen_trial_2019','china_game_rule_2023','memory_winter_2024'],head:'수입차에 관세가 붙을 수 있다는 소식에 자동차 회사가 흔들려요',points:['현대차·기아는 미국 같은 해외에 차를 많이 팔아요','관세가 붙으면 차 값이 올라 팔기 어려워져요'],why:'관세 우려로 해외 판매가 줄어요'},
+ finance:{right:'ex_dividend_2021',wrong:['apple_car_2021','nk_summit_cancel_2018','deepseek_2025'],head:'배당을 받을 마지막 날이 지나면 금융주가 내려요',points:['은행·금융지주는 배당을 많이 주는 걸로 유명해요','배당을 받을 수 없게 되면 그 몫만큼 주가가 빠져요'],why:'배당 몫만큼 주가가 빠져요'},
+ health:{right:'sillajen_trial_2019',wrong:['china_commodity_crackdown_2021','us_232_autos_2018','ex_dividend_2021'],head:'신약 임상 실패 소식은 제약·바이오 회사 전체의 기대를 꺾어요',points:['바이오 회사는 아직 팔지 않은 신약의 성공 기대로 주가가 움직여요','한 곳이 실패하면 다른 회사도 믿기 어렵다는 불안이 번져요'],why:'신약 성공 기대가 꺾여요'},
+ materials:{right:'china_commodity_crackdown_2021',wrong:['hlb_trial_2019','apple_car_2021','china_hallyu_ban_2016'],head:'중국이 원자재 단속에 나서면 철강·금속 값이 꺾여요',points:['철과 금속은 중국이 가장 많이 써서 중국 정책에 크게 좌우돼요','값이 내리면 POSCO홀딩스·고려아연 같은 소재 회사의 이익이 줄어요'],why:'철강·금속 값이 내려 이익이 줄어요'},
+ media:{right:'china_hallyu_ban_2016',wrong:['trump_ira_2024','us_232_autos_2018','memory_winter_2024'],head:'중국에서 한국 콘텐츠를 막으면 콘텐츠 회사의 매출이 줄어요',points:['드라마·게임·음악은 중국 시장에서 버는 돈이 커요','중국 매출 기대가 꺼지면 미디어·콘텐츠 회사가 먼저 흔들려요'],why:'중국 매출 기대가 꺼져요'},
+ industrial:{right:'nk_summit_cancel_2018',wrong:['deepseek_2025','samsung_bio_audit_2018','china_game_rule_2023'],head:'남북 협력 기대가 꺼지면 건설·철도 장비 회사가 내려요',points:['산업재는 공장·철도 같은 큰 공사에 쓰는 기계와 장비를 만들어요','큰 공사 기대가 사라지면 앞으로의 주문 전망이 줄어요'],why:'큰 공사 주문 기대가 꺼져요'},
+};
+for(const [sec,l] of Object.entries(LESSON))(WHY[l.right]??={})[sec]=l.why;
+const lesson=(id,c,s,t,hold,tip)=>({id,c,s,t,hold,best:LESSON[s].right,lesson:{...LESSON[s],sector:s},tip});
+const STAGES=[
+lesson(1,0,'it','반도체 골짜기',[['삼성전자','it',50],['SK하이닉스','it',35],['삼성전기','it',15]],'정보기술 회사만 모인 마을이에요. 어떤 카드가 가장 크게 흔들까요?'),
+lesson(2,0,'energy','화학 항구',[['LG화학','energy',45],['롯데케미칼','energy',40],['SK이노베이션','energy',15]],'정유·화학 회사만 모인 마을이에요. 어떤 카드가 가장 크게 흔들까요?'),
+lesson(3,0,'mobility','바퀴 언덕',[['현대차','mobility',50],['기아','mobility',35],['현대모비스','mobility',15]],'자동차 회사만 모인 마을이에요. 어떤 카드가 가장 크게 흔들까요?'),
+lesson(4,0,'finance','금고 광장',[['KB금융','finance',45],['신한지주','finance',40],['하나금융지주','finance',15]],'은행과 금융지주만 모인 마을이에요. 어떤 카드가 가장 크게 흔들까요?'),
+lesson(5,1,'health','약초 마을',[['셀트리온','health',50],['유한양행','health',35],['삼성바이오로직스','health',15]],'제약·바이오 회사만 모인 마을이에요. 어떤 카드가 가장 크게 흔들까요?'),
+lesson(6,1,'materials','쇳물 마을',[['POSCO홀딩스','materials',45],['고려아연','materials',40],['현대제철','materials',15]],'철강·소재 회사만 모인 마을이에요. 어떤 카드가 가장 크게 흔들까요?'),
+lesson(7,1,'media','한류 거리',[['NAVER','media',45],['카카오','media',35],['엔씨소프트','media',20]],'콘텐츠·게임 회사만 모인 마을이에요. 어떤 카드가 가장 크게 흔들까요?'),
+lesson(8,1,'industrial','기계 공단',[['HD현대중공업','industrial',50],['한화에어로스페이스','industrial',35],['두산에너빌리티','industrial',15]],'기계·장비 회사만 모인 마을이에요. 어떤 카드가 가장 크게 흔들까요?'),
+// 9단계부터는 예전 그대로예요. 1장·2장에 업종 마을이 4개씩 들어가서, 나머지는 모두 3장(포트폴리오)에 모아요.
+...LEGACY_STAGES.filter(stage=>stage.id>8).map(stage=>({...stage,c:2})),
+];
+
+
 // KRICS 2단계 업종 24개, 1단계 코드별
 const GROUPS={'10':[['1010','에너지'],['1020','기초 화학'],['1030','유틸리티']],'20':[['2010','소재']],'30':[['3010','자본재'],['3020','배터리 및 전기 장비'],['3030','기업 서비스'],['3040','무역 및 물류 서비스'],['3050','복합 기업']],'40':[['4010','자동차 및 부품'],['4020','모빌리티 서비스']],'50':[['5010','IT 소프트웨어'],['5020','IT 하드웨어'],['5030','반도체 및 디스플레이'],['5040','IT 서비스']],'60':[['6010','금융'],['6020','부동산']],'70':[['7010','필수소비재'],['7020','자유소비재']],'80':[['8010','헬스케어 제품 및 서비스'],['8020','제약 및 바이오']],'90':[['9010','통신 서비스'],['9020','미디어'],['9030','콘텐츠']]};
 
@@ -45,4 +77,4 @@ const groupByName=new Map(Object.entries(GROUP_CODE).map(([name,code])=>[name,GR
 const noteGroup=(name,group)=>{if(name&&group)groupByName.set(name,group)};
 const groupOf=name=>groupByName.get(name);
 
-export { CARD, CH, GROUPS, ICON, IMP, K, MW, groupOf, noteGroup, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total };
+export { CARD, CARD_SECTOR, CH, GROUPS, ICON, IMP, K, LEGACY_STAGES, MW, groupOf, noteGroup, PRACTICE, SEC, STAGES, STOCKS, impact, kospi, mixOf, reason, total };

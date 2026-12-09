@@ -13,7 +13,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hand { position: absolute; inset: auto 0 0; display: flex; gap: 10px; padding: 10px 12px 22px; overflow-x: auto; scrollbar-width: none; }
 .pick { flex: 0 0 90px; padding: 0; border: 0; background: none; transition: transform .15s ease-out; }
 .pick .card { aspect-ratio: 90 / 128; }
-.pick .info strong { font-size: 11px; }
 .pick:active { transform: scale(.97); }
 .bar { display: flex; align-items: center; justify-content: space-between; margin: 26px 0 14px; }
 .bar button { min-height: 38px; padding: 0 14px; border: 2px solid #b7c4b6; border-radius: 12px; background: #fffdf8; box-shadow: 0 3px 0 #b7c4b6; font-size: 13px; font-weight: 800; }

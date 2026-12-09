@@ -432,7 +432,7 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 }
 .attack-card-button .attack-card-skin,.attack-card-button .holder{display:block;height:100%}
 .attack-card-button .card{height:100%}
-.attack-card-button .info strong,.battle-preview-return .info strong{font-size:8.5px;font-weight:750}
+.attack-card-button .info strong,.battle-preview-return .info strong{font-weight:750}
 .battle-hand-row .attack-card-button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .battle-preview-host{
  position:absolute;inset:0;pointer-events:none;
@@ -690,7 +690,48 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff .raid-actions:has(> .raid-return) > :last-child{grid-column:1/-1;justify-self:stretch;width:100%;min-height:56px;font-size:17px}
 .ff .ff-raid-hud > .raid-return{position:relative;margin:6px auto 0 0;pointer-events:auto}
 .ff .ff-raid-hud > .raid-return::after{content:"";position:absolute;inset:-10px -6px}
-.ff .raid-result{gap:8px;padding-bottom:14px}.raid-result .big{display:block}.raid-result .say{grid-template-columns:56px minmax(0,1fr);align-items:center}.raid-result .say img{width:56px}
+.ff .raid-result{padding-bottom:0}.raid-result .big{display:block}.raid-result .say{grid-template-columns:56px minmax(0,1fr);align-items:center}.raid-result .say img{width:56px}
+/* 전투 결과: 카드 3장. 누르면 그 카드가 준 영향이 펼쳐져요 */
+.ff .raid-result{display:grid;align-content:start;gap:8px;max-height:92%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+.raid-result::-webkit-scrollbar{display:none}
+.raid-result .row2{position:sticky;bottom:0;z-index:1;padding:8px 0 14px;background:inherit}
+.raid-result>.mut:last-child{padding-bottom:12px}
+.raid-plays{display:grid;gap:8px;margin:0;padding:0;list-style:none;text-align:left}
+.raid-play{border:1.5px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.raid-play.is-hit{border-color:#f1c75b;background:linear-gradient(180deg,#fffaf0,#fff)}
+.raid-play summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:10px;padding:8px 10px;list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.raid-play summary::-webkit-details-marker{display:none}
+.raid-face{display:block;width:50px;aspect-ratio:90/128;border-radius:6px;filter:drop-shadow(0 2px 3px rgba(18,24,48,.28))}
+.raid-face .holder,.raid-face .card{display:block;height:100%}
+.raid-meta{display:grid;justify-items:start;gap:4px;min-width:0}
+.raid-meta b{font-size:13px;line-height:1.25;overflow-wrap:anywhere;word-break:keep-all}
+.raid-play summary>strong{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.raid-badge{display:inline-flex;align-items:center;height:20px;padding:0 9px;border-radius:var(--radius-pill);font-size:11px;font-weight:800;line-height:1;letter-spacing:-.01em}
+.raid-badge.hit{background:#ffe6a3;color:#7a4a00;box-shadow:inset 0 0 0 1px #e6a21d,0 1px 0 #c8861b}
+.raid-badge.miss{background:var(--surface-sunken);color:var(--ink-muted);box-shadow:inset 0 0 0 1px var(--line)}
+.ff .stars.mini{gap:0;align-items:center}
+.ff .stars.mini i,.ff .stars.mini i:nth-child(2){width:28px;height:28px;margin:0}
+.ff .stars.mini i.f{animation-delay:calc(.15s + var(--n) * .16s)}
+.raid-chev{width:8px;height:8px;margin:0 2px 2px 0;border:solid var(--ink-muted);border-width:0 2px 2px 0;rotate:45deg;transition:rotate .18s}
+.raid-play[open] .raid-chev{rotate:-135deg;margin-bottom:-2px}
+.raid-body{display:grid;gap:6px;padding:2px 10px 10px;border-top:1px dashed var(--line)}
+.raid-body h4{margin:4px 0 0;font-size:12px;color:var(--ink-muted)}
+.raid-why{margin:2px 0 0;font-size:12px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.raid-cmp{display:grid;gap:6px;padding-top:8px}
+.raid-cmp>div{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px}
+.raid-cmp b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.raid-bar{display:block;height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+.raid-bar i{display:block;height:100%;min-width:3px;border-radius:6px;background:#aab0c4}
+.raid-cmp .vil .raid-bar i{background:var(--down)}
+.raid-play.is-hit .raid-cmp .vil .raid-bar i{background:#e0533d}
+.raid-worst{display:flex;align-items:center;gap:8px;margin:2px 0 0;padding:8px 10px;border-radius:10px;background:#fff1e0;color:#7a3a00;font-size:12px}
+.raid-worst span{font-weight:800}.raid-worst b{flex:1}
+.raid-worst strong{font-variant-numeric:tabular-nums}
+.raid-rows li.worst{box-shadow:inset 0 0 0 1.5px #ff9f2e;background:#fff8ee}
+.raid-sec{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-size:10.5px;color:var(--ink-muted)}
+.raid-reason{font-size:12px!important;line-height:1.55!important}
+.raid-body .ff-impact-rows{gap:6px}
+@media (prefers-reduced-motion:reduce){.raid-chev{transition:none}}
 /* 넓게 그리는 지도와 건물 아래 정보창 */
 .ff-street--gestures .district-frame{inset:-26.9231%;transform-origin:center}
 .ff .ff-street .vmembers{right:auto;width:min(300px,calc(100% - 20px))}
@@ -1402,3 +1443,44 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .ff-acct-row:has(.ff-acct-open:active){background:var(--surface-sunken)}
 @media (hover:hover){.ff .ff-acct-row:has(.ff-acct-open):hover{background:color-mix(in srgb,var(--surface-sunken) 60%,transparent)}}
 .ff .ff-acct-row .ff-acct-trade{position:relative;z-index:2}
+
+/* 모험: 예상하기·배움 정리 — 전투 HUD 패널과 같은 흰 면·가는 테두리를 써요 */
+/* 모험 퀴즈: 선택지는 기존 .opt와 같은 모양(굵은 테두리·아래 그림자), 글은 가운데 */
+.ff .learn-verdict{margin:0;font-size:18px;font-weight:800}
+.ff .learn-scrim{z-index:6}
+.ff .ses .res.learn-pop{z-index:7;max-height:min(86%,520px);background:#fff}
+.ff .learn-verdict.ok{color:#1c7a52}.ff .learn-verdict.no{color:#b3321d}
+.ff .learn-pop .row2.one{grid-template-columns:1fr}
+/* 카드를 고르는 동안 손패 위에 뜨는 안내 */
+.ff .learn-hint{display:flex;align-items:center;justify-content:center;min-height:24px;width:max-content;max-width:calc(100% - 28px);margin:0 auto 6px;padding:3px 10px;border-radius:var(--radius-pill);box-shadow:0 1px 2px rgb(35 53 43 / 12%);background:color-mix(in srgb,var(--panel) 90%,transparent);color:var(--ink);font-size:11.5px;font-weight:700;line-height:1.4;text-align:center;word-break:keep-all}
+.ff .learn-hint.up{position:absolute;z-index:4;top:var(--h-top,128px);left:50%;margin:0;translate:-50% 0;white-space:nowrap}
+.ff .learn-step{margin:0 0 2px;font-size:11.5px;font-weight:700}
+/* 모험 결과·해설: 전투 결과와 같은 맨 목록, 박스 없이 글로만 */
+.ff .learn-end .row2,.ff .learn-explain .row2{position:sticky;bottom:0;z-index:1;padding:8px 0 14px;background:var(--surface)}
+.ff .learn-explain .row2.one{grid-template-columns:1fr}
+/* 포트폴리오를 펼치면 아래 돌아가기·끝내기는 숨겨요 */
+.ff .ff-raid-hud:has(.ff-raid-portfolio:not([hidden])) :is(.raid-return,.ff-adv-tools){visibility:hidden}
+.ff .ff-adv-tools{display:flex;justify-content:center;gap:8px;margin-top:8px;pointer-events:auto}
+.ff .ff-adv-tools>.ff-btn{display:flex;align-items:center;width:max-content;min-width:0;min-height:24px;margin:0;padding:0 10px;border:0;border-radius:var(--radius-pill);box-shadow:0 1px 2px rgb(35 53 43 / 12%);background:color-mix(in srgb,var(--panel) 86%,transparent);color:var(--ink-muted);font-size:11px;font-weight:750;line-height:1.35}
+
+/* 결과·퀴즈 시트와 팝업은 흰색 */
+.ff :is(.ff-popsheet.raid-result,.learn-pop){--panel:#fff;--surface:#fff;background:#fff}
+.ff .learn-hint{background:#fff}
+
+
+/* 퀴즈 결과 팝업: 큰 제목 → 칩 → 한 줄 요지 → 짧은 목록 */
+.ff .ses .res.learn-pop{display:grid;gap:10px;padding:20px 18px 16px;text-align:center}
+.ff .learn-pop .learn-verdict{font-size:22px;letter-spacing:0}
+.ff .learn-chip{display:flex;align-items:center;justify-content:center;gap:8px;margin:0}
+.ff .learn-chip span,.ff .learn-chip b{display:inline-flex;align-items:center;min-height:26px;padding:0 12px;border-radius:var(--radius-pill);font-size:12.5px;font-weight:800}
+.ff .learn-chip span{background:var(--surface-sunken);color:var(--ink)}
+.ff .learn-chip b{background:#e4f5ec;color:#1c7a52}
+.ff .learn-chip.no b{background:#fdeae5;color:#b3321d}
+.ff .learn-chip i{font-style:normal;color:var(--ink-muted)}
+.ff .learn-reward{margin:2px 0 0;font-size:13px;font-weight:700;color:var(--ink-muted)}
+.ff .learn-reward b{color:var(--ink);font-weight:800}
+.ff .learn-head{margin:4px 0 0;font-size:15px;font-weight:800;line-height:1.5;color:var(--ink);word-break:keep-all}
+.ff .learn-points{display:grid;gap:8px;margin:0;padding:0;list-style:none;text-align:left}
+.ff .learn-points li{position:relative;padding:0 0 0 16px;font-size:13px;line-height:1.55;color:var(--ink);word-break:keep-all}
+.ff .learn-points li::before{content:"";position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--brand)}
+/* 받을 티어 상자가 있으면 티어 칩 모서리에 빨간 점 */

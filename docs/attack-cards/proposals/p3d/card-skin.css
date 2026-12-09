@@ -1,7 +1,7 @@
 @scope (.attack-card-skin) {
   /* ── card ──
      from outside in: dark rim · bevelled theme band · gold line · dark line · art.
-     --c is the only colour that changes between the six categories. */
+     --c is the category colour. */
   .holder { font-family: "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif; word-break: keep-all; display: block; width: 100%; container-type: inline-size; color: #1b2350; text-align: left; }
   .card {
     --deep: color-mix(in srgb, var(--c) 62%, #140f2b);
@@ -24,12 +24,12 @@
   .title { position: absolute; inset: 0 0 auto; display: grid; place-items: center; height: 18.5cqw; padding: 0 3cqw;
     background: linear-gradient(var(--c), var(--deep)); border-bottom: 1cqw solid var(--gold); box-shadow: 0 .8cqw 0 #1d1533, inset 0 .5cqw 0 #ffffff40; }
   .title b { color: #fff8e4; font-family: inherit; font-size: min(var(--size, 9.8cqw), 8.5cqw); font-weight: 900; line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; text-shadow: 0 .6cqw 0 #1d1533aa; }
-
-  .info { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 11cqw minmax(0, 1fr); align-items: center; gap: 3cqw; min-height: 20cqw; padding: 3cqw 4cqw;
+  .info { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 3cqw; box-sizing: border-box; height: 21cqw; padding: 0 3cqw;
     background: linear-gradient(#fffaf0, #fbeed4); border-top: 1cqw solid var(--gold); box-shadow: 0 -.8cqw 0 #1d1533; }
   .emblem { display: grid; place-items: center; width: 11cqw; height: 11cqw; border-radius: 50%; background: linear-gradient(150deg, var(--c), var(--deep)); box-shadow: 0 0 0 .7cqw var(--gold), 0 0 0 1.4cqw #1d1533; }
+  .info .emblem { flex: none; }
   .emblem svg { width: 64%; height: 64%; fill: none; stroke: #fff8e4; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .info strong { color: var(--deep); font-size: 7cqw; font-weight: 900; line-height: 1.15; }
+  .info strong { color: var(--deep); font-size: min(8.6cqw, 20px); font-weight: 900; line-height: 1.15; text-box: trim-both cap alphabetic; white-space: nowrap; }
 
   .sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, transparent 30%, #fff6 45%, #fff9 50%, #fff6 55%, transparent 70%); mix-blend-mode: soft-light; opacity: 0; animation: sheen 10s ease-in-out infinite; }
 
@@ -49,13 +49,6 @@
     font-size: 5.5cqw; line-height: 1.45; overflow-wrap: anywhere;
   }
   .glossary dfn { margin-inline-end: 1.3cqw; color: var(--deep); font-weight: 900; font-style: normal; }
-
-  /* Enlarge the labels on hand-sized cards. */
-  @container (max-width: 170px) {
-    .info { grid-template-columns: 13cqw minmax(0, 1fr); gap: 3cqw; min-height: 19cqw; padding-inline: 3cqw; }
-    .emblem { width: 12cqw; height: 12cqw; }
-    .info strong { font-size: 10cqw; }
-  }
 
   .stage { perspective: 1100px; }
   .flipper { position: relative; display: block; width: 100%; aspect-ratio: 360 / 504; border-radius: 18px; transform-style: preserve-3d; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; will-change: transform; }
