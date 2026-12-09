@@ -560,10 +560,12 @@ let friends=connectedAccount?undefined:demoFriends(), friendsRefresh, friendsBus
 const friendName=()=>connectedAccount?nickname:S.name;
 // 끝나지 않은 내 대전(GET /duels). 친구 목록과 같이 받아요. 체험 모드에는 없어요.
 let duels=[];
+// 내가 보낸 대전은 수락 전에도, 수락된 뒤 내가 선공을 하기 전에도 '보낸 요청'에 남아요.
+const sentDuel=(d,me)=>d.challenger===me&&(d.status==='pending'||d.status==='playing'&&d.round===1&&d.turn===me);
 const duelsFor=me=>({
  incoming:duels.filter(d=>d.status==='pending'&&d.opponent===me),
- outgoing:duels.filter(d=>d.status==='pending'&&d.challenger===me),
- live:duels.filter(d=>d.status!=='pending'),
+ outgoing:duels.filter(d=>sentDuel(d,me)),
+ live:duels.filter(d=>d.status!=='pending'&&!sentDuel(d,me)),
 });
 // 친구 아이콘 배지: 받은 친구·대전 요청과 내 차례인 대전
 const requestCount=()=>(friends?.incoming.length??0)+duels.filter(d=>d.status==='pending'?d.opponent===nickname:d.turn===nickname).length;
@@ -582,7 +584,10 @@ function refreshFriends(){
   const before=requestCount();
   const changed=JSON.stringify([friends,duels])!==JSON.stringify([rows,list]);
   if(!friends)friendsError='';
+  // 내가 보낸 대전이 수락되면 앱 안에서도 알려 줘요(푸시는 서버가 보내요).
+  const accepted=list.find(d=>d.challenger===nickname&&d.status==='playing'&&duels.some(old=>old.id===d.id&&old.status==='pending'));
   friends=rows;duels=list;
+  if(accepted)toast(`${esc(accepted.opponent)}님이 대전 요청을 수락했어요`);
   if(R.s==='friends'&&changed){
    if(requestCount()&&R.tab==null)R.tab='req';
    const input=$('.ff-friend-form input'), draft=input?.value, focused=input===document.activeElement;
@@ -601,21 +606,26 @@ function friendRows(rows,group,empty){
    <div class="ff-friend-actions">${btn('취소','cancelRemoveFriend','flat')}${btn('친구 삭제','confirmRemoveFriend','pri')}</div></article>`;
   const name=`<b>${esc(row.nickname)}</b><small>${row.buildings?`건물 ${row.buildings}채`:'아직 건물이 없어요'}</small>`+(group==='friends'?'':'<em class="ff-req-kind">친구 요청</em>');
   const head=`<div class="ff-friend-head">${avatar(row.icon)}<span>${name}</span>${group==='friends'?`<button type="button" class="ff-friend-remove" data-a="askRemoveFriend:${esc(row.nickname)}" aria-label="${esc(row.nickname)} 삭제" ${friendsBusy?'disabled':''}>${ic(I.trash,17)}</button>`:''}</div>`;
-  const actions=group==='friends'?act('구경','visitFriend',row.nickname)+act('전투','fightFriend',row.nickname,'pri')
+  const actions=group==='friends'?duelButtons(row.nickname,friendsBusy)
    :group==='incoming'?act('거절','removeFriend',row.nickname)+act('수락','acceptFriend',row.nickname,'pri'):act('요청 취소','removeFriend',row.nickname);
   return `<article class="ff-friend-row">${head}<div class="ff-friend-actions">${actions}</div></article>`;
  }).join('')||(empty&&`<p class="ff-friend-empty">${empty}</p>`);
 }
+// 정찰 화면의 대전 신청은 닉네임 규칙(EnterScreen의 NICKNAME)에 맞는 주인만 보여요. 예전 테스트 마을(e2e-…)은 대전 상대가 될 수 없어요.
+// 친구 줄과 전투 정찰 화면의 버튼: 전투(왼쪽), 대전 신청(오른쪽). 대전은 실제 계정만 돼요.
+const iconButton=(icon,label,action,arg,style,busy,who=arg)=>`<button type="button" class="ff-btn ff-btn--${style} ff-icon-btn" data-a="${action}:${esc(arg)}" aria-label="${esc(who)} ${label}" ${busy?'disabled':''}>${ic(icon,17)}<span>${label}</span></button>`;
+const duelButtons=(name,busy)=>iconButton(I.attack,'전투','fightFriend',name,'pri',busy)+(connectedAccount?iconButton(I.swords,'대전 요청','askDuel',name,'flat',busy):'');
 // 대전 요청·진행 중인 대전. 요청한 사람이 선공이에요.
 function duelRows(rows,group){
  const act=(label,action,id,name,style='flat')=>btn(label,action+':'+id,style,`aria-label="${esc(name)} ${label}" ${friendsBusy?'disabled':''}`);
  return rows.map(d=>{
   const mine=d.challenger===nickname,other=mine?d.opponent:d.challenger,icon=mine?d.opponent_icon:d.challenger_icon;
-  const note=group==='live'?(d.status==='tied'?'무승부 · 재경기를 정해요':d.turn===nickname?'내 차례예요':'상대 차례예요'):mine?'내가 선공이에요':'상대가 선공이에요';
+  const note=group==='live'?(d.status==='tied'?'무승부 · 재경기를 정해요':d.turn===nickname?'내 차례예요':'상대 차례예요'):group==='outgoing'?'':'상대가 선공이에요';
   const actions=group==='incoming'?act('거절','dropDuel',d.id,other)+act('수락','acceptDuel',d.id,other,'pri')
-   :group==='outgoing'?act('요청 취소','dropDuel',d.id,other)+act('기다리기','openDuel',d.id,other,'pri')
+   :group==='outgoing'?(d.status==='pending'?iconButton(I.x,'요청 취소','dropDuel',d.id,'flat',friendsBusy,other)
+    :iconButton(I.swords,'대전 입장','openDuel',d.id,'pri',friendsBusy,other))
    :act('대전 열기','openDuel',d.id,other,'pri');
-  return `<article class="ff-friend-row"><div class="ff-friend-head">${avatar(icon)}<span><b>${esc(other)}</b><small>${note}</small>${group==='live'?'':'<em class="ff-req-kind is-duel">대전 요청</em>'}</span></div><div class="ff-friend-actions">${actions}</div></article>`;
+  return `<article class="ff-friend-row"><div class="ff-friend-head">${avatar(icon)}<span><b>${esc(other)}</b>${note?`<small>${note}</small>`:''}${group==='live'?'':'<em class="ff-req-kind is-duel">대전 요청</em>'}</span></div><div class="ff-friend-actions">${actions}</div></article>`;
  }).join('');
 }
 V.friends=()=>{
@@ -623,8 +633,8 @@ V.friends=()=>{
  const tabs=`<div class="ff-friend-tabs" role="group" aria-label="친구 화면">
   <button type="button" data-a="friendTab:list" aria-pressed="${tab==='list'}">친구 목록${friends?`<em>${friends.friends.length}</em>`:''}</button>
   <button type="button" data-a="friendTab:req" aria-pressed="${tab==='req'}">요청${incoming?`<em class="new">${incoming}</em>`:''}</button></div>`;
- const form=`<form class="nmf ff-friend-form"><input name="nickname" maxlength="40" required aria-label="닉네임" placeholder="${connectedAccount?'닉네임':'친구 닉네임으로 요청'}" ${friendsBusy?'disabled':''}>
-  ${connectedAccount?`<button type="submit" name="kind" value="duel" class="ff-btn ff-btn--flat" ${friendsBusy||!friends?'disabled':''}>대전</button>`:''}<button type="submit" name="kind" value="friend" class="ff-btn ff-btn--pri" ${friendsBusy||!friends?'disabled':''}>${connectedAccount?'친구':'보내기'}</button></form>`;
+ const form=`<form class="nmf ff-friend-form"><input name="nickname" maxlength="40" required aria-label="닉네임" placeholder="친구 닉네임으로 요청" ${friendsBusy?'disabled':''}>
+  <button type="submit" class="ff-btn ff-btn--pri" ${friendsBusy||!friends?'disabled':''}>보내기</button></form>`;
  const error=friendsError?`<p class="ff-friend-note" role="status">${friendsError}</p>`:'';
  const list=!friends?(friendsError?btn('다시 불러오기','go:friends','flat'):loadingMarkup('친구를 불러오는 중이에요','',true))
   :tab==='list'?friendRows(friends.friends,'friends','아직 친구가 없어요.<br>요청 탭에서 닉네임으로 보내 보세요.')
@@ -1804,9 +1814,9 @@ async function changeDuel(action,arg){
  const route=R;
  friendsBusy=true;friendsError='';draw();
  const finishWaiting=waitOnScreen('대전 정보를 처리하고 있어요');
- let open;
+ let open,sent;
  try{
-  if(action==='request')open=(await requestDuel(arg)).id;
+  if(action==='request'){await requestDuel(arg);sent=arg}
   else if(action==='accept')open=(await acceptDuel(arg)).id;
   else await dropDuel(arg);
  }catch(error){
@@ -1818,7 +1828,9 @@ async function changeDuel(action,arg){
   finishWaiting();
   duels=await getDuels().catch(()=>duels);
   friendsBusy=false;
-  if(R===route||R.s==='friends')draw();
+  if(friendsError&&R.s!=='friends'){toast(friendsError);friendsError=''}
+  else if(sent)toast(`${esc(sent)}님에게 대전을 요청했어요`);
+  else if(R===route||R.s==='friends')draw();
  }
  if(open)openDuel(open);
 }
@@ -2027,7 +2039,7 @@ V.battle=()=>{const z=raid,s=z.s;
  const head=renderRaidHud({
   title:s.t,icon:avatar(z.duel?duelIcon(z.duel,s.t):friends?.friends.find(row=>row.nickname===s.t)?.icon),
   value:total,sectors,expanded:Boolean(z.portfolio),portfolio:z.portfolio?raidPortfolioRows(z.holdings,total):'',
-  retreat:z.phase!=='pick'?'':z.duel?`<div class="ff-adv-tools">${btn('나가기','go:home','flat raid-return')}${btn('포기','duelForfeit:ask','flat raid-return')}</div>`:returnButton,
+  retreat:z.phase==='scout'?(connectedAccount&&/^[가-힣A-Za-z0-9_]{2,16}$/.test(z.owner??'')&&!z.reserving?iconButton(I.swords,'대전 요청','askDuel',z.owner,'flat raid-return',friendsBusy):''):z.phase!=='pick'?'':z.duel?`<div class="ff-adv-tools">${btn('나가기','go:home','flat raid-return')}${btn('포기','duelForfeit:ask','flat raid-return')}</div>`:returnButton,
  });
  if(z.duel)return {header:duelBar(z)+head,street:street.markup,overlay:z.waitingForResult?'<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>':duelOverlay(z),dialog:'',phase:z.phase,mode:'raid'};
  let over='';
@@ -2669,6 +2681,7 @@ const A={
  visitFriend:name=>visitFriend(name),
  fightFriend:name=>travel(name),
  openDuel:id=>openDuel(id),
+ askDuel:name=>{if(!traveling)changeDuel('request',name)},
  acceptDuel:id=>changeDuel('accept',id),
  dropDuel:id=>changeDuel('drop',id),
  duelCancel:async()=>{
@@ -3064,9 +3077,7 @@ document.addEventListener('cancel',dismissInfoPopup,true);
 document.addEventListener('submit',e=>{
  if(!e.target.matches('.ff-friend-form'))return;
  e.preventDefault();
- const name=String(new FormData(e.target).get('nickname')??'').trim();
- if(traveling)return;
- if(e.submitter?.value==='duel')changeDuel('request',name);else changeFriend('request',name);
+ if(!traveling)changeFriend('request',String(new FormData(e.target).get('nickname')??'').trim());
 });
 // 한글을 조합하는 중에 화면을 바꾸면 글자가 끊겨서, 조합이 끝난 뒤에 옮겨요.
 let composing=false;

@@ -1504,4 +1504,5 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .duel-tabs{margin:4px 0 8px}
 .ff .ff-req-kind{justify-self:start;width:max-content;margin-top:2px;padding:1px 7px;border-radius:99px;background:#e6e8ef;color:var(--ink-muted);font-size:10px;font-style:normal;font-weight:800}
 .ff .ff-req-kind.is-duel{background:color-mix(in srgb,var(--brand) 16%,#fff);color:var(--brand)}
-.ff .ff-friend-form .ff-btn{flex:none;min-width:0;padding-inline:12px}
+.ff .ff-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ff .ff-raid-hud > .ff-icon-btn{gap:4px;color:var(--brand);font-weight:800}
