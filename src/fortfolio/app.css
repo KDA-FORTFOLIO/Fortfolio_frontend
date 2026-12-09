@@ -750,6 +750,10 @@ html:not([data-webview]) .ff .raid-count{bottom:162px}
 .ff .qty-tag{flex:none;font-size:11px;font-weight:700;color:var(--ink-muted);font-variant-numeric:tabular-nums}
 .ff .ff-acct-row .nm{display:flex;align-items:baseline;gap:6px;min-width:0}
 .ff .ff-acct-row .nm>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ff .ff-acct-row .amt small{margin-right:4px;font-size:10px;font-weight:600;color:var(--ink-muted)}
+.ff .ff-acct-row .unit{font-size:11px;color:var(--ink-muted)}
+.ff .ff-acct-row .unit b{color:var(--ink);font-weight:700}
+.ff .ff-acct-row .meta{grid-column:1 / -1}
 .ff .ff-street .vmembers .own-i .qty-tag{margin-left:-2px}
 /* 티어: 누르면 설명과 순위 */
 .ff .hs button.tier{cursor:pointer;font-family:inherit}
@@ -1218,3 +1222,35 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .ff-friend-actions{display:flex;gap:8px}
 .ff .ff-friend-actions .ff-btn{min-height:40px}
 .ff .ff-friend-empty{margin:0;padding:22px 8px;border:1.5px dashed #d9dce6;border-radius:16px;color:var(--ink-muted);font-size:13px;line-height:1.6;text-align:center}
+
+/* 종목 정보(자산 시트 팝업·주문 화면) */
+.ff .ff-info{display:grid;gap:10px;min-width:0}
+.ff .ff-info-head{display:flex;flex-direction:column;gap:2px}
+.ff .ff-info-head b{font-size:15px}
+.ff .ff-info-head small,.ff .ff-info-note{font-size:11px;color:var(--ink-muted)}
+.ff .ff-info-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border-radius:10px;background:var(--track)}
+.ff .ff-info-tabs button{min-height:34px;border:0;border-radius:8px;background:none;font:inherit;font-size:12px;font-weight:700;color:var(--ink-muted);cursor:pointer}
+.ff .ff-info-tabs button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.ff .ff-info-body{display:grid;gap:8px;min-width:0}
+.ff .ff-info-brief{margin:0;font-size:13px}
+.ff .ff-info-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ff .ff-info-tile{display:flex;flex-direction:column;gap:2px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0}
+.ff .ff-info-tile small{font-size:11px;color:var(--ink-muted)}
+.ff .ff-info-tile b{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ff .ff-info-tile span{font-size:10px;color:var(--ink-muted)}
+.ff .ff-info-legend{display:flex;gap:12px;font-size:12px;font-weight:700}
+.ff .ff-info-legend span{display:inline-flex;align-items:center;gap:5px}
+.ff .ff-info-legend i{width:10px;height:10px;border-radius:2px}
+.ff .ff-info-chart{width:100%;height:auto;display:block}
+.ff .ff-info-chart text{font-size:10px;fill:var(--ink-muted);font-variant-numeric:tabular-nums}
+.ff .ff-info-chart text.tag{fill:var(--ink);font-weight:700}
+.ff .ff-info-chart line.base{stroke:var(--line);stroke-width:1}
+.ff .ff-info-table{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.ff .ff-info-table table{width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ff .ff-info-table th,.ff .ff-info-table td{padding:7px 5px;text-align:right;border-top:1px solid var(--line)}
+.ff .ff-info-table thead th{border-top:0;background:var(--surface-sunken);font-weight:700}
+.ff .ff-info-table .l{text-align:left;font-weight:600}
+.ff .ff-info-table td.dn{color:var(--down)}
+.ff .ff-order-info{display:grid;gap:10px}
+.ff .ff-order-info-toggle{min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ff .ff-acct-trade:has([data-a^="info:"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
