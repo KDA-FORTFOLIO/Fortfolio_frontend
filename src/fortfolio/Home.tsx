@@ -44,6 +44,8 @@ export interface HomeView {
   announcement?: string
   dialog?: HomeDialogView
   alerts: number
+  // 퀘스트: 받을 수 있는 단계 상자 수. 튜토리얼 중에는 버튼을 숨겨요(undefined).
+  quests?: number
   friendRequests: number
   cash: number
   buildingValue: number
@@ -51,6 +53,7 @@ export interface HomeView {
   profit: number | null
   profitRate: number | null
   tier: string
+  tierBoxes?: number
   canLogout: boolean
   holdings: HoldingRow[]
   tutorialHolding?: HoldingRow
@@ -99,7 +102,7 @@ function HomeDialog({ title, body, back, foot, dismiss }: HomeDialogView) {
   )
 }
 
-function HomeHeader({ villageName, alerts, friendRequests, renameVillage, emblem, icon, icons, changeIcon, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'friendRequests' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon' | 'canLogout'>) {
+function HomeHeader({ villageName, alerts, quests, friendRequests, renameVillage, emblem, icon, icons, changeIcon, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'quests' | 'friendRequests' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon' | 'canLogout'>) {
   const [picked, setPicked] = useState<IconChoice | null>(null)
   const [menu, setMenu] = useState(false)
   const exitDialog = useRef<HTMLDialogElement>(null)
@@ -163,6 +166,10 @@ function HomeHeader({ villageName, alerts, friendRequests, renameVillage, emblem
           aria-label={alerts ? `전투 기록, 새 공격 ${alerts}건` : '전투 기록'}>
           <Icon paths={I.swords} />{alerts > 0 && <i>{alerts}</i>}
         </button>
+        {quests != null && <button type="button" className="ff-home-tool ff-quest-tool" data-a="go:quests" aria-haspopup="dialog"
+          aria-label={quests ? `퀘스트, 받을 상자 ${quests}개` : '퀘스트'}>
+          <Icon paths={I.quest} />{quests > 0 && <i>{quests}</i>}
+        </button>}
       </div>
       {canLogout && <dialog className="ff-name-dialog ff-exit-dialog" ref={logoutDialog} aria-labelledby="ff-logout-title"
         onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
@@ -226,7 +233,7 @@ function HomeHeader({ villageName, alerts, friendRequests, renameVillage, emblem
 }
 
 function AssetSheet({ view }: { view: HomeView }) {
-  const { open, holdings, buildingValue, cash, profit, profitRate, tier, tutorialHolding, renameVillage } = view
+  const { open, holdings, buildingValue, cash, profit, profitRate, tier, tierBoxes, tutorialHolding, renameVillage } = view
   const total = buildingValue + cash
   const buildingShare = total ? buildingValue / total * 100 : 0
 
@@ -239,8 +246,8 @@ function AssetSheet({ view }: { view: HomeView }) {
         <div className="ff-sheet-peek">
           <div className="hs-t">
             <span className="hs-lbl">
-              <button type="button" className="tier" data-tier={tier} data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기`}>
-                <span className="ff-tier-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tierEmblem(tier, true) }} /><span className="ff-tier-name">{tier}</span>
+              <button type="button" className="tier" data-tier={tier} data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기${tierBoxes ? `, 받을 상자 ${tierBoxes}개` : ''}`}>
+                <span className="ff-tier-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tierEmblem(tier, true) }} /><span className="ff-tier-name">{tier}</span>{tierBoxes ? <i className="ff-tier-dot" aria-hidden="true" /> : null}
               </button>
             </span>
             {/* '총자산' 글자는 금액 바로 옆에 붙여서 무엇의 금액인지 한눈에 보이게 해요. */}

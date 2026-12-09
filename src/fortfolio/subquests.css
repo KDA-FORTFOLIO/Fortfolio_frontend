@@ -1,0 +1,73 @@
+/* 퀘스트 목록(홈 위 팝업). 티어 팝업과 같은 말투의 색·테두리를 써요. */
+.ff .ff-quest-view{display:grid;gap:12px;min-width:0}
+.ff .ff-quest-road{display:flex;justify-content:space-between;gap:2px}
+.ff .ff-quest-road button{position:relative;display:grid;place-items:center;flex:1;min-width:0;height:48px;padding:3px 0 0;border:0;border-radius:12px;background:none;cursor:pointer}
+.ff .ff-quest-road button svg{width:30px;height:28px;transition:scale .15s ease-out}
+.ff .ff-quest-road button[data-state=locked] svg{opacity:.55;filter:saturate(.5)}
+.ff .ff-quest-road button[aria-pressed=true]{background:var(--tier-hi);box-shadow:inset 0 0 0 1.5px var(--tier-edge)}
+.ff .ff-quest-road button[aria-pressed=true] svg{scale:1.12}
+.ff .ff-quest-road b{position:absolute;right:50%;bottom:-6px;translate:50% 0;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--panel);box-shadow:0 0 0 1.5px var(--line);color:var(--ink-muted);font-size:10px;line-height:16px;text-align:center}
+.ff .ff-quest-road button[data-state=now] b{background:var(--brand);box-shadow:0 0 0 1.5px var(--panel);color:#fff}
+.ff .ff-quest-road button[data-state=done] b{background:var(--tier-mid);color:var(--tier-ink)}
+.ff .ff-quest-road button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.ff .ff-quest-card>*{min-width:0}
+.ff .ff-quest-card{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin-top:6px;padding:12px;border:1.5px solid var(--tier-edge);border-radius:16px;background:var(--surface)}
+.ff .ff-quest-card>header{display:flex;align-items:center;gap:10px;min-width:0;margin:-12px -12px 0;padding:12px;border-radius:14.5px 14.5px 0 0;background:radial-gradient(ellipse at 22% 55%,var(--tier-hi),transparent 70%),color-mix(in srgb,var(--tier-mid) 38%,var(--surface));color:var(--tier-ink)}
+.ff .ff-quest-card>header>div:last-child{min-width:0}
+.ff .ff-quest-card header small{display:block;font-size:11px;font-weight:800;opacity:.85}
+.ff .ff-quest-card header h3{margin:1px 0 2px;font-size:17px;line-height:1.2;letter-spacing:-.03em}
+.ff .ff-quest-card header p{margin:0;font-size:11px;line-height:1.4;opacity:.85;word-break:keep-all}
+/* 성채 그림은 위로 길어서, 위쪽 여백을 따로 줘요. */
+.ff .ff-quest-chest{flex:none;width:76px;margin-top:16px}
+.ff .ff-quest-card[data-state=locked] .ff-quest-chest{opacity:.55;filter:saturate(.4)}
+.ff .ff-quest-meter{position:relative;height:20px;border-radius:10px;background:var(--track);overflow:hidden}
+.ff .ff-quest-meter i{position:absolute;inset:0 auto 0 0;border-radius:10px;background:var(--tier-mid);box-shadow:inset 0 0 0 1.5px var(--tier-edge);transition:width .3s ease-out}
+.ff .ff-quest-meter b{position:relative;display:block;font-size:11px;line-height:20px;text-align:center;color:var(--tier-ink);font-variant-numeric:tabular-nums}
+.ff .ff-quest-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.ff .ff-quest-list li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:start;gap:8px;padding:8px 9px;border-radius:12px;background:var(--surface-sunken)}
+.ff .ff-quest-mark{display:grid;place-items:center;width:22px;height:22px;margin-top:1px;border:1.5px solid var(--line);border-radius:50%;background:var(--surface);color:#fff}
+.ff .ff-quest-list li[data-done=true]{background:color-mix(in srgb,var(--tier-hi) 70%,var(--surface))}
+.ff .ff-quest-list li[data-done=true] .ff-quest-mark{border-color:var(--tier-edge);background:var(--tier-edge)}
+.ff .ff-quest-list p{margin:0;font-size:13px;font-weight:800;line-height:1.4;word-break:keep-all}
+.ff .ff-quest-list li[data-done=true] p{color:var(--ink-muted)}
+.ff .ff-quest-list em{display:inline-block;margin-left:6px;color:var(--brand);font-size:11px;font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ff .ff-quest-kind{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-muted);font-size:10.5px;font-weight:800;line-height:17px;vertical-align:1px}
+.ff .ff-quest-list li[data-kind=adv] .ff-quest-kind{color:#2f5f25}
+.ff .ff-quest-list li[data-kind=bat] .ff-quest-kind{color:#8a2323}
+.ff .ff-quest-list li[data-kind=shop] .ff-quest-kind{color:#2f4a8a}
+.ff .ff-quest-list li[data-kind=town] .ff-quest-kind{color:#7a5600}
+.ff .ff-quest-list small{display:block;margin-top:2px;color:var(--ink-muted);font-size:11px;line-height:1.4;word-break:keep-all}
+.ff .ff-quest-list .ff-quest-hint{color:var(--brand)}
+.ff .ff-quest-reward{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink-muted);font-size:11.5px;line-height:1.4;word-break:keep-all}
+.ff .ff-quest-reward svg{flex:none}
+.ff .ff-quest-card>.ff-btn{width:100%}
+.ff .ff-quest-note{margin:0;color:var(--ink-muted);font-size:11px;line-height:1.5;text-align:center;word-break:keep-all}
+
+.ff .ff-quest-help-btn{align-self:start;min-width:44px;min-height:30px;margin:-2px -3px 0 0;padding:0 8px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--brand);font:800 11px var(--font-sans);cursor:pointer}
+.ff .ff-quest-help-btn:active{translate:0 1px}
+.ff .ff-quest-help-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* 도움 팝업: 퀘스트 팝업 전체를 덮어요(팝업이 기준이라 목록을 스크롤해도 따라 움직이지 않아요). */
+.ff .ff-quest-help{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:16px;border-radius:inherit}
+.ff .ff-quest-help-veil{position:absolute;inset:0;background:var(--scrim-result)}
+.ff .ff-quest-help section{position:relative;display:grid;gap:10px;width:100%;max-height:100%;overflow:auto;padding:16px;border:1.5px solid var(--tier-edge);border-radius:18px;background:var(--surface);box-shadow:0 4px 0 var(--tier-edge),var(--shadow-tip);text-align:left}
+.ff .ff-quest-help small{color:var(--ink-muted);font-size:11px;font-weight:800}
+.ff .ff-quest-help h3{margin:0;font-size:16px;line-height:1.35;letter-spacing:-.02em;word-break:keep-all}
+.ff .ff-quest-help ol{display:grid;gap:8px;margin:0;padding:0;list-style:none;counter-reset:help}
+.ff .ff-quest-help li{position:relative;padding-left:30px;font-size:13px;font-weight:700;line-height:1.5;word-break:keep-all;counter-increment:help}
+.ff .ff-quest-help li::before{content:counter(help);position:absolute;left:0;top:1px;display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:var(--brand);color:#fff;font-size:11px;font-weight:800}
+.ff .ff-quest-help p{margin:0;padding:8px 10px;border-radius:10px;background:var(--surface-sunken);color:var(--ink-muted);font-size:11.5px;line-height:1.45;word-break:keep-all}
+.ff .ff-quest-help-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+
+/* 티어 보상: 티어 첫 달성·월간 보상 상자. */
+.ff .ff-tier-rewards{display:grid;gap:10px;min-width:0;margin-block:14px 10px}
+.ff .ff-tier-rewards[hidden]{display:none}
+.ff .ff-tier-rewards ul{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.ff .ff-tier-rewards li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--tier-hi) 70%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--tier-edge)}
+.ff .ff-tier-rewards li[data-claimed=true]{background:var(--surface-sunken);box-shadow:none;color:var(--ink-muted)}
+.ff .ff-tier-reward-icon svg{display:block;width:34px;height:32px}
+.ff .ff-tier-rewards li[data-claimed=true] svg{opacity:.6;filter:saturate(.5)}
+.ff .ff-tier-rewards li b{display:block;font-size:13px;line-height:1.3;word-break:keep-all}
+.ff .ff-tier-rewards li small{display:block;margin-top:1px;color:var(--ink-muted);font-size:10.5px;line-height:1.35;word-break:keep-all}
+.ff .ff-tier-rewards .ff-btn{min-height:34px;padding:0 12px;font-size:12px;white-space:nowrap}
+.ff .ff-tier-reward-done{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:800;white-space:nowrap}

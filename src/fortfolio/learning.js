@@ -75,7 +75,7 @@ function serverResult(stage, holdings, run) {
 export const attackServerResult = (stage, holdings, attack) =>
   Object.freeze({ ...serverResult(stage, holdings, attack), source: 'attack', attemptId: attack.id, fee: Number(attack.fee) });
 export const questServerResult = (stage, holdings, run) =>
-  Object.freeze({ ...serverResult(stage, holdings, run), source: 'quest', attemptId: run.quest.code, best: run.quest.stars });
+  Object.freeze({ ...serverResult(stage, holdings, run), source: 'quest', attemptId: run.quest.code, success: run.success, stars: run.success ? 1 : 0 });
 
 // 체험 모드 전투: 같은 3장 규칙을 교육용 영향표로 계산해요.
 export function practiceRaidResult(stage, cards, holdings) {
