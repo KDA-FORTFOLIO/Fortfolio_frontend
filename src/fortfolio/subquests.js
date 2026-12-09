@@ -1,5 +1,5 @@
 // 퀘스트 30개(6단계 × 5개)와 단계 보상 상자. 목록표·계획서(2026-12-09 확정)를 그대로 옮겼어요.
-// 시제품이라 진행은 이 기기에 저장해요(S.sq). 서버가 생기면 같은 판정 규칙을 서버로 옮겨요.
+// 실제 계정은 서버가 판정하고 상자를 열어 마을에 넣어요(GET /subquests, applyServer). 모의 화면만 이 기기에서 판정해요(S.sq).
 import { I, ic, esc, tierEmblem, won } from './display.ts';
 import { CHEST_TIERS, chestMarkup } from './reward-chest/index.js';
 import './subquests.css';
@@ -7,9 +7,10 @@ import './subquests.css';
 const KIND = { adv: '모험', bat: '전투', shop: '상점', town: '마을' };
 const SECTOR_COUNT = 9;
 
-// 상자에서 나오는 1주 가격 구간(원). 정확한 구간은 백엔드 팀이 정해요(계획서 4-1).
-const BOX_MAX = [100_000, 125_000, 160_000, 220_000, 320_000, 600_000];
+// 상자에서 나오는 1주 가격 구간(원). 서버(app/services/subquests.py STAGES)와 같아요. 영웅은 상한이 없어요.
+const BOX_MAX = [30_000, 50_000, 80_000, 130_000, 220_000, Infinity];
 export const boxRange = index => [index === 0 ? 10_000 : BOX_MAX[index - 1] + 1, BOX_MAX[index]];
+const bandText = index => { const [low, high] = boxRange(index); return high === Infinity ? `${won(low)} 이상` : `${won(low)}~${won(high)}`; };
 
 const adv = (id, text, why, rule) => ({ id, kind: 'adv', text, why, ...rule });
 const bat = (id, text, why, stars, times = 1) => ({ id, kind: 'bat', text, why, stars, times });
@@ -118,6 +119,30 @@ export const GUIDES = {
 
 export const blankState = () => ({ v: 1, claimed: [], done: {}, streak: 0, rewards: [] });
 export const questState = S => (S.sq ??= blankState());
+
+// ── 실제 계정: 서버 판정을 그대로 써요. 서버 과제 key → 이 파일의 퀘스트 id 끝 글자.
+const TASK_LETTER = { adventure: 'a', battle: 'b', shop1: 'c', shop2: 'd', village: 'e' };
+/** GET /subquests 결과로 진행을 덮어써요. 새로 깬 퀘스트를 돌려줘요(알림용). */
+export function applyServer(state, rows) {
+  const before = state.server ? state.done : null;
+  state.server = true;
+  state.done = {};
+  state.titles = {};
+  state.claimed = rows.filter(row => row.box).map(row => row.stage - 1);
+  for (const row of rows) for (const task of row.tasks) {
+    const id = `${row.stage}${TASK_LETTER[task.key]}`;
+    state.titles[id] = task.title;
+    if (task.done) state.done[id] = true;
+  }
+  const quests = QUEST_STAGES.flatMap(stage => stage.quests);
+  return before ? quests.filter(quest => state.done[quest.id] && !before[quest.id]) : [];
+}
+/** GET /tier/boxes 결과로 받은 티어 상자를 덮어써요. */
+export function applyTierServer(state, boxes, month) {
+  state.tierGot = boxes.filter(box => box.box.startsWith('f')).map(box => box.rank);
+  state.month = boxes.some(box => box.box === `m${month}`) ? month : null;
+}
+const questText = (state, quest) => state.titles?.[quest.id] ?? quest.text;
 const currentStage = state => state.claimed.length;
 
 // ── 사기 퀘스트 판정: 종목 정보(GET /stocks/{symbol}/info, 재무는 백만원·비율은 %)로 계산해요.
@@ -219,6 +244,7 @@ export function stageStatus(state, ctx, index) {
     if (locked) return { quest, done: false, text: '' };
     const live = liveStatus(quest, ctx);
     const recorded = Boolean(state.done[quest.id]);
+    if (state.server) return { quest, done: recorded, text: live?.text ?? '' };  // 서버가 판정해요
     let text = live?.text ?? '';
     if (quest.kind === 'bat' && quest.times > 1 && !recorded) text = `연속 ${Math.min(state.streak ?? 0, quest.times)}/${quest.times}`;
     return { quest, done: recorded || Boolean(live?.done), text: recorded && live ? live.text : text };
@@ -235,6 +261,7 @@ export const claimableStage = (state, ctx) => {
 
 /** 지금 상태로 새로 깬 퀘스트들(한 번 깬 것은 기록해서 되돌아가지 않아요). */
 export function syncLive(state, ctx) {
+  if (state.server) return [];
   const index = currentStage(state);
   if (index >= QUEST_STAGES.length) return [];
   const fresh = [];
@@ -244,7 +271,7 @@ export function syncLive(state, ctx) {
   return fresh;
 }
 
-const stageQuests = (state, kind) => (currentStage(state) < QUEST_STAGES.length ? QUEST_STAGES[currentStage(state)].quests.filter(quest => quest.kind === kind) : []);
+const stageQuests = (state, kind) => (!state.server && currentStage(state) < QUEST_STAGES.length ? QUEST_STAGES[currentStage(state)].quests.filter(quest => quest.kind === kind) : []);
 
 /** 사기: 지금 단계의 상점 퀘스트 중 이 종목이 조건에 맞는 것을 깬 걸로 기록해요. */
 export function recordBuy(state, info) {
@@ -304,12 +331,11 @@ export function tierRewardView(state, tierCtx) {
   if (!items.length) return '';
   const rows = items.map(item => {
     const tier = QUEST_STAGES[item.rank].tier;
-    const [low, high] = boxRange(item.rank);
     const name = item.kind === 'first' ? `${tier} 티어 첫 달성` : `월간 보상 · ${tier}`;
     const sub = item.kind === 'first' ? '티어마다 1번' : '매월 1일 · 지금 티어';
     return `<li data-tier="${tier}" data-claimed="${item.claimed}">
       <span class="ff-tier-reward-icon">${tierEmblem(tier, true)}</span>
-      <div><b>${name}</b><small>${sub} · ${won(low)}~${won(high)}</small></div>
+      <div><b>${name}</b><small>${sub} · ${bandText(item.rank)}</small></div>
       ${item.claimed ? `<span class="ff-tier-reward-done">${ic(I.check, 14)} 받음</span>`
         : `<button type="button" class="ff-btn ff-btn--pri" data-a="tierClaim:${item.id}">상자 받기</button>`}</li>`;
   }).join('');
@@ -320,7 +346,6 @@ export function questView(state, ctx, shown, helpId) {
   const index = Math.min(shown ?? now, QUEST_STAGES.length - 1);
   const status = stageStatus(state, ctx, index);
   const { stage } = status;
-  const [low, high] = boxRange(index);
   const road = QUEST_STAGES.map(item => {
     const s = item.index < now ? 'done' : item.index === now ? 'now' : 'locked';
     return `<button type="button" data-a="questStage:${item.index}" data-state="${s}" data-tier="${item.tier}" aria-pressed="${item.index === index}"
@@ -328,9 +353,9 @@ export function questView(state, ctx, shown, helpId) {
   }).join('');
   const rows = status.items.map(({ quest, done, text }) => `<li data-done="${done}" data-kind="${quest.kind}">
     <span class="ff-quest-mark" aria-hidden="true">${done ? ic(I.check, 15) : ''}</span>
-    <div><p><span class="ff-quest-kind">${KIND[quest.kind]}</span>${esc(quest.text)}${text && !status.locked ? `<em>${esc(text)}</em>` : ''}</p>
+    <div><p><span class="ff-quest-kind">${KIND[quest.kind]}</span>${esc(questText(state, quest))}${text && !status.locked ? `<em>${esc(text)}</em>` : ''}</p>
       <small>${esc(quest.why)}</small></div>
-    <button type="button" class="ff-quest-help-btn" data-a="questHelp:${quest.id}" aria-haspopup="dialog" aria-label="${esc(quest.text)} 하는 방법">방법</button>
+    <button type="button" class="ff-quest-help-btn" data-a="questHelp:${quest.id}" aria-haspopup="dialog" aria-label="${esc(questText(state, quest))} 하는 방법">방법</button>
     <span class="sr-only">${done ? '완료' : '아직'}</span></li>`).join('');
   const helpQuest = QUEST_STAGES.flatMap(item => item.quests).find(quest => quest.id === helpId);
   const guide = helpQuest && GUIDES[helpQuest.id];
@@ -338,7 +363,7 @@ export function questView(state, ctx, shown, helpId) {
     <div class="ff-quest-help-veil" data-a="questHelp:"></div>
     <section data-tier="${stage.tier}">
       <small><span class="ff-quest-kind">${KIND[helpQuest.kind]}</span> 퀘스트 방법</small>
-      <h3 id="ff-quest-help-title">${esc(helpQuest.text)}</h3>
+      <h3 id="ff-quest-help-title">${esc(questText(state, helpQuest))}</h3>
       <ol>${guide.steps.map(step => `<li>${esc(step)}</li>`).join('')}</ol>
       <p>${esc(helpQuest.why)}</p>
       <div class="ff-quest-help-actions"><button type="button" class="ff-btn ff-btn--flat" data-a="questHelp:">닫기</button><button type="button" class="ff-btn ff-btn--pri" data-a="go:${guide.go}">${guide.label}</button></div>
@@ -358,7 +383,7 @@ export function questView(state, ctx, shown, helpId) {
       </header>
       <div class="ff-quest-meter" role="progressbar" aria-valuemin="0" aria-valuemax="${status.items.length}" aria-valuenow="${status.count}" aria-label="깬 퀘스트"><i style="width:${status.count / status.items.length * 100}%"></i><b>${status.count}/${status.items.length}</b></div>
       <ol class="ff-quest-list">${rows}</ol>
-      <p class="ff-quest-reward">${ic('M12 2.5h7v19H5v-19h7z|M8 15l3-3 2 2 3-4|M8 7h8', 15)}<span>1주 가격이 ${won(low)}~${won(high)}인 종목 1주가 나와요</span></p>
+      <p class="ff-quest-reward">${ic('M12 2.5h7v19H5v-19h7z|M8 15l3-3 2 2 3-4|M8 7h8', 15)}<span>1주 가격이 ${bandText(index)}인 종목 1주가 나와요</span></p>
       ${action}
     </section>
     <p class="ff-quest-note">단계마다 퀘스트 5개를 모두 깨면 그 단계의 상자를 받아요. 상자를 받아야 다음 단계가 열려요.</p>
