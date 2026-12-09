@@ -839,9 +839,10 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 .ff-shop-search svg{flex:none}
 .ff-shop-search input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);font:inherit;font-size:16px}
 .ff-shop-search input::placeholder{font-size:13px}
-.ff-market-stage .grow{flex-wrap:wrap;overflow:visible;min-height:0;margin:0;padding:0 0 4px;gap:6px}
+.ff-market-stage .grow{flex-wrap:nowrap;overflow-x:auto;min-height:0;margin:0 -12px;padding:0 28px 4px 12px;gap:6px;overscroll-behavior-inline:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+.ff-market-stage .grow::-webkit-scrollbar{display:none}
 .ff-market-stage .grow button{min-height:34px;padding:5px 11px;border:1.5px solid var(--v-edge);border-radius:12px;background:var(--surface);box-shadow:var(--shadow-control);color:var(--ink);font-weight:700}
-.ff-market-stage .grow button{flex:0 1 auto;max-width:100%;white-space:normal;word-break:keep-all}
+.ff-market-stage .grow button{flex:none;white-space:nowrap}
 .ff-market-stage .grow button[aria-pressed=true]{border-color:var(--brand-side);background:var(--brand);--control-side:var(--brand-side);color:#fff}
 .ff-shop-sort{display:flex;flex:none;gap:2px;padding:2px;background:var(--surface-sunken);border-radius:99px}
 .ff-shop-sort button{min-height:36px;padding:2px 10px;border:0;border-radius:99px;background:none;color:var(--ink-muted);font:inherit;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer}
