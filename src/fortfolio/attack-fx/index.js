@@ -75,8 +75,8 @@ export const CODE_FX = {
   tightening_shock: 'flood', taper_tantrum: 'flood', higher_for_longer_2023: 'flood', fed_tightening_2018: 'flood',
   // 불 (4): AI 거품이 타오르다 꺼지는 두 장(AI 거품 우려·중간선거 주간 AI 폭락)을 함께 불로
   dotcom_crash: 'fire', ai_bubble_fear_2025: 'fire', midterm_ai_rout_2026: 'fire', retail_frenzy_2021: 'fire',
-  // 번개 (5)
-  volatility_shock_2018: 'lightning', memory_winter: 'lightning', note7_turmoil_2016: 'lightning', brexit_vote: 'lightning', us_election_2020: 'lightning',
+  // 번개 (4)
+  volatility_shock_2018: 'lightning', memory_winter: 'lightning', brexit_vote: 'lightning', us_election_2020: 'lightning',
   // 태풍 (5)
   china_shock_2004: 'typhoon', shanghai_crash_2007: 'typhoon', china_crash_2016: 'typhoon', trade_war: 'typhoon', trade_talks_2019: 'typhoon',
   // 가스 (4)
@@ -84,8 +84,9 @@ export const CODE_FX = {
   // 돈다발 (8)
   yen_carry_unwind: 'cash', yuan_devaluation: 'cash', msci_outflow_2019: 'cash', emerging_selloff_2006: 'cash',
   us_downgrade: 'cash', euro_debt_2010: 'cash', euro_debt_2011: 'cash', euro_debt_2012: 'cash',
-  // 쇠사슬 (4)
+  // 쇠사슬 (5): 한미약품 사태·국정농단(note7_turmoil_2016 코드)은 늑장 공시·수사가 발을 묶는 사건이라 쇠사슬로
   japan_export_curbs: 'chain', tariff_shock_2025: 'chain', china_tightening_2010: 'chain', tax_reform_2025: 'chain',
+  note7_turmoil_2016: 'chain',
 };
 /** 카드 → 유형 키. type은 서버 유형(한글 이름 또는 키), 없으면 이름·코드로 추정해요 */
 export function cardType({ card = '', type, name = '' } = {}) {
