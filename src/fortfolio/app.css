@@ -738,6 +738,9 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 /* 정보창 종목 줄: 이름 옆에 업종 안 비중 그래프를 한 줄로 */
 .ff .ff-street .vmembers .own-i{display:flex;align-items:center;gap:8px;min-height:34px}
 .ff .ff-street .vmembers .own-i b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 종목 줄 아래에 산업그룹(예: 반도체 및 디스플레이)을 한 줄로 작게 보여 줘요 */
+.ff .ff-street .vmembers .own-i:has(.own-g){flex-wrap:wrap;row-gap:0}
+.ff .ff-street .vmembers .own-i .own-g{flex:1 0 100%;min-width:0;overflow:hidden;margin-top:-4px;color:var(--ink-muted);font-size:10.5px;font-weight:600;line-height:1.3;text-align:left;text-overflow:ellipsis;white-space:nowrap}
 .ff .ff-street .vmembers .own-i .own-w{flex:1 0 auto;justify-content:flex-end}
 .ff .ff-street .vmembers .own-w i{width:40px;height:4px}
 /* 공격 연출 오버레이 (attack-fx). 마을 위에 겹치고 누르기는 막지 않아요 */
@@ -1055,7 +1058,8 @@ html:not([data-webview]) .ff .ff-settings-stage .ff-dialog{max-height:calc(100% 
 .ff .hs .hs-t .l{min-width:0}
 .ff .hs .hs-t .l b{overflow-wrap:anywhere}
 .ff .hs .hs-lbl{display:flex;align-items:center;gap:6px;min-height:28px}
-.ff .hs .hs-lbl small{font-size:11px}
+.ff .hs .hs-amt{display:flex;align-items:baseline;justify-content:flex-end;gap:6px;min-width:0}
+.ff .hs .hs-amt small{flex:none;font-size:11px;color:var(--ink-muted)}
 .ff .hs .hs-t{align-items:center;padding-block:2px 4px}
 .ff .hs .hs-total{min-width:0;font-size:23px;font-weight:800;letter-spacing:-.02em;line-height:1.2;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ff .hs .tier{position:relative;flex:none;gap:5px;height:19px;min-height:0;padding:0 9px 0 8px;border:0;border-radius:99px;background:var(--tier-hi,var(--panel));color:var(--tier-ink,var(--ink));font-size:11px;font-weight:700;line-height:1.2}
@@ -1269,7 +1273,6 @@ html,body{touch-action:pan-x pan-y}
 /* 티어: 옆으로 넘기는 카드와 아래 티어 길 */
 .ff .ff-tier-view{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .ff .ff-tier-stage{position:relative}
-.ff .ff-tier-stage:has(.ff-tier-card[data-tier="영웅"][data-focus]){border-radius:var(--radius-lg);background:var(--brand-soft)}
 .ff .ff-tier-track{position:relative;display:flex;gap:10px;overflow-x:auto;padding:18px 17% 10px;scroll-snap-type:x mandatory;scrollbar-width:none;cursor:grab}
 .ff .ff-tier-track[data-drag]{scroll-snap-type:none;cursor:grabbing}
 .ff .ff-tier-track::-webkit-scrollbar{display:none}
@@ -1305,12 +1308,12 @@ html,body{touch-action:pan-x pan-y}
 .ff .ff-tier-road button[aria-pressed=true] svg{scale:1.18}
 .ff .ff-tier-road button[data-state=now]{background:var(--tier-hi);box-shadow:inset 0 0 0 1.5px var(--tier-edge)}
 .ff .ff-tier-road button[data-state=now]::after{content:"";position:absolute;left:50%;bottom:-7px;width:8px;height:8px;translate:-50% 0;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2px var(--panel)}
-.ff .ff-tier-top{display:grid;gap:8px;justify-items:center;margin-top:6px;padding:12px;border-radius:16px;background:var(--brand-soft);color:#702650;text-align:center}
+.ff .ff-tier-top{display:grid;gap:8px;justify-items:center;margin-top:6px;color:var(--ink);text-align:center}
 .ff .ff-tier-top h4{margin:0;font-size:16px;font-weight:900}
 .ff .ff-tier-top p{margin:0;font-size:12px;word-break:keep-all}
-.ff .ff-tier-rank{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;width:100%;max-height:min(224px,30dvh);margin:0;padding:2px;overflow-y:auto;list-style:none;text-align:left}
-.ff .ff-tier-rank:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.ff .ff-tier-rank li{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 9px;border-radius:var(--radius-card);background:#fff;font-size:12px;font-weight:700}
+/* 10등까지 모두 펼쳐 두고, 길면 티어 창 전체가 아래로 스크롤돼요. */
+.ff .ff-tier-rank{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;width:100%;margin:0;padding:2px;list-style:none;text-align:left}
+.ff .ff-tier-rank li{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 9px;border-radius:var(--radius-card);background:#fff;box-shadow:inset 0 0 0 1px var(--line);font-size:12px;font-weight:700}
 .ff .ff-tier-rank li:is([data-rank="1"],[data-rank="2"],[data-rank="3"]){padding-block:8px;font-size:14px;font-weight:800}
 .ff .ff-tier-rank li[data-rank="1"]{padding-block:10px;font-size:16px}
 .ff .ff-tier-rank li.mine{background:var(--brand-side);color:#fff}

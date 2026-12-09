@@ -258,7 +258,7 @@ try {
     await tap(page, 'go:alerts');
     await tap(page, 'alertd:0');
     const receivedDetail = page.getByRole('dialog', {name: '받은 공격 상세'});
-    assert.match(await receivedDetail.innerText(), /종목별 평가가치 변화/);
+    assert.match(await receivedDetail.innerText(), /종목별 평가금액 변화/);
     assert.ok(await receivedDetail.getByRole('meter').count());
     await page.getByRole('button', {name: '스트레스 테스트', exact: true}).tap();
     await sceneReady(page, 'self');

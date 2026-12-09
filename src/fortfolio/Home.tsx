@@ -242,9 +242,12 @@ function AssetSheet({ view }: { view: HomeView }) {
               <button type="button" className="tier" data-tier={tier} data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기`}>
                 <span className="ff-tier-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tierEmblem(tier, true) }} /><span className="ff-tier-name">{tier}</span>
               </button>
-              <small>총자산</small>
             </span>
-            <b className="hs-total">{won(total)}</b>
+            {/* '총자산' 글자는 금액 바로 옆에 붙여서 무엇의 금액인지 한눈에 보이게 해요. */}
+            <span className="hs-amt">
+              <small>총자산</small>
+              <b className="hs-total">{won(total)}</b>
+            </span>
           </div>
           <div className="hs-profit">
             <div>

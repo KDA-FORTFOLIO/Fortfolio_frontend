@@ -138,7 +138,7 @@ for (const [i, lamp] of lamps.entries()) {
   }), '가로등 사이의 화면 간격을 확보해요');
 }
 const spotlight = plan(folded, stock('tech2', 'tech', 4, 3_000_000));
-assert.equal(spotlight.sprites.find(item => item.preview).level, 3, '접힌 업종의 주문도 해당 종목 평가가치를 표시');
+assert.equal(spotlight.sprites.find(item => item.preview).level, 3, '접힌 업종의 주문도 해당 종목 평가금액를 표시');
 assert.deepEqual(worldSites(spotlight).bank, worldSites(town).bank);
 
 // 예전 저장 자리(업종 넷, 0~3번)는 그릴 때 맨 위 업종을 4번 자리로 옮겼어요. 앱이 한 번 옮겨 적은 자리로 그려도 좌표가 같아야 해요.
