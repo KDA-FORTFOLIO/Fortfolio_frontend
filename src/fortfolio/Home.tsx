@@ -239,10 +239,10 @@ function AssetSheet({ view }: { view: HomeView }) {
         <div className="ff-sheet-peek">
           <div className="hs-t">
             <span className="hs-lbl">
-              <small>총자산</small>
               <button type="button" className="tier" data-tier={tier} data-a="go:tier" aria-haspopup="dialog" aria-label={`티어 ${tier}, 설명과 순위 보기`}>
                 <span className="ff-tier-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tierEmblem(tier, true) }} /><span className="ff-tier-name">{tier}</span>
               </button>
+              <small>총자산</small>
             </span>
             <b className="hs-total">{won(total)}</b>
           </div>
@@ -275,7 +275,6 @@ function AssetSheet({ view }: { view: HomeView }) {
           {holdings.length ? (
             <div className="ff-acct">
               {holdings.map(holding => {
-                const filledCells = Math.max(1, Math.round(holding.weight * 0.16))
                 return (
                   <div className="ff-acct-row" data-code={holding.code} key={holding.code}>
                     <span className="bar" style={{ background: holding.color }} />
@@ -288,10 +287,9 @@ function AssetSheet({ view }: { view: HomeView }) {
                     <span className="unit num">1주 <b>{won(holding.price)}</b></span>
                     <span className={`ret num ${cl(holding.rate ?? 0)}`} aria-label={holding.rate == null ? '수익률 확인 중' : `평균 매수가 대비 수익률 ${sg(holding.rate)}`}>{holding.rate == null ? '—' : sg(holding.rate)}</span>
                     <span className="meta">{holding.sector} · 비중 <b>{`${holding.weight}%`}</b></span>
-                    <span className="cells">
-                      {Array.from({ length: 16 }, (_, index) => (
-                        <i key={index} style={index < filledCells ? { background: holding.color } : undefined} />
-                      ))}
+                    {/* 비중만큼 채운 막대예요. 칸(16칸)으로 나누면 1%와 7%가 같은 한 칸으로 보여서 그대로 이어서 그려요. */}
+                    <span className="cells" aria-hidden="true">
+                      <i style={{ width: `${Math.min(100, Math.max(0, holding.weight))}%`, background: holding.color }} />
                     </span>
                     {renameVillage && <div className="ff-acct-trade row2">
                       <button type="button" className="ff-btn ff-btn--flat" data-a={`quick:sell:${holding.code}`}

@@ -107,6 +107,8 @@
 }
 .ff-raid-legend b { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .ff-raid-hud:has(.ff-raid-portfolio:not([hidden])) { z-index: 5; }
+/* 포트폴리오를 펼치면 목록이 아래로 내려와서 돌아가기·후퇴하기 단추를 가려요. 펼친 동안에는 단추를 숨기고, 접으면 다시 보여요. */
+.ff .ff-raid-hud:has(.ff-raid-portfolio:not([hidden])) > .raid-return { visibility: hidden; }
 .ff-raid-panel:has(.ff-raid-portfolio:not([hidden])) {
   border-radius: 14px 14px 0 0;
   box-shadow: none;
