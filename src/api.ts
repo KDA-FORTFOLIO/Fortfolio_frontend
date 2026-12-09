@@ -356,6 +356,19 @@ export const playQuest = (code: string, card_code: string) =>
   api<QuestPlay>(`/quests/${encodeURIComponent(code)}/play`, { method: 'POST', body: JSON.stringify({ card_code }) })
 export const attackQuest = (code: string, card_codes: string[]) =>
   api<QuestAttack>(`/quests/${encodeURIComponent(code)}/attack`, { method: 'POST', body: JSON.stringify({ card_codes }) })
+// Sub-quests: stages 1-6 of five tasks each, judged by the server. A cleared stage's box, and a tier box, put one share
+// of a random stock in the box's price band straight into the village (bought at the live price).
+export type SubquestBox = { symbol: string; name: string; price: Decimal; opened_at: string }
+export type Subquest = {
+  stage: number; tier: string; min_price: Decimal; max_price: Decimal | null; cleared: boolean; box: SubquestBox | null
+  tasks: { key: 'adventure' | 'battle' | 'shop1' | 'shop2' | 'village'; title: string; done: boolean }[]
+}
+// box: f0-f5 = first time at that tier, m2026-12 = that month's box (open it as 'm').
+export type TierBox = { box: string; rank: number; symbol: string; name: string; price: Decimal; opened_at: string }
+export const getSubquests = () => api<Subquest[]>('/subquests')
+export const openSubquestBox = (stage: number) => api<Subquest>(`/subquests/${stage}/open`, { method: 'POST' })
+export const getTierBoxes = () => api<TierBox[]>('/tier/boxes')
+export const openTierBox = (box: string) => api<TierBox>(`/tier/boxes/${encodeURIComponent(box)}/open`, { method: 'POST' })
 export const getTutorial = () => api<TutorialState>('/tutorial')
 export const advanceTutorial = (step: 'start' | 'buy' | 'sell') =>
   api<TutorialState>('/tutorial/' + step, { method: 'POST' })

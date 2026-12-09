@@ -5,7 +5,7 @@ import { attackServerResult, learningHoldings, learningResult, practicePlay, pra
 import { exampleHoldings } from './street/sample.js';
 import { LEVEL_KRW, ZONES, levelFor } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
-import { ApiError, attackQuest, playQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
+import { ApiError, getSubquests, openSubquestBox, getTierBoxes, openTierBox, attackQuest, playQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
 import { disablePush, enablePush, pushEnabled, pushPermission, signOut } from '../push';
 import { serverCardKey } from './battle/art';
 import { animatePreviewUse, previewCard, previewCardPlaying, previewFace, snapshotPreviewHand, syncPreviewSelection } from './battle/card-preview.js';
@@ -18,7 +18,7 @@ import { checkProgress } from './progress-fx/index.js';
 import { sfx, music } from './sound/index.js';
 import { cardCause, lowConfidence, serverSplit, splitBar, splitKey } from './card-info.js';
 import { isKrxSessionOpen } from './market-hours.js';
-import { boxRange, claimableStage, questState, questView, recordBattle, recordBuy, recordClaim, recordSell, recordTierClaim, sampleInfo, syncLive, tierClaimable, tierRewardView, tierRewards } from './subquests.js';
+import { applyServer, applyTierServer, boxRange, claimableStage, questState, questView, recordBattle, recordBuy, recordClaim, recordSell, recordTierClaim, sampleInfo, syncLive, tierClaimable, tierRewardView, tierRewards } from './subquests.js';
 import { drawChests, openRewardChest } from './reward-chest/index.js';
 
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
@@ -229,6 +229,7 @@ async function connect(){
 async function loadTutorialState(next){
  tutorial=next;
  await loadAccount(next.step==='done'?undefined:next);
+ if(next.step==='done')loadServerBoxes().then(()=>draw(),()=>{});
  if(next.step!=='done'){
   S.px.gk=Number(next.stock_price);
   live.add('gk');
@@ -2432,19 +2433,44 @@ async function subqInfo(key){
 }
 async function subqTrade({side,key,profit=0}){
  if(S.tut!=null||!STOCKS[key])return;
+ if(connectedAccount)return loadServerBoxes({notify:true}); // 서버가 매수·매도를 보고 판정해요
  const state=questState(S);
  const fresh=side==='sell'?recordSell(state,profit):recordBuy(state,await subqInfo(key)??{});
  subqNotify([...fresh,...syncLive(state,subqCtx())]);
 }
 function subqBattle(stars){
  if(S.tut!=null||!Number.isFinite(stars))return;
+ if(connectedAccount)return void loadServerBoxes({notify:true}).catch(()=>{});
  const state=questState(S);
  subqNotify([...recordBattle(state,stars),...syncLive(state,subqCtx())]);
 }
 function openQuests(){
  subqSync({quiet:true});
  nav({s:'quests',from:'home'});
- if(connectedAccount&&account)getQuests().then(rows=>{applyQuests(rows);if(R.s==='quests')draw()},()=>{});
+ if(connectedAccount&&account)loadServerBoxes().then(()=>{if(R.s==='quests')draw()},()=>{});
+}
+// 실제 계정: 퀘스트 판정과 받은 상자는 서버 값(GET /subquests, /tier/boxes)을 써요.
+async function loadServerBoxes({notify=false}={}){
+ const [rows,boxes]=await Promise.all([getSubquests(),getTierBoxes()]);
+ const state=questState(S),fresh=applyServer(state,rows);
+ applyTierServer(state,boxes,subqCtx().tier.month);
+ if(notify)subqNotify(fresh);else save();
+}
+// 상자를 열면 서버가 종목을 골라 마을에 1주 넣어요. 보유 종목·현금·티어를 다시 불러와요.
+async function openServerBox(open){
+ try{return await open()}
+ catch(error){
+  if(error instanceof ApiError&&error.status===503)toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
+  else if(error instanceof ApiError&&error.status===409)toast('이 상자는 지금 열 수 없어요','이미 열었거나 아직 조건을 채우지 않았어요');
+  else toast('상자를 열지 못했어요','잠시 뒤에 다시 해 보세요');
+  loadServerBoxes().then(()=>draw(),()=>{});
+  return null;
+ }
+}
+const boxReward=box=>{const key=keyOf(box.symbol)??box.symbol;return {key,code:box.symbol,name:box.name,price:Number(box.price)}};
+async function afterServerBox(){
+ await loadAccount().catch(()=>{});
+ await loadServerBoxes().catch(()=>{});
 }
 V.quests=()=>({title:'퀘스트',body:questView(questState(S),subqCtx(),R.qs,R.qhelp)});
 // 상자에서 나올 수 있는 종목: 게임에 있는 일반 종목 중 지금 1주 가격이 그 상자 구간에 드는 것(굳건주식·ETF 제외).
@@ -2467,17 +2493,26 @@ async function claimBox(stage){
  if(boxBusy||R.s!=='quests'||claimableStage(questState(S),subqCtx())!==stage)return;
  boxBusy=true;
  try{
-  const pool=await boxPool(stage);
-  if(R.s!=='quests'||claimableStage(questState(S),subqCtx())!==stage)return;
-  const reward=pool[Math.floor(Math.random()*pool.length)];
-  if(!reward)return toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
+  let reward;
+  if(connectedAccount){
+   const opened=await openServerBox(()=>openSubquestBox(stage+1));
+   if(!opened?.box)return;
+   reward=boxReward(opened.box);
+   recordClaim(questState(S),stage,reward);save();
+   afterServerBox().then(()=>draw());
+  }else{
+   const pool=await boxPool(stage);
+   if(R.s!=='quests'||claimableStage(questState(S),subqCtx())!==stage)return;
+   reward=pool[Math.floor(Math.random()*pool.length)];
+   if(!reward)return toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
+  }
   openRewardChest({
    rank:stage,reward,
-   // 서버에 보유 종목을 넣는 길이 아직 없어서, 실제 계정에서는 기록만 남겨요.
-   note:connectedAccount?'시제품이라 보유 종목에는 아직 들어가지 않아요.':'',
+   note:connectedAccount?'마을에 건물로 들어갔어요.':'',
    onOpen:()=>{
+    if(connectedAccount)return;
     recordClaim(questState(S),stage,{key:reward.key,code:reward.code,name:reward.name,price:reward.price});
-    if(!connectedAccount){const h=S.hold[reward.key];S.hold[reward.key]=h?{q:h.q+1,a:(h.q*h.a+reward.price)/(h.q+1)}:{q:1,a:reward.price}}
+    const h=S.hold[reward.key];S.hold[reward.key]=h?{q:h.q+1,a:(h.q*h.a+reward.price)/(h.q+1)}:{q:1,a:reward.price};
     save();
    },
    onClose:opened=>{
@@ -2494,16 +2529,26 @@ async function claimTierBox(id){
  if(!item||item.claimed)return;
  boxBusy=true;
  try{
-  const pool=await boxPool(item.rank);
-  if(R.s!=='tier'||tierRewards(questState(S),subqCtx().tier).find(row=>row.id===id)?.claimed!==false)return;
-  const reward=pool[Math.floor(Math.random()*pool.length)];
-  if(!reward)return toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
+  let reward;
+  if(connectedAccount){
+   const opened=await openServerBox(()=>openTierBox(item.kind==='first'?item.id:'m'));
+   if(!opened)return;
+   reward=boxReward(opened);
+   recordTierClaim(questState(S),item,tc,reward);save();
+   afterServerBox().then(()=>draw());
+  }else{
+   const pool=await boxPool(item.rank);
+   if(R.s!=='tier'||tierRewards(questState(S),subqCtx().tier).find(row=>row.id===id)?.claimed!==false)return;
+   reward=pool[Math.floor(Math.random()*pool.length)];
+   if(!reward)return toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
+  }
   openRewardChest({
    rank:item.rank,reward,
-   note:connectedAccount?'시제품이라 보유 종목에는 아직 들어가지 않아요.':'',
+   note:connectedAccount?'마을에 건물로 들어갔어요.':'',
    onOpen:()=>{
+    if(connectedAccount)return;
     recordTierClaim(questState(S),item,tc,{key:reward.key,code:reward.code,name:reward.name,price:reward.price});
-    if(!connectedAccount){const h=S.hold[reward.key];S.hold[reward.key]=h?{q:h.q+1,a:(h.q*h.a+reward.price)/(h.q+1)}:{q:1,a:reward.price}}
+    const h=S.hold[reward.key];S.hold[reward.key]=h?{q:h.q+1,a:(h.q*h.a+reward.price)/(h.q+1)}:{q:1,a:reward.price};
     save();
    },
    onClose:opened=>{
