@@ -1,5 +1,6 @@
 // 효과음: 파일 없이 브라우저 오디오(Web Audio)로 그 자리에서 만들어요. 저작권·용량 걱정이 없어요.
 // - 공격 연출: 연출마다 깔리는 배경음(bed) + 맞는 순간의 충격음(impact)
+// - 공격 카드: 손패 깔기·집기·뒤집기·날리기 + 집을 때 유형마다 다른 짧은 소리
 // - 주문: 매수는 "짤랑" 동전이 떨어지는 소리, 매도는 동전이 쏟아져 들어오는 소리
 // 배경 음악(music): 학습·전투는 rise-of-the-city.mp3, 건물 상점은 shop-theme.mp3, 나머지 화면은 town-theme.mp3예요.
 // 휴대폰 브라우저는 사용자가 화면을 누른 뒤에만 소리를 낼 수 있어서, 첫 터치 때 오디오를 깨워 둬요.
@@ -82,12 +83,16 @@ function tone({ at = 0, type = 'sine', freq = 440, to, gain = 0.3, attack = 0.00
 }
 // 금속 소리: 정수배가 아닌 배음을 겹치면 동전·쇠사슬처럼 들려요
 function metal({ at = 0, base = 2000, ratios = [1, 2.76, 5.4, 8.93], gain = 0.12, release = 0.35, out = master } = {}) {
-  ratios.forEach((r, i) => tone({ at, freq: base * r, gain: gain / (i * 0.6 + 1), release: release / (i * 0.4 + 1), out }));
+  ratios.forEach((r, i) => { if (base * r < ctx.sampleRate / 2) tone({ at, freq: base * r, gain: gain / (i * 0.6 + 1), release: release / (i * 0.4 + 1), out }); });   // 들리지 않는 너무 높은 배음은 빼요
 }
 // 동전끼리 부딪히는 '찰' 한 번. 실제 동전을 녹음해 재 보니 13.5kHz 무리가 가장 크고(13~14k),
 // 7.7k · 12.4k · 8.6k · 16k가 뒤따랐어요. 거기에 4~5kHz '랑' 울림을 더하고 울림을 길게 남겨 찰랑거리게 했어요.
 // 13.5k 근처 두 배음이 살짝 어긋나 있어서 울리는 동안 반짝반짝 떨려요. pitch로 전체 높이를 조금 바꿔요
 // 동전 소리는 고역만 남겨요(아주 빠른 시작이 만드는 낮은 '톡'을 걸러 내요)
+// 지폐가 바람에 파라락: 종이가 펄럭이는 아주 짧은 사각 소리를 빠르게 이어요
+function rustle(at = 0, n = 10, gain = 0.1, out = master) {
+  for (let i = 0; i < n; i++) noise({ at: at + i * rnd(0.022, 0.036), type: 'bandpass', freq: rnd(2600, 4800), q: 2, gain: rnd(0.5, 1) * gain * (1 - i / (n * 1.4)), release: rnd(0.012, 0.028), out });
+}
 let coinBus;
 function coins() {
   if (coinBus?.context === ctx) return coinBus;
@@ -204,11 +209,27 @@ const SFX = {
     noise({ at: 0.25, type: 'highpass', freq: 2200, gain: 0.35, attack: 0.05, release: 1.0 });
     tone({ at: 0.25, freq: 70, to: 32, gain: 0.6, release: 0.8 });
   },
-  // 돈이 빠져나가요: 쑤욱 빨려 들어가는 소리 + 동전이 차르르 쏟아져요
+  // 돈이 빠져나가요: 건물 틈으로 바람이 쉬이이익 새어 나가며 지폐가 파라라락 날려요
   drain() {
-    noise({ type: 'bandpass', freq: 1900, to: 240, q: 1.5, gain: 0.45, attack: 0.08, release: 0.9 });
-    tone({ freq: 230, to: 52, gain: 0.35, release: 0.85 });
-    for (let i = 0; i < 14; i++) metal({ at: 0.05 + i * rnd(0.03, 0.06), base: rnd(1800, 3000) - i * 60, gain: 0.1, release: 0.25 });
+    noise({ type: 'bandpass', freq: 2600, to: 500, q: 1.3, gain: 0.75, attack: 0.05, release: 0.8 });                 // 쉬이이익 빠져나가는 공기
+    noise({ type: 'bandpass', freq: 1600, to: 850, q: 9, gain: 0.55, attack: 0.08, hold: 0.12, release: 0.5 });       // 휘이- 틈새 바람
+    rustle(0.06, 16, 0.2);
+  },
+  // 전투기가 머리 위를 지나가요: 멀리서 다가오며 커지고 높아지는 '우우웅' → 지나가며 낮아지는 '쉬이이잉'(도플러)
+  jet(sec = 2.6) {
+    const mid = sec * 0.45, rest = sec - mid;
+    noise({ type: 'bandpass', freq: 450, to: 1400, q: 1.1, gain: 0.72, attack: mid, release: 0.08 });
+    noise({ at: mid, type: 'bandpass', freq: 1400, to: 350, q: 1.1, gain: 0.72, attack: 0.06, release: rest });
+    noise({ freq: 220, gain: 0.6, attack: mid, hold: 0.1, release: rest });                                   // 낮은 엔진 울림
+    tone({ freq: 1700, to: 2200, gain: 0.04, attack: mid, release: 0.06 });                                   // 제트 엔진의 가는 '이잉'
+    tone({ at: mid, freq: 2200, to: 1300, gain: 0.04, attack: 0.05, release: rest });
+  },
+  // 가스 탄두가 화수분에 떨어져 터져요: 둔탁한 '퍽' + 가스가 쉬이이익 확 뿜어져 나와요
+  gasBurst() {
+    tone({ freq: 110, to: 38, gain: 0.6, release: 0.55 });
+    noise({ freq: 1400, to: 180, gain: 0.45, release: 0.45 });
+    noise({ at: 0.03, type: 'bandpass', freq: 1800, to: 3800, q: 0.7, gain: 0.24, attack: 0.04, hold: 0.35, release: 0.9 });
+    noise({ at: 0.05, freq: 380, gain: 0.15, attack: 0.05, hold: 0.3, release: 0.7 });
   },
   thud() { tone({ freq: 110, to: 45, gain: 0.5, release: 0.35 }); noise({ freq: 900, to: 200, gain: 0.3, release: 0.3 }); },
   splash(big = 1) {
@@ -290,13 +311,116 @@ const SFX = {
     noise({ type: 'bandpass', freq: 1800, to: 4200, q: 1.2, gain: 0.14, attack: 0.004, release: 0.07 });
     tone({ freq: 1300, gain: 0.05, attack: 0.001, release: 0.02 });
   },
+
+  // ── 공격 카드: 손패·집기·뒤집기·날리기는 모든 카드가 같고, 집을 때 유형 소리(cardMotif)가 함께 나요
+  // 손패가 깔릴 때: 카드가 한 장씩 미끄러져 '촤, 촤, 촥'
+  cardDeal(n = 3) {
+    for (let i = 0; i < n; i++) {
+      const at = i * 0.085 + rnd(0, 0.015), k = rnd(0.92, 1.08);
+      noise({ at, type: 'bandpass', freq: 1100 * k, to: 3600 * k, q: 1, gain: 0.16, attack: 0.012, release: 0.08 });
+      noise({ at: at + 0.07, type: 'bandpass', freq: 2200 * k, q: 1.5, gain: 0.112, attack: 0.002, release: 0.025 });   // 내려앉는 '촥'
+    }
+  },
+  // 카드를 집어 크게 볼 때: 종이가 스치는 '슥'
+  cardLift() {
+    noise({ type: 'bandpass', freq: 800, to: 2800, q: 0.9, gain: 0.24, attack: 0.025, release: 0.09 });
+  },
+  // 앞뒤 뒤집기: 공기를 가르는 '휙' 끝에 살짝 '틱'
   cardFlip() {
     noise({ type: 'bandpass', freq: 2200, to: 760, q: 1.3, gain: 0.23, attack: 0.006, release: 0.10 });
     tone({ at: 0.045, freq: 600, to: 420, gain: 0.055, release: 0.06 });
   },
+
+  // 손패로 돌려놓기: 가벼운 '톡'
+  cardReturn() {
+    tone({ type: 'triangle', freq: 540, to: 380, gain: 0.14, attack: 0.002, release: 0.05 });
+    noise({ type: 'bandpass', freq: 1500, q: 2, gain: 0.07, attack: 0.001, release: 0.02 });
+  },
+  // 위로 밀어 날리기: 올라가며 '휘이익' → 분수에 내리꽂히는 '쿵'(card-preview.js의 날아가는 시간에 맞췄어요)
   cardLaunch() {
     noise({ type: 'bandpass', freq: 480, to: 4500, q: 1.2, gain: 0.28, attack: 0.055, release: 0.28 });
     tone({ at: 0.34, freq: 116, to: 52, gain: 0.24, release: 0.19 });
+  },
+
+  // 유형 소리: 카드를 집으면 그 카드의 공격 연출을 줄인 예고편 소리가 나요(아래 MOTIF)
+  cardMotif(kind) { (MOTIF[kind] || MOTIF.missile)(); },
+};
+
+// 유형 소리 = 그 카드의 공격 연출을 0.7초로 줄인 '예고편'. 연출에서 실제로 나는 소리(위 SFX·BEDS)와 같은 재료로 만들어서
+// 카드를 집는 순간 "아, 이건 미사일이 날아오겠구나"를 귀로 알 수 있어요. 이름은 attack-fx의 연출 이름이에요
+const MOTIF = {
+  // 미사일: 휘이익 날아와서 쾅
+  missile() {
+    noise({ type: 'bandpass', freq: 500, to: 2800, q: 1.4, gain: 0.165, attack: 0.3, release: 0.04 });
+    tone({ freq: 900, to: 1500, gain: 0.019, attack: 0.3, release: 0.03 });
+    tone({ at: 0.34, freq: 140, to: 38, gain: 0.338, release: 0.4 });
+    noise({ at: 0.34, freq: 2400, to: 160, gain: 0.255, release: 0.5 });
+    noise({ at: 0.34, type: 'highpass', freq: 3000, gain: 0.15, release: 0.05 });
+  },
+  // 지진: 땅이 우르르 흔들리고 유리가 덜덜, 쿵 하고 우두둑
+  quake() {
+    noise({ freq: 170, to: 80, gain: 0.4, attack: 0.08, hold: 0.25, release: 0.3 });
+    tone({ freq: 31, gain: 0.3, attack: 0.08, hold: 0.25, release: 0.25 });
+    for (let i = 0; i < 10; i++) noise({ at: rnd(0.05, 0.45), type: 'bandpass', freq: rnd(900, 3200), q: 4, gain: rnd(0.06, 0.14), release: rnd(0.02, 0.05) });
+    tone({ at: 0.18, freq: 70, to: 30, gain: 0.5, release: 0.5 });
+    for (let i = 0; i < 4; i++) noise({ at: 0.2 + rnd(0, 0.3), type: 'bandpass', freq: rnd(300, 900), q: 2, gain: rnd(0.12, 0.22), release: rnd(0.06, 0.14) });
+  },
+  // 홍수: 물이 쏴아아 밀려와 덮치고 보글보글
+  flood() {
+    noise({ freq: 380, to: 1900, gain: 0.45, attack: 0.2, release: 0.45 });
+    noise({ at: 0.18, type: 'highpass', freq: 2200, gain: 0.16, attack: 0.04, release: 0.4 });
+    tone({ at: 0.2, freq: 80, to: 36, gain: 0.3, release: 0.4 });
+    for (let i = 0; i < 4; i++) { const f = rnd(240, 420); tone({ at: 0.35 + i * 0.07 + rnd(0, 0.02), freq: f, to: f * 2.3, gain: 0.08, release: 0.06 }); }
+  },
+  // 불: 화륵 붙어서 타닥타닥 타요
+  fire() {
+    noise({ freq: 160, to: 1200, gain: 0.56, attack: 0.15, release: 0.4 });
+    noise({ at: 0.1, freq: 260, gain: 0.252, attack: 0.05, hold: 0.2, release: 0.25 });
+    for (let i = 0; i < 12; i++) noise({ at: 0.12 + rnd(0, 0.5), type: 'highpass', freq: rnd(1800, 5000), gain: rnd(0.168, 0.49), release: rnd(0.01, 0.035) });
+  },
+  // 번개: 공기가 지지직 타다가 콰앙 내리쳐요
+  lightning() {
+    noise({ type: 'bandpass', freq: 1200, to: 5200, q: 4, gain: 0.105, attack: 0.22, release: 0.04 });
+    for (let i = 0; i < 8; i++) noise({ at: i * 0.027 + rnd(0, 0.01), type: 'highpass', freq: 3000, gain: rnd(0.038, 0.098) * (i / 8 + 0.3), release: 0.01 });
+    const hit = 0.26;
+    for (let i = 0; i < 7; i++) noise({ at: hit + i * rnd(0.006, 0.012), type: 'bandpass', freq: rnd(1500, 4500), q: 0.8, gain: rnd(0.15, 0.262), release: rnd(0.015, 0.035) });
+    noise({ at: hit + 0.05, freq: 6000, to: 380, gain: 0.3, release: 0.35 });
+    tone({ at: hit + 0.05, freq: 62, to: 24, gain: 0.338, release: 0.6 });
+    noise({ at: hit + 0.1, freq: 300, to: 60, gain: 0.188, attack: 0.03, release: 0.5 });
+  },
+  // 태풍: 바람이 휘이이잉 울다가 휘잉-쾅 때리고 덜그럭
+  typhoon() {
+    noise({ type: 'bandpass', freq: 450, to: 1300, q: 5, gain: 0.432, attack: 0.25, release: 0.15 });
+    noise({ type: 'bandpass', freq: 650, to: 1700, q: 6, gain: 0.216, attack: 0.2, release: 0.2 });
+    noise({ at: 0.3, type: 'bandpass', freq: 350, to: 1500, q: 1.2, gain: 0.432, attack: 0.08, release: 0.35 });
+    tone({ at: 0.38, freq: 95, to: 34, gain: 0.472, release: 0.4 });
+    for (let i = 0; i < 4; i++) noise({ at: 0.42 + rnd(0, 0.25), type: 'bandpass', freq: rnd(500, 1600), q: 3, gain: rnd(0.135, 0.243), release: rnd(0.04, 0.08) });
+  },
+  // 가스: 초록 가스가 쉬이이익 퍼져 나가요
+  gas() {
+    noise({ type: 'bandpass', freq: 2600, to: 4200, q: 0.7, gain: 0.192, attack: 0.12, hold: 0.25, release: 0.35 });
+    noise({ freq: 300, gain: 0.128, attack: 0.1, hold: 0.2, release: 0.35 });
+    tone({ freq: 120, to: 60, gain: 0.144, attack: 0.01, release: 0.2 });                                   // 펑 하고 터지며 시작
+    for (let i = 0; i < 3; i++) { const f = rnd(300, 500); tone({ at: 0.15 + i * 0.12, freq: f, to: f * 2, gain: 0.048, release: 0.06 }); }
+  },
+  // 돈다발: 건물 틈으로 바람이 휘이익 새어 나가며 지폐가 파라락 날려요
+  cash() {
+    noise({ type: 'bandpass', freq: 900, to: 2000, q: 8, gain: 0.66, attack: 0.18, hold: 0.08, release: 0.3 });       // 휘이- 틈새로 새는 바람
+    noise({ at: 0.12, type: 'bandpass', freq: 2300, to: 600, q: 1.2, gain: 0.5, attack: 0.06, release: 0.45 });    // 쉬이익 빠져나가요
+    rustle(0.2, 10, 0.22);
+  },
+  // 쇠사슬: 사슬이 촤르르륵 감기고 '규제' 도장이 쾅
+  chain() {
+    noise({ type: 'bandpass', freq: 2300, to: 1300, q: 1.4, gain: 0.112, attack: 0.03, hold: 0.25, release: 0.08 });
+    for (let i = 0; i < 20; i++) {
+      const at = i * 0.016 + rnd(0, 0.008);
+      metal({ at, base: rnd(1100, 2600), ratios: [1, 2.43, 4.17], gain: rnd(0.032, 0.06), release: rnd(0.04, 0.08) });
+    }
+    const hit = 0.38;
+    tone({ at: hit, freq: 72, to: 28, gain: 0.44, release: 0.5 });
+    noise({ at: hit, freq: 1600, to: 110, gain: 0.256, release: 0.4 });
+    noise({ at: hit, type: 'highpass', freq: 2500, gain: 0.112, release: 0.04 });
+    metal({ at: hit, base: 98, ratios: [1, 1.41, 2.76, 4.07], gain: 0.128, release: 0.6 });
   },
 };
 /** 한 번 나는 소리. 소리를 꺼 뒀거나 오디오를 못 쓰면 아무 일도 안 해요 */
@@ -313,7 +437,7 @@ const BEDS = {
   flood: out => [loopNoise(out, 'lowpass', 750, 0.8, 0.8, { lfo: 0.5, depth: 0.22 }), loopNoise(out, 'bandpass', 1600, 0.9, 0.42, { lfo: 3.1, depth: 0.14 }), loopNoise(out, 'highpass', 3000, 0.7, 0.18), gurgle(out)],  // 거센 물살 + 콸콸 + 비 + 보글보글
   fire: out => [loopNoise(out, 'lowpass', 260, 0.8, 0.5, { lfo: 1.3, depth: 0.18 }), crackle(out)],                                      // 불길 + 타닥
   lightning: out => [loopNoise(out, 'highpass', 2800, 0.7, 0.12), loopNoise(out, 'lowpass', 140, 0.8, 0.18, { lfo: 0.2, depth: 0.1 })],  // 빗소리 + 먼 바람
-  cash: out => [loopNoise(out, 'bandpass', 420, 2, 0.4, { lfo: 0.8, depth: 0.15, sweep: 150 }), loopNoise(out, 'lowpass', 120, 0.8, 0.3), trickle(out)],  // 빨려 들어가는 소용돌이 + 동전이 흘러내려요
+  cash: out => [loopNoise(out, 'bandpass', 1100, 7, 0.7, { lfo: 0.35, depth: 0.16, sweep: 450 }), loopNoise(out, 'bandpass', 650, 1.2, 0.5, { lfo: 0.5, depth: 0.14 }), flutter(out)],  // 틈새로 휘이이 새는 바람 + 쉬이 빠져나가는 공기 + 지폐가 팔랑팔랑
   chain: out => [drone(out), loopNoise(out, 'lowpass', 90, 0.9, 0.35, { lfo: 0.15, depth: 0.12 })],  // 낮게 맥놀이 치는 불길한 울림 + 땅 밑 웅웅거림
   missile: null,
 };
@@ -363,12 +487,12 @@ function gurgle(out) {                                   // 보글보글: 물속
   tick();
   return () => { alive = false; };
 }
-function trickle(out) {                                  // 동전이 짤랑짤랑 흘러내려요
+function flutter(out) {                                  // 바람에 날리는 지폐가 띄엄띄엄 파라락
   let alive = true;
   const tick = () => {
     if (!alive) return;
-    metal({ base: rnd(1900, 3100), gain: rnd(0.04, 0.08), release: 0.2, out });
-    setTimeout(tick, rnd(70, 170));
+    rustle(0, Math.floor(rnd(4, 8)), rnd(0.09, 0.15), out);
+    setTimeout(tick, rnd(220, 480));
   };
   tick();
   return () => { alive = false; };
