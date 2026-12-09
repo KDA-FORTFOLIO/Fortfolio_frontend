@@ -356,6 +356,8 @@ const ln=(a,b,c,d,act)=>`<${act?'button type="button"':'div'} class="ln" ${act?`
 const kv=o=>`<div class="kv2">${o.map(([a,b,c])=>`<span>${a}<b class="${c||''}">${b}</b></span>`).join('')}</div>`;
 // m: 마을 가치의 변화율. 내리면 피해율(양수), 오르면 변화로 보여준다
 const dmg=m=>r1(m)>0?['마을 변화',sg(m),'up']:['피해율',Math.abs(r1(m)).toFixed(1)+'%',r1(m)<0?'down':''];
+// 결과 카드와 상세 창이 같은 말(피해율)과 같은 숫자를 쓰게 해요.
+const dmgText=m=>dmg(m).slice(0,2).join(' ');
 const note='<span class="mut ctr">교육용 모의 결과예요</span>';
 // 키우마 자세별 이미지
 const poseUrl = p => new URL(`./img/pose-${p}.png`, import.meta.url).href;
@@ -478,7 +480,7 @@ const revengeButton=name=>btn('복수하기','revenge:'+esc(name),'pri');
 // 방어 기록(잃은 현금)과 공격 기록(가져온 현금)이 같은 행 모양을 써요.
 const attackRow=(name,icon,action,unread=false,loss,gain)=>`<button type="button" class="ln ff-attack-row" data-a="${action}">
  ${avatar(icon)}<span><b>${esc(name)}${unread?'<i class="attack-unread" aria-label="안 읽음"></i>':''}</b>
- ${Number(loss)>0?`<strong class="ff-attack-loss">현금 −${won(Number(loss))}</strong>`:''}${gain==null?'':`<strong class="ff-attack-gain">현금 +${won(Number(gain))}</strong>`}</span><b>상세보기</b></button>`;
+ ${Number(loss)>0?`<strong class="ff-attack-loss">현금 −${won(Number(loss))}</strong>`:''}${gain==null?'':`<strong class="ff-attack-gain">현금 +${won(Number(gain))}</strong>`}</span><b>상세 보기</b></button>`;
 const attackSummary=(name,icon,change,rows,loss,broken=[],back='go:alerts',gain)=>{
  const [label,value,color]=dmg(change);
  const sorted=[...rows].sort((a,b)=>a.change-b.change);
@@ -488,7 +490,7 @@ const attackSummary=(name,icon,change,rows,loss,broken=[],back='go:alerts',gain)
  + (loss==null?'':`<div class="ff-loss-total"><span>차감된 현금</span><strong>${Number(loss)>0?'−':''}${won(Number(loss))}</strong></div>`)
  + (gain==null?'':`<div class="ff-loss-total ff-gain-total"><span>가져온 현금</span><strong>+${won(Number(gain))}</strong></div>`)
  + (broken.length?card('공격으로 매도된 종목',broken.map(name=>ln(esc(name),'','','')).join('')):'')
- + (sorted.length?card('종목별 평가가치 변화',impactRows(sorted)):''))};
+ + (sorted.length?card('종목별 평가금액 변화',impactRows(sorted)):''))};
 };
 // 내가 한 공격 기록. 서버에는 보낸 공격 목록이 없어서, 이 기기에서 끝낸 전투를 닉네임별로 남겨요.
 const sentKey=()=>KEY+'.sent.'+(connectedAccount?nickname:'demo');
@@ -638,7 +640,7 @@ async function changeFriend(action,name){
 }
 
 const SHOP_SECTORS=['it','mobility','finance','health','industrial','materials','energy','consumer','media'];   // 업종 9칸 = 3×3
-const shopSectors={...SEC,finance:'금융·부동산',all:'전체 종목'};
+const shopSectors={...SEC,all:'전체 종목'};
 const shopArt=(sector,height,width,level=2)=>{
  const column=(ZONES[sector]??ZONES.industrial).atlas;
  const [left,top,right,bottom]=approvedBounds[column][level-1],w=right-left,h=bottom-top;
@@ -706,7 +708,7 @@ function shopWindow(title,body,{kind='catalog',result=false,sector=''}={}){
  const village=preview?orderVillage():myVillage({layout:'home'});
  const banner=result?'':preview?marketBanner(title):`<header class="ff-market-banner ff-market-banner--shop"><h2 class="ff-market-sign">${esc(sector||'상점')}</h2>${cashTag()}</header>`;
  // 종목 목록에는 업종 화면으로 돌아가는 단추를 닫기 옆에 둬요.
- const foot=!result&&!preview&&S.tut==null?`<footer class="ff-market-foot">${kind==='firms'?btn('뒤로가기','go:trade','flat'):''}${btn('닫기','go:home','flat')}</footer>`:'';
+ const foot=!result&&!preview&&S.tut==null?`<footer class="ff-market-foot">${kind==='firms'?btn('뒤로 가기','go:trade','flat'):''}${btn('닫기','go:home','flat')}</footer>`:'';
  return `<div class="ff-stage ff-market-stage" data-market="${kind}">
  <div class="ff-market-modal" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(title)}">
  <div class="ff-village" ${preview?'':'aria-hidden="true"'}>${village}</div>${preview?orderLabel():''}<section class="ff-market-panel">${banner}${body}${foot}</section></div></div>`;
@@ -1161,7 +1163,7 @@ const heroTopBody=()=>{
  if(heroTop==='error')return `<p>순위를 불러오지 못했어요</p>${btn('다시 불러오기','retryTop','flat')}`;
  if(!heroTop)return '<p role="status">순위를 불러오는 중이에요</p>';
  if(!heroTop.length)return '<p>아직 영웅이 없어요</p>';
- return `<ol class="ff-tier-rank" tabindex="0" aria-label="영웅 순위">${heroTop.map(row=>`<li data-rank="${row.rank}"${row.nickname===nickname?' class="mine" aria-current="true"':''}><b>${row.rank}</b><span>${esc(row.nickname)}</span></li>`).join('')}</ol>`;
+ return `<ol class="ff-tier-rank" aria-label="영웅 순위">${heroTop.map(row=>`<li data-rank="${row.rank}"${row.nickname===nickname?' class="mine" aria-current="true"':''}><b>${row.rank}</b><span>${esc(row.nickname)}</span></li>`).join('')}</ol>`;
 };
 const paintHeroTop=()=>{const box=$('.ff-tier-top');if(box)box.innerHTML='<h4>영웅 TOP 10</h4>'+heroTopBody()};
 function loadHeroTop(){
@@ -1527,14 +1529,13 @@ function resultFactors(stage,card){
 }
 const detailButton='<button type="button" class="detb" data-a="detail" aria-haspopup="dialog">상세 보기<i aria-hidden="true"></i></button>';
 const factorNumber=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2});
-const resultNumber=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:6,signDisplay:'exceptZero'});
 function resultDetail(stage,card,result){
  const rows=resultFactors(stage,card).map(row=>({...row,contribution:row.weight*row.impact/100}));
  rows.sort((a,b)=>(a.weight==null?a.impact:a.contribution)-(b.weight==null?b.impact:b.contribution));
  const items=rows.map(row=>`<li><b>${esc(row.name)}</b><span>${row.weight==null?'':`비중 ${factorNumber.format(row.weight)}% × `}영향 ${sg(row.impact)}${row.weight==null?'':` = <b class="${cl(row.contribution)}">${factorNumber.format(row.contribution)}%p</b>`}</span>${row.reason?`<small>${esc(row.reason)}</small>`:''}</li>`).join('');
  const cutoffs=starCutoffs(stage);
  return `<div class="scrim detp-scrim" data-a="detail"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-labelledby="detp-t"><header><h3 class="popt" id="detp-t">${cardName(card)} 카드가 준 영향</h3><button type="button" class="ff-dialog-x" data-a="detail" aria-label="닫기">${ic(I.x,17)}</button></header>
-  <div class="detp-summary"><b>마을 변화율 ${resultNumber.format(result.villageReturnPercent)}%</b><p>업종 비중에 영향률을 곱해 더한 값이에요. 마을 가치가 내려간 만큼 피해율로 표시해요.</p></div>
+  <div class="detp-summary"><b>${dmgText(result.villageReturnPercent)}</b><p>업종 비중에 영향률을 곱해 더한 값이에요. 마을 가치가 내려간 만큼 피해율로 표시해요.</p></div>
   ${items?`<div class="why"><ul aria-label="영향 산정 근거" tabindex="0">${items}</ul></div>`:'<p class="mut">항목별 영향을 불러올 수 없어요.</p>'}
   <div class="detp-summary"><b>별 획득 기준</b><p>승리 기준은 피해율 ${cutoffs[0]}% 이상이에요.<br>${cutoffs.map((cutoff,i)=>`별 ${i+1}개 ${cutoff}%`).join(' · ')}</p></div></section>`;
 }
@@ -1795,7 +1796,7 @@ function raidDetail(result){
  const items=result.cards.map((play,index)=>`<details class="ff-impact-card" ${index===0?'open':''}><summary><b>${play.star?'★ ':''}${esc(cardName(play.card))}</b><strong class="${cl(play.change)}">${sg(play.change)}</strong></summary>
  ${play.market==null?'':`<p class="mut">같은 기간 시장 변화 ${sg(play.market)}</p>`}${impactRows([...play.rows].sort((a,b)=>a.change-b.change))}</details>`).join('');
  return `<div class="scrim detp-scrim" data-a="detail"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-labelledby="detp-t"><header><h3 class="popt" id="detp-t">카드가 준 영향</h3><button type="button" class="ff-dialog-x" data-a="detail" aria-label="닫기">${ic(I.x,17)}</button></header>
-  <div class="detp-summary"><b>마을 변화율 ${sg(result.villageReturnPercent)}</b><p>카드 ${RAID_CARDS}장의 영향을 더한 값이에요.${result.stars==null?'':' 마을이 시장보다 더 빠진 카드마다 별(★)을 받아요.'}</p></div>
+  <div class="detp-summary"><b>${dmgText(result.villageReturnPercent)}</b><p>카드 ${RAID_CARDS}장의 영향을 더한 값이에요.${result.stars==null?'':' 마을이 시장보다 더 빠진 카드마다 별(★)을 받아요.'}</p></div>
   <div class="ff-impact-details" aria-label="카드별 영향">${items}</div></section>`;
 }
 // 전투·모험 공통: 한 장씩 써요. 낸 카드의 피해를 마을에 바로 반영한 뒤 다음 카드를 고르고, 세 번째 카드에서 서버에 한 번만 제출해요.
@@ -1951,7 +1952,7 @@ const TUT=[
 const liveGuides={
  1:['home','[data-a="go:trade"]','상점에 가면 연습 자금을 받아요. 이 돈으로 첫 주식을 사요.','buy'],
  8:['ses','.battle-hand-row','카드를 한 장 눌러 크게 열어요.','battle',0,'left'],
- 10:['ses','.dmgb','같은 카드라도 종목마다 영향이 달라요. 마을 전체의 변화율과 받은 보상을 확인해요.','cheer',1],
+ 10:['ses','.dmgb','같은 카드라도 종목마다 영향이 달라요. 마을 피해율과 받은 보상을 확인해요.','cheer',1],
 };
 function currentGuide(){
  if(R.s==='trade'&&S.tut===2&&R.practiceSector)

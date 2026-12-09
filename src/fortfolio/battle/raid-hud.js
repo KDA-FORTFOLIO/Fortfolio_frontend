@@ -15,7 +15,7 @@ export function renderRaidHud({ title, icon, value, sectors, expanded, portfolio
     <div class="ff-raid-panel">
       <div class="ff-raid-summary">
         <h1 class="ff-hud-title" title="${name}">${icon}<span class="ff-hud-name">${name}</span></h1>
-        <p class="ff-raid-total"${money.length > 17 ? ' data-long' : ''}><span>평가가치</span><b>${esc(money)}</b></p>
+        <p class="ff-raid-total"${money.length > 17 ? ' data-long' : ''}><span>평가금액</span><b>${esc(money)}</b></p>
       </div>
       <div class="ff-raid-mix">
         <div class="ff-raid-bar" aria-hidden="true">${slices}</div>
