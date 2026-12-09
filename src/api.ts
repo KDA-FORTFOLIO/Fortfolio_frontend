@@ -321,7 +321,9 @@ export const getGameCards = () => api<GameCard[]>('/cards')
 export const getVillages = (q = '') =>
   api<{ owner_id: string; buildings: number }[]>('/villages' + (q ? '?q=' + encodeURIComponent(q) : ''))
 // The 8 cards the server dealt for my next attack; the same until an attack uses them.
-export const getHand = () => api<GameCard[]>('/hand/me')
+// With target (the village I'm raiding) the 8 are dealt for that village and only attack it.
+export const getHand = (target?: string) =>
+  api<GameCard[]>('/hand/me' + (target ? '?target=' + encodeURIComponent(target) : ''))
 // Plays one card on any holdings (weights are relative). Saves nothing; asset_group is a KRICS group code for unmodeled symbols.
 export const stressTest = (card_code: string, holdings: { symbol: string; name: string; weight: number; asset_group?: string }[]) =>
   api<AttackDetails & { weighted_return_pct: Decimal }>('/stress-test', { method: 'POST', body: JSON.stringify({ card_code, holdings }) })

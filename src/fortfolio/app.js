@@ -1736,7 +1736,7 @@ async function serverRaid(name){
   name=(matches.find(v=>v.owner_id!==raid?.owner)??matches[0])?.owner_id;
   if(!name)return null;
  }
- const [village,hand]=await Promise.all([getVillage(name),getHand()]);
+ const [village,hand]=await Promise.all([getVillage(name),getHand(name)]);
  const target=villageFromServer(village);
  if(!target)return null;
  return {...target,cards:hand.map(c=>c.code).filter(previewCard),phase:'scout',sel:null};
@@ -2258,7 +2258,7 @@ async function playRaid(flight=Promise.resolve(true)){
   // 손패가 바뀌었을 수 있어서(다른 기기에서 공격 등) 처음부터 새로 받아요
   z.picked=[];z.plays=[];mountedStreet?.resetDamage();
   toast(z.quest?'손패가 바뀌었어요. 카드를 다시 골라 주세요':'손패가 바뀌었거나 출정비가 모자라요');
-  getHand().then(cards=>{if(!gone()&&z.phase==='pick'){z.cards=cards.map(c=>c.code).filter(previewCard);draw()}},()=>{});
+  getHand(z.quest?undefined:z.owner).then(cards=>{if(!gone()&&z.phase==='pick'){z.cards=cards.map(c=>c.code).filter(previewCard);draw()}},()=>{});
  };
  let step;
  try{
