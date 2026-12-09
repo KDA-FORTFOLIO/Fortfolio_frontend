@@ -903,6 +903,8 @@ const labelWidth=rows=>`${Math.ceil(Math.max(...rows.map(([label])=>String(label
 const infoTable=(head,rows,first=labelWidth(rows),keys=[],cls='')=>`<div class="ff-info-table ${cls}" role="region" tabindex="0" aria-label="표"><table><colgroup><col style="width:${first}">${'<col>'.repeat(head.length-1)}</colgroup><thead><tr>${head.map((h,i)=>`<th scope="col"${i?'':' class="l"'}>${h}</th>`).join('')}</tr></thead>
  <tbody>${rows.map(([label,...cells],i)=>{const key=keys[i];
   return `<tr><th scope="row" class="l">${key?`<button type="button" class="ff-info-term" ${termAttrs(key)}>${label}</button>`:label}</th>${cells.map(cell=>`<td class="${typeof cell==='string'&&/^[−-]/.test(cell)?'dn':''}">${cell}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;
+// 표 오른쪽 아래에 금액 단위를 적어요(비율 줄은 칸마다 %가 붙어 있어요).
+const unitNote=unit=>`<p class="ff-info-unit">(단위: ${unit.name})</p>`;
 const infoLegend=(a,b)=>`<div class="ff-info-legend"><span><i style="background:${INFO_COLORS.a}"></i>${a}</span><span><i style="background:${INFO_COLORS.b}"></i>${b}</span></div>`;
 // 연도별 막대 두 개(매출·영업이익). 0 아래로 내려가는 손실도 그려요.
 function plChart(years){
@@ -935,16 +937,16 @@ function infoTabBody(tab,info){
   const row=(label,key,fmt=unit.fmt)=>[label,...years.map(y=>fmt(y[key]))]; // 전년 대비는 지표 탭 첫 줄에 있어요(표가 휴대폰 폭을 넘지 않게)
   return `${infoLegend('매출액','영업이익')}${plChart(years)}
   ${infoTable([''].concat(years.map(y=>String(y.year))),[row('매출액','revenue'),row('영업이익','operating_income'),row('당기순이익','net_income'),
-   ['영업이익률',...years.map(y=>pctCell(y.operating_margin))],['순이익률',...years.map(y=>pctCell(y.net_margin))]],undefined,['revenue','op','net','opm','npm'])}
-  <p class="ff-info-note">단위: ${unit.name} · ${esc(last.statement)} 재무제표 · 사업보고서(연간)</p>`;
+   ['영업이익률',...years.map(y=>pctCell(y.operating_margin))],['순이익률',...years.map(y=>pctCell(y.net_margin))]],undefined,['revenue','op','net','opm','npm'])}${unitNote(unit)}
+  <p class="ff-info-note">${esc(last.statement)} 재무제표 · 사업보고서(연간)</p>`;
  }
  if(tab==='bs'){
   if(!years.length)return none;
   const unit=moneyUnit(years.flatMap(y=>[y.assets,y.liabilities,y.equity]));
   return `${infoLegend('자본','부채')}${bsChart(years)}
   ${infoTable([''].concat(years.map(y=>String(y.year))),[['자산총계',...years.map(y=>unit.fmt(y.assets))],['부채총계',...years.map(y=>unit.fmt(y.liabilities))],['자본총계',...years.map(y=>unit.fmt(y.equity))],
-   ['부채비율',...years.map(y=>y.equity!=null&&y.equity<=0?'자본잠식':pctCell(y.debt_ratio))],['유동비율',...years.map(y=>pctCell(y.current_ratio))]],undefined,['assets','liabilities','equity','debt','current'])}
-  <p class="ff-info-note">부채비율 = 부채 ÷ 자본 · 단위: ${unit.name}</p>`;
+   ['부채비율',...years.map(y=>y.equity!=null&&y.equity<=0?'자본잠식':pctCell(y.debt_ratio))],['유동비율',...years.map(y=>pctCell(y.current_ratio))]],undefined,['assets','liabilities','equity','debt','current'])}${unitNote(unit)}
+  <p class="ff-info-note">부채비율 = 부채 ÷ 자본</p>`;
  }
  if(tab==='peer'){
   const me={symbol:info.symbol,name:info.name,market_cap:info.indicators?.market_cap??info.market_cap,latest:last??null};
