@@ -1,6 +1,5 @@
 // Shared by the card gallery and the playable preview.
 globalThis.AttackCardDesign = (() => {
-  // The six categories from the card table: colour + emblem.
   const THEMES = {
     rate:     { label: '금리·긴축', color: '#1f8a7a', icon: 'M6 18L18 6M8 9.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M16 18.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4' },
     credit:   { label: '금융·신용 위기', color: '#7648b0', icon: 'M3 9l9-5 9 5H3m2 11h14M7 12v5m5-5v5m5-5v5' },
@@ -8,18 +7,18 @@ globalThis.AttackCardDesign = (() => {
     trade:    { label: '중국·무역', color: '#c0365c', icon: 'M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4' },
     tech:     { label: '기술주·과열', color: '#3a5fb8', icon: 'M7 7h10v10H7zM10 3v4m4-4v4m-4 10v4m4-4v4M3 10h4m-4 4h4m10-4h4m-4 4h4' },
     policy:   { label: '정치·정책', color: '#94701c', icon: 'M6 3h8l4 4v14H6V3zm8 0v5h4M9 12h6m-6 4h6' },
+    industry: { label: '업종 특화', color: '#587331', icon: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v4m0 12v4M2 12h4m12 0h4m-6 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0z' },
   };
 
   const emblem = t => `<span class="emblem" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${t.icon}"/></svg></span>`;
   const studs = '<i class="stud"></i><i class="stud"></i><i class="stud"></i><i class="stud"></i>';
-  // long names shrink so the title stays on one line
   const title = c => `<span class="title"><b style="--size:${Math.min(9.8, 78 / c.name.length).toFixed(1)}cqw">${c.name}</b></span>`;
 
   const front = (c, art = `art/${c.code}.jpg`) => { const t = THEMES[c.theme]; return `<span class="card" style="--c:${t.color}">${studs}<span class="face">
     <img class="art" src="${art}" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.remove()">
     <span class="sheen" aria-hidden="true"></span>
     ${title(c)}
-    <span class="info">${emblem(t)}<strong>${t.label.replaceAll('·', '·<wbr>')}</strong></span>
+    <span class="info">${emblem(t)}<strong>${t.label}</strong></span>
   </span></span>`; };
 
   const back = c => {
@@ -29,7 +28,7 @@ globalThis.AttackCardDesign = (() => {
     <div class="sheet">
       <h3>가정하는 상황</h3>
       <p>${c.situation}</p>
-      <p class="glossary"><dfn>${c.glossary.term}</dfn> <span>${c.glossary.meaning}</span></p>
+      ${c.glossary ? `<p class="glossary"><dfn>${c.glossary.term}</dfn> <span>${c.glossary.meaning}</span></p>` : ''}
     </div>
   </div></div>`;
   };

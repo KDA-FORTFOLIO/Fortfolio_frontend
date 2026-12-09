@@ -61,11 +61,27 @@ export const CARD_FX = {
   drug: 'flood',        // 약값 인하 (반도체 골짜기 패에서 6개가 겹치지 않게)
   fx: TYPE_FX.fx, order: TYPE_FX.cycle,
 };
-// 서버 카드 46장(최종 덱, 2026-12-08. 김정일 사망·이집트 시위는 빠짐)은 사건 내용에 맞춰 연출을 한 장씩 정했어요. 카드 그림·색(art.ts)과는 따로예요.
+// 서버 카드 코드를 기준으로 사건에 맞는 연출을 정해요. 카드 그림과는 따로예요.
 //   지진: 금융 시스템·땅이 무너진 사건   미사일: 전쟁·테러·북한   홍수: 금리가 차오름   불: 유가·과열·거품이 타 버림
 //   번개: 갑자기 내리친 기술·정치 충격   태풍: 중국·무역에서 몰려온 바람   가스: 감염병   돈다발: 환율·외국인 돈이 빠져나감
 //   쇠사슬: 규제·제재·정책이 발을 묶음
 export const CODE_FX = {
+  // 업종 특화: 규제는 쇠사슬, 보조금·배당은 돈다발, 메모리 공급 과잉은 홍수로 보여 줘요.
+  oil_recession_2022: 'fire',
+  china_commodity_crackdown_2021: 'chain',
+  trump_ira_2024: 'cash',
+  nk_summit_cancel_2018: 'quake',
+  us_232_autos_2018: 'typhoon',
+  apple_car_2021: 'lightning',
+  deepseek_2025: 'lightning',
+  memory_winter_2024: 'flood',
+  us_fdpr_2024: 'chain',
+  ex_dividend_2021: 'cash',
+  sillajen_trial_2019: 'lightning',
+  hlb_trial_2019: 'quake',
+  samsung_bio_audit_2018: 'chain',
+  china_hallyu_ban_2016: 'chain',
+  china_game_rule_2023: 'chain',
   // 지진 (7)
   financial_crisis: 'quake', subprime_2007: 'quake', bear_stearns_funds_2007: 'quake', svb_collapse: 'quake',
   card_crisis: 'quake', pf_credit_crunch: 'quake', tohoku_quake: 'quake',

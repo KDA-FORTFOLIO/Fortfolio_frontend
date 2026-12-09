@@ -432,7 +432,7 @@ html:not([data-webview]) .ff-phone:has(.ses,.tst,.shop,.shopsheet,.ff-market-sta
 }
 .attack-card-button .attack-card-skin,.attack-card-button .holder{display:block;height:100%}
 .attack-card-button .card{height:100%}
-.attack-card-button .info strong,.battle-preview-return .info strong{font-size:8.5px;font-weight:750}
+.attack-card-button .info strong,.battle-preview-return .info strong{font-weight:750}
 .battle-hand-row .attack-card-button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .battle-preview-host{
  position:absolute;inset:0;pointer-events:none;
