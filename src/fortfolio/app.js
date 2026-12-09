@@ -5,7 +5,7 @@ import { attackServerResult, learningHoldings, learningResult, practicePlay, pra
 import { exampleHoldings } from './street/sample.js';
 import { LEVEL_KRW, ZONES, levelFor } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
-import { ApiError, getSubquests, openSubquestBox, getTierBoxes, openTierBox, attackQuest, playQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getDuels, getDuel, requestDuel, acceptDuel, dropDuel, duelAttack, duelRematch, forfeitDuel, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
+import { ApiError, getSubquests, openSubquestBox, getTierBoxes, openTierBox, attackQuest, playQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getDuels, getDuel, requestDuel, acceptDuel, dropDuel, duelAttack, duelPlay, duelRematch, forfeitDuel, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
 import { disablePush, enablePush, pushEnabled, pushPermission, signOut } from '../push';
 import { serverCardKey } from './battle/art';
 import { animatePreviewUse, previewCard, previewCardPlaying, previewFace, snapshotPreviewHand, syncPreviewSelection } from './battle/card-preview.js';
@@ -1868,7 +1868,7 @@ async function duelVillage(z,owner){
 // 마을을 바꿀 때마다 장면 id를 새로 받아서 피해를 지운 마을이 다시 그려져요.
 function showDuelVillage(z,owner){
  const village=z.villages[owner];
- Object.assign(z,village,{s:{...village.s,id:'duel'+(++battleSession)},street:undefined,picked:[],plays:[],sel:null,portfolio:false});
+ Object.assign(z,village,{s:{...village.s,id:'duel'+(++battleSession)},street:undefined,picked:[],plays:[],watched:0,sel:null,portfolio:false});
 }
 // 지금 대전 상태에 맞는 마을·단계로 맞춰요. 끝났으면 결과 팝업에서 두 공격의 마을을 함께 써요.
 async function duelStage(z){
@@ -1896,7 +1896,7 @@ async function openDuel(id){
  let error='';
  try{
   const [d]=await Promise.all([getDuel(id),loadCards()]);
-  const z={duel:d,villages:{},round:d.round,seen:d.attacks.length,picked:[],plays:[],sel:null};
+  const z={duel:d,villages:{},round:d.round,seen:d.attacks.length,watched:0,picked:[],plays:[],sel:null};
   await duelStage(z);
   await covered;
   leaveRaid(raid);
@@ -1912,9 +1912,8 @@ async function openDuel(id){
   else if(error)toast(error);
  }
 }
-// 상대가 낸 카드 세 장을 내 마을에 차례로 보여 줘요.
-async function replayDuelAttack(z,attack){
- const steps=attackServerResult(z.s,z.holdings,attack).steps;
+// 상대 카드의 피해를 내 마을에 한 장씩 보여 줘요. step은 그 장까지 쌓인 피해예요.
+async function animateDuelSteps(z,steps){
  for(const step of steps){
   await mountedStreet?.ready;
   const mount=mountedStreet;
@@ -1932,7 +1931,7 @@ async function replayDuelAttack(z,attack){
 async function applyDuel(z,d){
  const before=z.duel;
  z.duel=d;
- if(d.round!==z.round){z.round=d.round;z.seen=0;z.tab=0}
+ if(d.round!==z.round){z.round=d.round;z.seen=0;z.tab=0;z.watched=0}
  const fresh=d.attacks.slice(z.seen).find(a=>a.attacker_id!==nickname);
  z.seen=d.attacks.length;
  if(fresh){
@@ -1941,14 +1940,35 @@ async function applyDuel(z,d){
   if(z.villages[nickname]){
    if(z.owner!==nickname)showDuelVillage(z,nickname);
    z.phase='replay';draw();
-   await replayDuelAttack(z,fresh);
+   // 이미 한 장씩 본 카드는 건너뛰고, 공격으로 확정된 나머지 장만 보여 줘요.
+   await animateDuelSteps(z,attackServerResult(z.s,z.holdings,fresh).steps.slice(z.watched));
+   z.watched=0;z.plays=[];
    if(raid!==z)return;
    await new Promise(done=>setTimeout(done,700));
    if(raid!==z)return;
   }
  }
+ // 상대 차례: 상대가 카드를 낼 때마다(played) 그 장의 피해를 바로 내 마을에 보여 줘요.
+ const live=!fresh&&d.status==='playing'&&d.round===z.round&&d.turn!==nickname?d.played??[]:[];
+ let watched=false;
+ if(live.length!==z.watched&&await duelVillage(z,nickname).then(()=>true,()=>false)){
+  if(raid!==z)return;
+  if(z.owner!==nickname)showDuelVillage(z,nickname);
+  if(live.length<z.watched){mountedStreet?.resetDamage();z.plays=[];z.watched=0}   // 상대가 처음부터 다시 냈어요
+  z.phase='replay';draw();
+  for(const code of live.slice(z.watched)){
+   const result=await stressTest(code,z.positions).catch(()=>null);
+   if(raid!==z)return;
+   if(!result)break;   // 다음 확인 때 다시 해요
+   z.plays.push(serverPlay(code,result));
+   await animateDuelSteps(z,[stack(z.holdings,z.plays).at(-1)]);
+   if(raid!==z)return;
+   z.watched++;
+  }
+  z.phase='watch';watched=true;
+ }
  const same=['status','round','turn','challenger_rematch','opponent_rematch'].every(key=>before[key]===d[key]);
- if(same&&!fresh&&z.phase!=='replay')return;
+ if(same&&!fresh&&z.phase!=='replay'){if(watched&&R.s==='battle')draw();return}
  try{await duelStage(z)}catch{z.phase=d.status==='playing'||d.status==='pending'?'gone':'end'}
  if(raid!==z||R.s!=='battle')return;
  draw();
@@ -2250,6 +2270,8 @@ async function playRaid(flight=Promise.resolve(true)){
   }else{
    const play=records?serverPlay(card,(z.preview?.card===card?await z.preview.result:null)??await stressTest(card,z.positions),serverCards?.find(c=>c.code===card)?.context?.kospi_change_pct):practicePlay(z.s,card,z.holdings,z.picked.length);
    z.plays.push(play);
+   // 대전에서는 첫째·둘째 장을 낼 때마다 서버에 알려서 상대 화면에도 바로 같은 연출이 나와요.
+   if(z.duel)void duelPlay(z.duel.id,card,z.picked.length).catch(()=>{});
    step=stack(z.holdings,z.plays).at(-1);
    if(final){
     z.result=practiceRaidResult(z.s,[...z.picked,card],z.holdings);

@@ -367,6 +367,8 @@ export interface Duel extends DuelSummary {
   challenger_rematch: boolean | null
   opponent_rematch: boolean | null
   my_cards: GameCard[]
+  // 지금 차례 사람이 이번 차례에 /play로 낸 카드(0~2장). 상대 화면은 이걸로 한 장씩 연출해요.
+  played: string[]
   // 이번 판 공격, 선공 것 먼저
   attacks: (AttackResult & { attacker_id: string })[]
 }
@@ -379,6 +381,9 @@ export const acceptDuel = (id: string) => api<Duel>(duelPath(id) + '/accept', { 
 export const dropDuel = (id: string) => api<void>(duelPath(id), { method: 'DELETE' })
 export const duelAttack = (id: string, card_codes: string[]) =>
   api<Duel>(duelPath(id) + '/attack', { method: 'POST', body: JSON.stringify({ card_codes }) })
+// 첫째·둘째 장을 낼 때마다 알려요(정산 없음). order는 그 앞에 낸 장 수예요. 셋째 장은 duelAttack으로 세 장을 함께 보내요.
+export const duelPlay = (id: string, card_code: string, order: number) =>
+  api<Duel>(duelPath(id) + '/play', { method: 'POST', body: JSON.stringify({ card_code, order }) })
 export const duelRematch = (id: string, again: boolean) =>
   api<Duel>(duelPath(id) + '/rematch', { method: 'POST', body: JSON.stringify({ again }) })
 export const forfeitDuel = (id: string) => api<Duel>(duelPath(id) + '/forfeit', { method: 'POST' })
