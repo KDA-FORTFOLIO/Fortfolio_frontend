@@ -252,7 +252,7 @@ function AssetSheet({ view }: { view: HomeView }) {
               <strong className={cl(profit ?? 0)}>{profit == null ? '—' : swon(profit)}</strong>
             </div>
             <div>
-              <small>일간 수익률</small>
+              <small>수익률</small>
               <strong className={cl(profitRate ?? 0)}>{profitRate == null ? '—' : sg(profitRate)}</strong>
             </div>
           </div>
@@ -286,7 +286,7 @@ function AssetSheet({ view }: { view: HomeView }) {
                       : <span className="nm"><span>{holding.name}</span><small className="qty-tag">{holding.qty.toLocaleString()}주</small></span>}
                     <span className="amt num"><small>합계</small>{won(holding.value)}</span>
                     <span className="unit num">1주 <b>{won(holding.price)}</b></span>
-                    <span className={`ret num ${cl(holding.rate ?? 0)}`} aria-label={holding.rate == null ? '일간 수익률 확인 중' : `일간 수익률 ${sg(holding.rate)}`}>{holding.rate == null ? '—' : sg(holding.rate)}</span>
+                    <span className={`ret num ${cl(holding.rate ?? 0)}`} aria-label={holding.rate == null ? '수익률 확인 중' : `평균 매수가 대비 수익률 ${sg(holding.rate)}`}>{holding.rate == null ? '—' : sg(holding.rate)}</span>
                     <span className="meta">{holding.sector} · 비중 <b>{`${holding.weight}%`}</b></span>
                     <span className="cells">
                       {Array.from({ length: 16 }, (_, index) => (

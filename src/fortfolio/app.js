@@ -325,8 +325,8 @@ const valueOf=(k,h)=>live.has(k)?h.q*S.px[k]:h.v??h.q*S.px[k];
 const held=()=>Object.entries(S.hold).map(([k,h])=>({k,n:STOCKS[k][0],s:STOCKS[k][1],q:h.q,a:h.a,p:valueOf(k,h)/h.q,v:valueOf(k,h)})).sort((a,b)=>b.v-a.v);
 const exampleRate=()=>{const base=S.hold.gk?.a??(connectedAccount?S.px.gk:STOCKS.gk[2]);return base>0?(S.px.gk/base-1)*100:0};
 const bld=()=>held().reduce((a,h)=>a+h.v,0),tot=()=>bld()+S.cash;
-// 전일 종가 대비 등락률(%). 튜토리얼의 굳건주식은 산 값과 비교해요.
-const dayRate=k=>k==='gk'?exampleRate():priceReady(k)&&!noRate.has(k)?STOCKS[k][3]:null;
+// 보유 종목 수익률은 평균 매수가 기준이에요. 전일 종가 기준이면 산 직후에도 그날 등락만큼 손익이 생겨 보여요.
+const buyRate=k=>{if(k==='gk')return exampleRate();const h=S.hold[k],r=h?.a>0?(valueOf(k,h)/(h.q*h.a)-1)*100:NaN;return Number.isFinite(r)?r:null};
 const TIERS=['브론즈','실버','골드','플래티넘','다이아몬드','영웅'],TCUT=[0,10500000,13000000,17000000,25000000,50000000]; // 임시 구간
 // 가장 높은 티어는 영웅이에요. 서버는 master로 보내요.
 const TIER_NAMES={bronze:'브론즈',silver:'실버',gold:'골드',platinum:'플래티넘',diamond:'다이아몬드',hero:'영웅',master:'영웅'};
@@ -413,11 +413,11 @@ const homeScreen = () => {
  const buildingValue = bld();
  const rows = holdings.map((holding, i) => ({
   code: holding.k, name: holding.n, sector: SEC[holding.s], color: secColor(holding.s), qty: holding.q,
-  price: holding.p, value: holding.v, rate: dayRate(holding.k), weight: weights[i],
+  price: holding.p, value: holding.v, rate: buyRate(holding.k), cost: holding.q * holding.a, weight: weights[i],
  }));
- // 오늘 손익: 지금 가진 주식이 전일 종가에서 움직인 만큼이에요. 시세를 아직 못 받은 종목은 빼요.
+ // 평가손익: 평가금액 - 매수금액(수량 × 평균 매수가). 평가금액을 모르는 종목은 빼요.
  const priced = rows.filter(row => row.rate != null);
- const before = priced.reduce((sum, row) => sum + row.value / (1 + row.rate / 100), 0);
+ const before = priced.reduce((sum, row) => sum + row.cost, 0);
  const profit = priced.reduce((sum, row) => sum + row.value, 0) - before;
  return {
   open,
