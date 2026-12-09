@@ -75,6 +75,9 @@ try {
 delete S.scope;
 // 저장된 실제 가격에 맞는 등락률도 함께 불러와요. 없으면 첫 시세가 올 때까지 예시 등락률이 붙어요.
 // 산 종목은 다시 열어도 보이게 DB 종목의 이름·업종을 저장해 둬요.
+// ETF를 게임에서 뺐어요. 예전 저장에 남은 ETF(KODEX 200·고배당, DB에서 산 ETF)는 산 값만큼 현금으로 돌려주고 지워요.
+for(const c in S.meta)if(S.meta[c]?.[1]==='etf')delete S.meta[c];
+for(const c of Object.keys(S.hold))if(c==='k2'||c==='kd'||(!STOCKS[c]&&!S.meta?.[c])){const h=S.hold[c];S.cash+=Math.round((h?.q??0)*(h?.a??0))||0;delete S.hold[c]}
 for(const c in S.meta)STOCKS[c]??=[...S.meta[c],S.px[c]??NaN,0,c];
 for(const c in S.rt)if(STOCKS[c])STOCKS[c][3]=S.rt[c];
 const save=()=>{try{
