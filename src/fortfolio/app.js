@@ -797,7 +797,8 @@ function demoPoints(c,period,price){
  return Array.from({length:n},(_,i)=>({price:price*(1+amp*(Math.sin(i*.31+seed)+.5*Math.sin(i*.83+seed*2))*(n-1-i)/n)}));
 }
 function chart(c){
- const demo=!connectedAccount,period=periodNow(),interval=period==='d'?'minute':'day';
+ // 굳건주식(튜토리얼 연습 종목)은 시세 기록이 없어서 실제 계정에서도 예시 선을 그려요.
+ const demo=!connectedAccount||c==='gk',period=periodNow(),interval=period==='d'?'minute':'day';
  if(!demo)loadChart(c,interval);
  const stored=charts[c+':'+interval];
  let points=demo?(S.px[c]>0?demoPoints(c,period,S.px[c]):[]):stored?.points;
@@ -2309,11 +2310,13 @@ const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-0xAC00;return w+(c>=0&&c<1
 const lessonOf=z=>z&&S.tut==null&&!z.server&&!z.quest?z.s?.lesson??null:null;
 const learnHint=z=>lessonOf(z)&&z.phase==='pick'?(z.sel?'<p class="learn-hint up" role="status">카드를 클릭하거나 돌려서 카드 뒷면을 확인해보세요</p>':'<p class="learn-hint" role="status">이 마을에 가장 크게 영향을 줄 카드를 골라보세요</p>'):'';
 let lessonRun=0;
-// 카드를 들어 올리면 안내를 HUD 바로 아래로 옮기고, 카드가 그 아래 자리에 맞춰요.
+// 카드를 들어 올리면 안내를 HUD(위 패널과 '후퇴하기' 버튼) 바로 아래로 옮기고, 카드가 그 아래 자리에 맞춰요.
 function placeHint(){
  const h=$('.learn-hint.up');if(!h)return 0;
- const hud=$('.ff-raid-hud')?.querySelector('.ff-raid-panel')??$('.ff-raid-hud'),parent=h.offsetParent;
- if(hud&&parent){const zoom=parent.getBoundingClientRect().width/(parent.offsetWidth||1)||1;h.style.setProperty('--h-top',`${(hud.getBoundingClientRect().bottom-parent.getBoundingClientRect().top)/zoom+8}px`)}
+ const hud=$('.ff-raid-hud'),parent=h.offsetParent;
+ const parts=hud?[...hud.querySelectorAll(':scope>.ff-raid-panel,:scope>.raid-return,.ff-adv-tools')].filter(el=>el.offsetHeight):[];
+ const bottom=parts.length?Math.max(...parts.map(el=>el.getBoundingClientRect().bottom)):hud?.getBoundingClientRect().bottom;
+ if(bottom!=null&&parent){const zoom=parent.getBoundingClientRect().width/(parent.offsetWidth||1)||1;h.style.setProperty('--h-top',`${(bottom-parent.getBoundingClientRect().top)/zoom+10}px`)}
  return h.offsetHeight+12;
 }
 function lessonPop(z){
@@ -2495,7 +2498,7 @@ const TUT=[
 ['ses','.raid-result .raid-cmp','위기는 모든 마을에 와요. 회색은 시장 평균(국내 전 종목 평균)만큼 함께 맞은 피해예요. <b>시장 평균보다 더 떨어뜨린 주황(약점)이 있으면 별 하나</b>를 받아요. 전투에서는 카드 세 장으로 별을 3개까지 모아요.','cheer',1,'below'],
 ['ses','[data-a="finish"]','결과를 확인했으면 끝내기를 눌러요.','explain'],
 ['ses','button[data-a="prac"]','모험에서 받은 보상은 내 마을의 현금이 돼요.','cheer'],
-['home','.ff-vt[data-k="gk"]','연습을 마쳤으니 굳건주식을 팔아 볼까요? 내 마을에서 건물을 누르면 보유 종목을 볼 수 있어요.','surprise',0,'','.ff-sheet'],
+['home','.ff-vt[data-k="gk"]','모험을 갔다 온 사이 내 종목이 <span style="white-space:nowrap"><b>10%</b>나</span> 올랐어요! 수익을 내 볼까요? 건물을 누르면 보유 종목을 볼 수 있어요.','surprise',0,'','.ff-sheet'],
 ['stock','[data-a="order:sell"]','보유한 주식을 팔아 현금으로 바꾸는 게 매도예요.','point'],
 ['stock','[data-a="fill"]','이 종목을 전부 팔면 내 마을에서 건물이 사라져요.','explain',0,'soft'],
 ['home','.ff-sheet-toggle','현금과 건물의 평가금액을 합치면 총자산이에요. 총자산이 늘면 티어를 올릴 수 있어요.','proud',1],
@@ -2521,10 +2524,10 @@ function currentGuide(){
  return TUT[S.tut];
 }
 V.recap=()=>dialog('마을이 크는 법','',`<div class="loop">${[
- ['store','상점에서 사요','주식을 사면 종목에 해당하는 건물이 생겨요. 보유 주식은 마을에서 팔 수 있어요.'],
- ['build','건물을 키워요','보유 수량과 키움 시세가 평가금액을 정해요. 평가금액에 따라 건물 외관도 바뀌어요.'],
- ['learn','모험과 전투에서 카드를 써요','카드를 뒤집어 효과를 읽고 위로 밀어요. 마을이 시장 평균보다 더 떨어지면(약점) 카드 한 장마다 별 하나를 받아요.'],
- ['crown','총자산을 키워요','건물 평가금액과 현금을 합쳐 티어를 정해요.'],
+ ['store','주식을 사요','종목 하나가 건물 한 채가 돼요.'],
+ ['build','건물이 커져요','평가금액이 늘면 건물도 커져요.'],
+ ['learn','카드로 싸워요','시장보다 더 떨어뜨리면 별을 받아요.'],
+ ['crown','티어를 올려요','건물과 현금을 합친 총자산으로 정해요.'],
  ].map(([icon,title,body])=>`<div><i>${ic(I[icon])}</i><span><b>${title}</b><small>${body}</small></span></div>`).join('')}</div>`,btn('알겠어요','recapok'));
 function tutNext(){S.tut++;const t=TUT[S.tut];if(t&&t[0]!==R.s)R={s:t[0]};save();draw()}
 // 새로고침해도 튜토리얼은 하던 단계에서 이어간다
@@ -2572,7 +2575,7 @@ function coach(){
   if(orderPending||tutorialError)return;
  }
  if(!guidedServer()&&S.tut!=null&&TUT[S.tut]?.[0]!=='recap')ph.insertAdjacentHTML('beforeend','<button type="button" class="tutorial-skip" data-a="skipTutorial">건너뛰기</button>');
- if(!t||t[0]!==R.s||(R.s==='ses'&&ses?.phase==='processing'))return;
+ if(!t||t[0]!==R.s||(R.s==='ses'&&ses?.phase==='processing')||(R.s==='home'&&constructing))return;
  ph.querySelectorAll('.tut-lit').forEach(el=>el.classList.remove('tut-lit'));
  if(t[6])ph.querySelectorAll(t[6]).forEach(el=>el.classList.add('tut-lit'));
  ph.insertAdjacentHTML('beforeend',`<div aria-hidden="true" class="spot${t[4]?'':' do'}${t[5]?.includes('soft')?' soft':''}${t[0]==='recap'?' lite':''} none"></div>`);
@@ -2841,6 +2844,7 @@ function toast(a,b='',nearVillage=false){
 // 모험을 하나 깰 때마다 시세가 조금 움직인다(시제품)
 function tick(){const k=Object.keys(S.done).length;BASE.forEach((c,i)=>{if(c==='gk'||live.has(c))return;const m=((i*7+k*5)%9-3.4)/100;S.px[c]=Math.max(100,Math.round(S.px[c]*(1+m)/100)*100)})}
 let quietHomeProgress=false;
+let constructing=null;   // 처음 산 종목의 건물이 지어지는 동안(그동안 튜토리얼 말풍선을 미뤄요)
 // ── 퀘스트(subquests.js): 단계마다 퀘스트 5개를 모두 깨면 그 단계의 상자를 받아요. 진행은 S.sq에 저장해요.
 const subqCtx=()=>({
  stages:STAGES,total:account?.total??tot(),
@@ -3218,7 +3222,13 @@ finishOrder:()=>{
  quietHomeProgress=true;
  nav({s:'home'});
  // 처음 산 종목은 마을의 그 자리에서 건물이 지어지는 모습을 보여 줘요.
- if(built&&R.s==='home')mountedStreet?.construct(built);
+ // 튜토리얼은 이 클릭 뒤에 화면을 한 번 더 그려서(마을을 새로 붙여요) 그다음에 짓기 시작해요.
+ // 건물이 다 지어진 뒤에 다음 안내('종목 하나가 건물 한 채예요')를 띄워요.
+ if(built&&R.s==='home'){
+  const building=constructing=pause(0)
+   .then(()=>R.s==='home'&&mountedStreet?Promise.race([mountedStreet.construct(built),pause(6000)]):null).catch(()=>{});
+  building.then(()=>{if(constructing!==building)return;constructing=null;if(R.s==='home')coach()});
+ }
  $('.acts [data-a="go:trade"]')?.focus({preventScroll:true});
 },
 qty:v=>{
@@ -3442,6 +3452,7 @@ document.addEventListener('click',e=>{if(traveling)return;const j=e.target.close
  if(inStreet&&['ses','battle'].includes(R.s)&&!e.target.closest('[data-a]')&&cancelRaisedCard())return;
  const step=currentGuide(),t=R.s===step?.[0]?step:null;
  if(R.s==='ses'&&S.tut!=null&&ses?.phase==='processing')return;
+ if(R.s==='home'&&S.tut!=null&&constructing)return;   // 건물이 다 지어진 뒤에 안내를 넘겨요
  if(t){
   if(t[4]){tutNext();return}
   const el=$('#app').querySelector(t[1]);

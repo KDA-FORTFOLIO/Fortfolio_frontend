@@ -141,14 +141,37 @@ export function openRewardChest({ rank, onOpen, onClose }) {
     if (appear) appear.finished.then(focusConfirm, focusConfirm);
     else requestAnimationFrame(focusConfirm);
   };
-  const begin = () => {
+  // 상자를 누르면 덜컹, 덜컹, 덜커덩: 세 번 흔들릴 때마다 조금씩 세게 흔들리다가 열려요.
+  const shake = async () => {
+    const assembly = dialog.querySelector('.chest-assembly');
+    dialog.setAttribute('data-shaking', '');
+    for (const power of [1, 1.45, 2]) {
+      if (!dialog.open) return;
+      sfx('chestShake', power);
+      const tilt = deg => `rotate(${(deg * power).toFixed(2)}deg)`;
+      const lift = `translateY(${(-1.5 * power).toFixed(2)}%)`;
+      await assembly.animate([
+        { transform: 'none' },
+        { transform: `${lift} ${tilt(-5)}`, offset: .16 },
+        { transform: `${lift} ${tilt(5)}`, offset: .36 },
+        { transform: tilt(-3.5), offset: .56 },
+        { transform: tilt(2), offset: .76 },
+        { transform: 'none' },
+      ], { duration: 340 + power * 40, easing: 'ease-out' }).finished.catch(() => {});
+      await new Promise(done => setTimeout(done, power < 2 ? 260 : 140));
+    }
+    dialog.removeAttribute('data-shaking');
+  };
+  const begin = async () => {
     opened = true;
-    sfx('chestOpen');
     onOpen?.();
-    dialog.setAttribute('data-opening', '');
     chest.disabled = true;
     heading.textContent = '상자를 여는 중이에요';
     heading.focus();
+    if (!motion.matches) await shake();
+    if (!dialog.open) return;
+    sfx('chestOpen');
+    dialog.setAttribute('data-opening', '');
     const art = dialog.querySelector('.chest-art');
     const hinge = art.getAnimations().find(animation => animation.animationName === 'castle-open');
     if (hinge) {

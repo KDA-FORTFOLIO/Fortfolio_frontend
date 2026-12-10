@@ -2489,7 +2489,8 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     const visibleHeight = height - top - bottom;
     // Keep the zoom fixed as the target changes level so the other buildings keep their size.
     const zoom = Math.min(visibleHeight / ((h + 36) * scale), width / (220 * scale));
-    framing = {zoom, x: W / 2 - centerX * zoom, y: (top + visibleHeight / 2 - fitted.y) / scale - centerY * zoom};
+    // 건물(팔면 빈 필지)이 주문 창 바로 위, '주문 후' 이름표 위에 오도록 아래쪽에 맞춰요.
+    framing = {zoom, x: W / 2 - centerX * zoom, y: (top + visibleHeight - 6 - fitted.y) / scale - (centerY + h / 2) * zoom};
   } else if (town) {
     // 광장은 좌우 한가운데 두고, 보유 구역과 건물이 화면을 채울 만큼 가까이 봐요. 건물 없는 들판은 잘려도 돼요.
     const [hubX, hubY] = P(HUB.u, HUB.v);

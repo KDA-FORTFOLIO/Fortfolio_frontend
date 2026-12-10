@@ -32,6 +32,8 @@ const valueFor = (stock, map) => {
 };
 const MIN_PIXEL_RATIO = 1.7;
 const artImage = Object.assign(new Image(), {src: atlas});        // 무너짐 연출이 건물 한 채를 옮겨 그릴 때 써요
+const houseImage = Object.assign(new Image(), {src: tutorialHouse}); // 튜토리얼 집(굳건주식)이 지어지는 연출에 써요
+const HOUSE_GROUND = [194 / 388, 198 / 295];                         // 집 그림(388×295)에서 땅에 닿는 점(scene.js HOUSE.ax·ay)
 const MAX_CANVAS_EDGE = 2200;
 
 /** @param {{holdings: {id:string,name:string,sector:string,value:number,change?:number,level?:number}[], cash:number, interactive?:boolean, seats?:string[], layout?:string, tutorial?:boolean, preview?:{id:string,name:string,sector:string,value:number}}} input */
@@ -162,6 +164,18 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       if (frame.clientWidth !== current?.fitted.width || frame.clientHeight !== current?.fitted.height) layoutDistrict();
     });
     observer.observe(root);
+    // 주문 화면: 주문 창(차트 등)이 나중에 커지면 '주문 후' 이름표가 올라가요. 그때 건물을 이름표 위로 다시 맞춰요.
+    const cover = layout === 'product-preview' && root.closest('.ff-stage')?.querySelector('.ff-order-preview-label');
+    if (cover) {
+      let coverTop = cover.offsetTop;
+      const follow = new ResizeObserver(() => {
+        if (!cover.isConnected || cover.offsetTop === coverTop) return;
+        coverTop = cover.offsetTop;
+        layoutDistrict();
+      });
+      for (const part of cover.parentElement.children) follow.observe(part);
+      signal.addEventListener('abort', () => follow.disconnect(), {once: true});
+    }
     window.addEventListener('resize', scheduleCanvasPaint, {signal});
     signal.addEventListener('abort', () => {
       observer.disconnect();
@@ -344,8 +358,8 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     // ── 무너짐: 건물 그림은 모두 캔버스 한 장에 그려져 있어서, 맞은 건물의 '지금 모습'을 그 자리에 잠깐 덧그려 두고
     //    아래 캔버스는 바로 새 파손 그림으로 바꿔요. 덧그린 건물이 번쩍·움찔한 뒤 흔들리며 주저앉아 사라지면 무너진 건물이 드러나요.
     //    흙먼지가 밑동에서 피어올라 바뀌는 순간을 가려 줘요.
-    function buildingCopy(stock) {
-      if (stock.house) return null;                                    // 튜토리얼 집은 아틀라스 칸이 아니라서 건너뛰어요
+    function buildingCopy(stock, {house = false} = {}) {
+      if (stock.house) return house ? houseCopy(stock) : null;        // 튜토리얼 집은 아틀라스 칸이 아니라서 무너짐에서는 건너뛰어요
       const {cellW, cellH, anchorX, anchorY} = scene.ATLAS, {sx, sy, sw, sh} = stock.sprite;
       const kx = stock.width / sw, ky = stock.height / sh, ox = sx % cellW, oy = sy % cellH;
       const frameArt = scene.damageFrame(stock)?.image;                // 이미 파손된 건물은 그 파손 그림에서 시작해요
@@ -361,6 +375,18 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       Object.assign(copy.style, {left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`,
         transformOrigin: `${anchorX / cellW * 100}% ${anchorY / cellH * 100}%`});
       return {copy, box, ground: [box.left + anchorX / cellW * box.width, box.top + anchorY / cellH * box.height]};
+    }
+    // 튜토리얼 집은 그림 한 장이라 그 자리(스프라이트 칸)에 그대로 옮겨 그려요.
+    function houseCopy(stock) {
+      if (!houseImage.naturalWidth) return null;
+      const box = {left: stock.left, top: stock.top, width: stock.width, height: stock.height};
+      const copy = document.createElement('canvas'), ratio = Math.min(3, (window.devicePixelRatio || 1) * 1.5);
+      copy.width = Math.max(1, Math.round(box.width * ratio));
+      copy.height = Math.max(1, Math.round(box.height * ratio));
+      copy.getContext('2d').drawImage(houseImage, 0, 0, copy.width, copy.height);
+      Object.assign(copy.style, {left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`,
+        transformOrigin: `${HOUSE_GROUND[0] * 100}% ${HOUSE_GROUND[1] * 100}%`});
+      return {copy, box, ground: [box.left + HOUSE_GROUND[0] * box.width, box.top + HOUSE_GROUND[1] * box.height]};
     }
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const rnd = (a, b) => a + Math.random() * (b - a);
@@ -460,9 +486,10 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       await ready;
       if (!current || signal.aborted || still.matches) return;
       const stock = current.sprites.find(sprite => sprite.id === id);
-      if (!stock || stock.house || stock.building) return;
-      if (!artImage.naturalWidth) await artImage.decode().catch(() => {});
-      const made = buildingCopy(stock);
+      if (!stock || stock.building) return;
+      const art = stock.house ? houseImage : artImage;
+      if (!art.naturalWidth) await art.decode().catch(() => {});
+      const made = buildingCopy(stock, {house: true});
       if (!made || signal.aborted) return;
       const {copy, box, ground} = made;
       const repaint = () => { ++generation; scene.paintReady(canvas, current, selectedId ? {buildingId: selectedId} : undefined); };

@@ -268,12 +268,15 @@ const SFX = {
     jingle({ at: 0.42, dur: 0.22, gain: 0.3, tail: 6, pitch: 1.04 });
   },
 
-  // 보상 상자 열기(reward-chest 연출에 맞춘 시간): 덜컹덜컹 흔들리고 → 걸쇠 '철컥' → 뚜껑이 '휘익-펑' → '따라라랑' 반짝
-  chestOpen() {
-    [0, 0.11, 0.21].forEach((at, i) => {
-      tone({ at, type: 'triangle', freq: 210 + i * 28, to: 115, gain: 0.24, release: 0.07 });
-      noise({ at, type: 'bandpass', freq: 800, q: 2, gain: 0.18, release: 0.04 });
+  // 보상 상자 흔들기(열기 전 세 번): '덜컹'. power(1~2)가 클수록 세고 낮게 울려요
+  chestShake(power = 1) {
+    [0, 0.09].forEach((at, i) => {
+      tone({ at, type: 'triangle', freq: (230 - power * 25) + i * 24, to: 110, gain: 0.16 + power * 0.05, release: 0.07 });
+      noise({ at, type: 'bandpass', freq: 800, q: 2, gain: 0.12 + power * 0.04, release: 0.04 });
     });
+  },
+  // 보상 상자 열기(reward-chest 연출에 맞춘 시간): 걸쇠 '철컥' → 뚜껑이 '휘익-펑' → '따라라랑' 반짝
+  chestOpen() {
     noise({ at: 0.31, type: 'bandpass', freq: 2200, q: 2.5, gain: 0.32, release: 0.025 });
     metal({ at: 0.34, base: 1350, ratios: [1, 2.31, 3.86], gain: 0.1, release: 0.16 });
     noise({ at: 0.37, type: 'bandpass', freq: 450, to: 3600, q: 1.2, gain: 0.26, attack: 0.18, release: 0.22 });

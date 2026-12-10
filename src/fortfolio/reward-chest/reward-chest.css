@@ -43,7 +43,7 @@
   position: absolute; inset: auto 0 12%; pointer-events: none;
   color: #fff; font-size: 15px; font-weight: 750; line-height: 1.5;
 }
-#ff-unboxing[data-opening] .unbox-hint { visibility: hidden; }
+#ff-unboxing:is([data-opening], [data-shaking]) .unbox-hint { visibility: hidden; }
 .unbox-light, .unbox-beam { position: absolute; pointer-events: none; opacity: 0; }
 .unbox-light {
   left: 51%; top: 51%; width: min(100%, 590px); aspect-ratio: 1; translate: -50% -50%;
@@ -75,9 +75,9 @@
 #ff-unboxing[data-loading] :is(.unbox-chest, .unbox-hint), #ff-unboxing[data-failed] .unbox-hint { display: none; }
 #ff-unboxing[data-failed] .unbox-chest { cursor: default; }
 
-/* 열기: 상자를 누르면 좌우로 흔들리고 가볍게 튀며, 뒤쪽 경첩을 따라 뚜껑이 열려요. */
+/* 열기: 세 번 흔들린 뒤(index.js) 가볍게 움츠렸다 튀며, 뒤쪽 경첩을 따라 뚜껑이 열려요. */
 #ff-unboxing[open]:not(.instant) .unbox-chest { animation: chest-pop 440ms var(--reward-ease) both; }
-#ff-unboxing[data-opening]:not(.instant) .chest-assembly { transform-origin: 50% 77%; animation: castle-jolt 645ms var(--reward-ease) both; }
+#ff-unboxing[data-opening]:not(.instant) .chest-assembly { transform-origin: 50% 77%; animation: castle-hop 645ms var(--reward-ease) both; }
 .chest-art { --lid: 0; --latch: 0; }
 #ff-unboxing[data-opening]:not(.instant) .chest-art { animation: castle-open 660ms linear 165ms both; }
 #ff-unboxing[data-opening]:not(.instant) .unbox-light { animation: glow-burst 940ms var(--reward-ease) var(--open-delay) both; }
@@ -119,12 +119,9 @@
   66% { opacity: 1; transform: translateY(-3%) scale(1.055); }
   100% { transform: none; }
 }
-@keyframes castle-jolt {
+@keyframes castle-hop {
   0%, 100% { transform: none; }
-  13% { transform: translateX(-2%) rotate(-7deg) scaleY(.98); }
-  27% { transform: translateX(3%) translateY(-3%) rotate(7deg); }
-  40% { transform: translateX(-1%) rotate(-5deg); }
-  52% { transform: scale(1.045, .91); }
+  40% { transform: scale(1.045, .91); }
   70% { transform: translateY(-11%) rotate(2deg) scale(.98, 1.045); }
   88% { transform: translateY(1%) scale(1.025, .955); }
 }
