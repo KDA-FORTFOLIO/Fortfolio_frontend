@@ -1521,10 +1521,10 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .duel-pip :is(.vtag,.vtraffic){display:none}
 .ff .duel-pip figcaption{position:absolute;inset:auto 0 0;padding:3px 6px;background:linear-gradient(transparent,rgb(15 22 45 / 70%));color:#fff;font-size:11px;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* While the other player attacks, the small window drops to the bottom left corner and the status line and buttons move to its right. */
-.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=pick]:not(:has(.battle-hand))):has(.duel-pip){--pip-side:calc(22px + min(28.8%,120px))}
-.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=pick]:not(:has(.battle-hand))) .duel-pip{bottom:max(18px,env(safe-area-inset-bottom))}
-.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=pick]:not(:has(.battle-hand))):has(.duel-pip) .raid-actions.duel-actions{left:var(--pip-side)}
-.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=pick]:not(:has(.battle-hand))):has(.duel-pip) .ff-raid-pending{left:calc(var(--pip-side) + (100% - var(--pip-side) - 14px) / 2);max-width:calc(100% - var(--pip-side) - 14px);border-radius:16px;text-align:center}
+.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=processing],[data-phase=pick]:not(:has(.battle-hand))):has(.duel-pip){--pip-side:calc(22px + min(28.8%,120px))}
+.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=processing],[data-phase=pick]:not(:has(.battle-hand))) .duel-pip{bottom:max(18px,env(safe-area-inset-bottom))}
+.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=processing],[data-phase=pick]:not(:has(.battle-hand))):has(.duel-pip) .raid-actions.duel-actions{left:var(--pip-side)}
+.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=processing],[data-phase=pick]:not(:has(.battle-hand))):has(.duel-pip) .ff-raid-pending{left:calc(var(--pip-side) + (100% - var(--pip-side) - 14px) / 2);max-width:calc(100% - var(--pip-side) - 14px);border-radius:16px;text-align:center}
 .ff .ff-stage[data-phase=replay]:has(.duel-pip) .ff-raid-pending{bottom:max(18px,env(safe-area-inset-bottom))}
 .ff .ff-stage[data-phase=end] .duel-pip{display:none}
 /* When the turn passes, the new main village opens out of the small window's corner and the small window pops in. */
