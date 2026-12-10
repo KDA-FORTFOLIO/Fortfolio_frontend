@@ -3,7 +3,7 @@ import './raid-hud.css'
 
 const CHEVRON_DOWN = 'M6 9l6 6 6-6'
 
-export function renderRaidHud({ title, icon, value, sectors, expanded, portfolio, retreat = '', mode = 'raid', badge = '', extra = '' }) {
+export function renderRaidHud({ title, icon, value, sectors, expanded, portfolio, retreat = '', mode = 'raid', badge = '', extra = '', stars = '' }) {
   const name = esc(title)
   const money = won(value)
   const slices = sectors.map(({ share, color }) =>
@@ -13,8 +13,8 @@ export function renderRaidHud({ title, icon, value, sectors, expanded, portfolio
 
   return `<header class="ff-hud ff-raid-hud" data-mode="${mode}">
     <div class="ff-raid-panel">
-      <div class="ff-raid-summary">
-        <h1 class="ff-hud-title" title="${name}">${icon}<span class="ff-hud-name">${name}</span>${badge ? `<em class="ff-hud-badge">${esc(badge)}</em>` : ''}</h1>
+      <div class="ff-raid-summary${stars ? ' has-stars' : ''}">
+        <h1 class="ff-hud-title" title="${name}">${icon}<span class="ff-hud-name">${name}</span>${badge ? `<em class="ff-hud-badge">${esc(badge)}</em>` : ''}</h1>${stars}
         <p class="ff-raid-total"${money.length > 17 ? ' data-long' : ''}><span>평가금액</span><b>${esc(money)}</b></p>
       </div>
       <div class="ff-raid-mix">

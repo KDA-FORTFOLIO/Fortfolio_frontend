@@ -701,7 +701,45 @@ html:not([data-webview]) #app .attack-card-skin .holder{zoom:calc(1 / var(--card
  background:color-mix(in srgb,var(--panel) 86%,transparent);color:var(--ink-muted);
  font-size:11px;font-weight:750;line-height:1.35;font-variant-numeric:tabular-nums;
 }
-.ff .battle-hand:has([data-lifted-card]) .raid-count{visibility:hidden}
+.ff .battle-hand:has([data-lifted-card]) :is(.raid-count,.raid-gauge){visibility:hidden}
+/* 방금 낸 카드의 별 판정 게이지(2026-12-10): 회색 = 시장 평균만큼, 금색 = 평균을 넘은 약점. 다음 카드를 낼 때까지 남아요(카드를 들어 올린 동안만 숨어요). */
+.ff .battle-hand .raid-count{margin-bottom:6px}
+.ff .battle-hand .raid-gauge{box-sizing:border-box;width:calc(100% - 48px);max-width:300px;margin:0 auto 6px;padding:8px 11px 7px;border-radius:14px;background:rgb(255 255 255 / 96%);box-shadow:0 2px 10px rgb(20 30 50 / 18%);text-align:start}
+.ff .raid-gauge.is-new{animation:rg-in .35s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes rg-in{from{opacity:0;transform:translateY(24px)}}
+.ff .rg-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.ff .rg-card{min-width:0;overflow:hidden;color:var(--ink-muted);font-size:11px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.ff .rg-chip{flex:none;padding:0 6px;border-radius:var(--radius-pill);font-size:10px;font-weight:800;line-height:16px;font-variant-numeric:tabular-nums}
+.ff .raid-gauge.is-hit .rg-chip{background:#fff4cf;color:#8a5a00}.ff .raid-gauge.is-miss .rg-chip{background:#eef0f5;color:var(--ink-muted)}
+.ff .raid-gauge.is-new .rg-chip{animation:rg-pop .35s cubic-bezier(.2,.9,.3,1.6) calc(var(--d1) + var(--d2)) both}
+@keyframes rg-pop{from{opacity:0;transform:scale(.6)}}
+.ff .rg-track{position:relative;height:10px;border-radius:5px;background:#eef0f5}
+.ff .rg-track i{position:absolute;top:0;bottom:0}
+.ff .rg-fill{left:0;width:var(--base);border-radius:5px;background:#aab0c4}
+.ff .raid-gauge.is-hit .rg-fill{border-radius:5px 0 0 5px}
+.ff .rg-over{left:var(--m);width:var(--over);border-radius:0 5px 5px 0;background:#f2b705}
+.ff .raid-gauge.is-new .rg-fill{animation:rg-grow var(--d1) ease-in both}
+.ff .raid-gauge.is-new .rg-over{animation:rg-grow var(--d2) ease-out var(--d1) both}
+@keyframes rg-grow{from{width:0}}
+/* 시장 평균 선: 막대보다 살짝만 긴 가는 선 + 바로 밑 숫자 이름표 */
+.ff .rg-line{position:absolute;top:-2px;bottom:-3px;left:var(--m);width:2px;margin-left:-1px;border-radius:1px;background:#3a4560}
+.ff .rg-foot{position:relative;height:17px;margin-top:5px;color:var(--ink-muted);font-size:10px;font-weight:650;line-height:17px;white-space:nowrap}
+.ff .rg-vil{position:absolute;top:0}.ff .rg-foot.vil-right .rg-vil{right:0}.ff .rg-foot.vil-left .rg-vil{left:0}
+.ff .rg-vil b{color:var(--down);font-weight:800;font-variant-numeric:tabular-nums}
+.ff .rg-tag{position:absolute;top:0;left:clamp(46px,var(--m),calc(100% - 46px));transform:translateX(-50%);padding:0 6px;font-size:10px;border:1px solid #d6dae4;border-radius:var(--radius-pill);background:#fff;color:#4a5573;line-height:15px}
+.ff .rg-tag b{color:#1b2236;font-weight:800;font-variant-numeric:tabular-nums}
+/* 전투 마을 이름 옆 별 칸 */
+.ff .raid-slots{display:inline-flex;flex:none;gap:1px;margin-inline-start:0}
+.ff .raid-slot{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#f1f3ec;transition:background .3s,transform .3s cubic-bezier(.2,.9,.3,1.6)}
+.ff .raid-slot svg,.raid-star-fly svg{width:13px;height:13px;overflow:visible}
+.ff .raid-slot .st-b,.raid-star-fly .st-b{fill:#d7dccf;stroke:#d7dccf;stroke-width:7;stroke-linejoin:round;transform:translateY(2.5px)}
+.ff .raid-slot .st-f{fill:#e8ece2;stroke:#c9d2c2;stroke-width:3.5;stroke-linejoin:round}
+.ff .raid-slot .st-s,.raid-star-fly .st-s{fill:none;stroke:none}
+.ff .raid-slot.on{background:#fff4cf;transform:scale(1.12)}
+.ff .raid-slot.on .st-b,.raid-star-fly .st-b{fill:#c8861b;stroke:#c8861b}
+.ff .raid-slot.on .st-f,.raid-star-fly .st-f{fill:#ffc93c;stroke:#e6a21d;stroke-width:3.5;stroke-linejoin:round}
+.raid-star-fly{position:fixed;left:0;top:0;z-index:50;display:grid;place-items:center;width:28px;height:28px;pointer-events:none}
+.raid-star-fly svg{width:26px;height:26px}
 .ff .raid-actions{position:absolute;z-index:3;inset-inline:14px;bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
 .ff .raid-actions .ff-btn{min-height:56px;font-size:17px}
 /* 전투 정찰: 가운데 큰 전투 버튼, 양옆은 후퇴·다른 마을 동그란 버튼. 색은 홈 버튼과 같고, 입체감은 마을 이름·오른쪽 아이콘처럼 얕게 해요. */
@@ -734,6 +772,14 @@ html:not([data-webview]) #app .attack-card-skin .holder{zoom:calc(1 / var(--card
 /* 전투 결과: 카드 3장. 누르면 그 카드가 준 영향이 펼쳐져요 */
 .ff .raid-result{display:grid;align-content:start;gap:8px;max-height:92%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
 .raid-result::-webkit-scrollbar{display:none}
+/* 결과 창 손잡이: 끌어 내리면 아래로 접혀 마을이 보이고, 누르거나 끌어 올리면 다시 열려요(2026-12-10) */
+.ff .ff-popsheet.raid-result.has-grip::before{display:none}
+.ff .raid-result.has-grip{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.ff .raid-result .sheet-grip{position:sticky;top:-8px;z-index:2;display:block;width:auto;height:24px;margin:-8px -16px -4px;padding:0;border:0;background:inherit;cursor:grab;touch-action:none}
+.ff .raid-result .sheet-grip::after{content:'';display:block;width:42px;height:4px;margin:8px auto 0;border-radius:2px;background:var(--v-side)}
+.ff .raid-result .sheet-grip:focus-visible{outline:2px solid var(--focus);outline-offset:-4px}
+.ff .raid-result.is-peek{transform:translateY(calc(100% - 92px));overflow:hidden;cursor:pointer;touch-action:none}
+.ff .raid-result.is-peek .sheet-grip{cursor:pointer}
 .raid-result .row2{position:sticky;bottom:0;z-index:1;padding:8px 0 14px;background:inherit}
 .raid-result>.mut:last-child{padding-bottom:12px}
 .raid-plays{display:grid;gap:8px;margin:0;padding:0;list-style:none;text-align:left}

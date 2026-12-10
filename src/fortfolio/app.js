@@ -1725,6 +1725,36 @@ function leaveRaid(z){
  void releaseRaid(z.owner,token).catch(()=>{});
 }
 addEventListener('pagehide',()=>leaveRaid(raid));
+// 전투 결과 창은 손잡이를 끌어 내려 마을을 볼 수 있어요(2026-12-10). 내려간 창은 누르거나 끌어 올리면 다시 열려요.
+let sheetDragged=false;
+function setSheetPeek(peek){
+ raid.sheetPeek=peek;
+ const sheet=$('.raid-result.has-grip'),grip=sheet?.querySelector('.sheet-grip');
+ if(!sheet)return;
+ sheet.classList.toggle('is-peek',peek);
+ if(peek)sheet.scrollTop=0;
+ grip.setAttribute('aria-expanded',String(!peek));
+ grip.setAttribute('aria-label',peek?'결과 창 올리기':'결과 창 내려서 마을 보기');
+}
+addEventListener('pointerdown',e=>{
+ const sheet=e.target.closest?.('.raid-result.has-grip');
+ if(!sheet||!raid||e.button>0)return;
+ const peek=sheet.classList.contains('is-peek');
+ if(!peek&&!e.target.closest('.sheet-grip'))return;
+ const y0=e.clientY,base=peek?sheet.offsetHeight-SHEET_PEEK:0;
+ let dy=0;
+ const move=ev=>{dy=ev.clientY-y0;if(Math.abs(dy)>6){sheet.style.transition='none';sheet.style.transform=`translateY(${Math.max(0,base+dy)}px)`}};
+ const up=()=>{
+  removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
+  sheet.style.transition='';sheet.style.transform='';
+  const moved=Math.abs(dy)>6;
+  if(moved||peek){sheetDragged=true;setTimeout(()=>{sheetDragged=false},0)}   // 여기서 처리했으면 뒤따르는 클릭(손잡이 누름)은 건너뛰어요
+  if(peek)setSheetPeek(moved&&dy>-40);   // 내려간 창: 누르거나 위로 끌면 열려요
+  else if(moved)setSheetPeek(dy>70);
+ };
+ addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+});
+const SHEET_PEEK=92;   // 내려간 결과 창이 남기는 높이(px): 손잡이와 별이 보여요
 addEventListener('pageshow',event=>{
  if(!event.persisted||R.s!=='battle'||!raid?.owner||raid.duel||raid.phase==='end'||raid.reservation||raid.submitting)return;
  raid={...raid,phase:'scout',picked:[],plays:[],sel:null,launching:false,waitingForResult:false};
@@ -2062,7 +2092,7 @@ function duelResult(z){
  let body='<p class="ctr mut">공격 기록이 없어요</p>';
  if(shown){
   const village=z.villages[shown.by===nickname?other:nickname];
-  body=starRow(shown.attack.stars,true)+(village?raidPlays(attackServerResult(village.s,village.holdings,shown.attack),true,village.holdings):'');
+  body=starRow(shown.attack.stars,true)+(village?raidPlays(attackServerResult(village.s,village.holdings,shown.attack),true,village.holdings,shown.by!==nickname):'');
  }
  const score=`<p class="duel-score"><span><span>나</span> <b>★${nickname===d.challenger?d.challenger_stars:d.opponent_stars}</b></span><span><span>${esc(other)}</span> <b>★${nickname===d.challenger?d.opponent_stars:d.challenger_stars}</b></span></p>`;
  const forfeit=d.forfeited_by?`<p class="ctr mut">${d.forfeited_by===nickname?'대전을 포기했어요':esc(d.forfeited_by)+'님이 포기했어요'}</p>`:'';
@@ -2092,12 +2122,61 @@ function duelOverlay(z){
  const message=z.phase==='wait'?`${other}님이 대전을 수락하길 기다리고 있어요`:'상대 마을에 건물이 없어서 대전을 이어갈 수 없어요';
  return `<div class="raid-actions duel-actions"><p class="ff-raid-pending" role="status">${message}</p>${z.phase==='wait'?btn('요청 취소','duelCancel','flat',z.busy?'disabled':''):duelForfeitButton(z)}</div>`;
 }
+// 방금 낸 카드의 별 판정 게이지(2026-12-10): 별은 마을 전체(건물 비중대로 섞은 값)를 시장 평균과 견줘 정해요.
+// 건물 이름표는 카드 여러 장의 약점을 쌓은 값이라, 카드 한 장의 별 이유는 이 게이지로 따로 보여 줘요.
+// 막대가 시장 평균 선을 넘은 부분이 금색(약점)이고, 별은 위 별 칸으로 날아가요. 다음 카드를 낼 때까지 남아 있어요.
+const GAUGE_FILL=1.6;   // 막대가 차오르는 시간(초)
+function raidGauge(z){
+ const play=z.plays?.at(-1);
+ if(!play||play.market==null||play.change==null)return '';
+ const hit=play.star??play.change<play.market,fresh=z.gaugePlay!==play;   // 카드를 새로 낸 뒤 처음 그릴 때만 움직여요
+ if(fresh){z.gaugePlay=play;z.starFlying=hit&&slotsOn(z)?z.plays.length-1:null;setTimeout(()=>gaugeMotion(z),0)}
+ const fv=-play.change,fm=-play.market,lo=Math.min(0,fv,fm),span=(Math.max(fv,fm,lo+1)-lo)*1.18;
+ const at=x=>(x-lo)/span*100,v=at(fv),m=at(fm),gap=r1(Math.abs(play.change-play.market)).toFixed(1);
+ const base=Math.min(v,m),over=Math.max(0,v-m),d1=GAUGE_FILL*(v>0?base/v:1),d2=GAUGE_FILL-d1;
+ // 아래 줄: 시장 평균 이름표는 선 바로 밑, '이 마을' 값은 선과 먼 쪽 끝에 둬서 겹치지 않게 해요.
+ return `<section class="raid-gauge ${hit?'is-hit':'is-miss'}${fresh?' is-new':''}" role="status" aria-label="방금 카드 ${esc(cardName(play.card))}: 이 마을 ${sg(play.change)}, 시장 평균 ${sg(play.market)}, ${hit?'별 받음':'별 없음'}" style="--v:${v}%;--m:${m}%;--base:${base}%;--over:${over}%;--d1:${d1}s;--d2:${d2}s">
+  <div class="rg-top"><span class="rg-card">${esc(cardName(play.card))}</span><span class="rg-chip">${hit?`★ 약점 +${gap}%p`:`평균에 ${gap}%p 못 미침`}</span></div>
+  <div class="rg-track" aria-hidden="true"><i class="rg-fill"></i><i class="rg-over"></i><span class="rg-line"></span></div>
+  <div class="rg-foot ${m>50?'vil-left':'vil-right'}" aria-hidden="true"><span class="rg-vil">이 마을 <b data-to="${play.change}">${sg(play.change)}</b></span><span class="rg-tag">시장 평균 <b>${sg(play.market)}</b></span></div>
+ </section>`;
+}
+// 새 게이지만 움직여요: 숫자를 세어 올리고, 별을 받았으면 말풍선에서 위 별 칸으로 날려요.
+function gaugeMotion(z){
+ const gauge=$('.raid-gauge.is-new');
+ if(!gauge||raid!==z)return;
+ const still=matchMedia('(prefers-reduced-motion: reduce)').matches,num=gauge.querySelector('.rg-vil b'),to=Number(num.dataset.to);
+ const land=()=>{if(z.starFlying==null)return;$(`.raid-slot[data-i="${z.starFlying}"]`)?.classList.add('on');z.starFlying=null};
+ if(still){land();return}
+ const t0=performance.now(),ms=GAUGE_FILL*1000;
+ const tick=t=>{const k=Math.min(1,(t-t0)/ms);num.textContent=sg(to*(1-Math.pow(1-k,2)));if(k<1&&num.isConnected)requestAnimationFrame(tick)};
+ requestAnimationFrame(tick);
+ if(z.starFlying==null)return;
+ setTimeout(()=>{
+  const chip=gauge.isConnected?gauge.querySelector('.rg-chip'):null,slot=$(`.raid-slot[data-i="${z.starFlying}"]`);
+  if(!chip||!slot){land();return}
+  const a=chip.getBoundingClientRect(),b=slot.getBoundingClientRect(),star=document.createElement('i');
+  star.className='raid-star-fly';star.innerHTML=STAR;document.body.append(star);
+  const x0=a.left+10,y0=a.top-4,x1=b.left+b.width/2-14,y1=b.top+b.height/2-14;
+  star.animate([{transform:`translate(${x0}px,${y0}px) scale(1)`},{transform:`translate(${(x0+x1)/2}px,${Math.min(y0,y1)-48}px) scale(1.5)`,offset:.5},{transform:`translate(${x1}px,${y1}px) scale(.8)`}],{duration:700,easing:'ease-in-out'}).finished.finally(()=>{star.remove();land()});
+ },GAUGE_FILL*1000+450);
+}
+// 전투 마을 이름 옆 별 칸: 카드 한 장에 별 하나. 날아오는 중인 별은 도착할 때 채워요.
+// 실제 전투(서버 결과에 시장 평균이 와요)에서만 보여요. 대전은 위 점수판이 별을 보여 줘요.
+const slotsOn=z=>!z.duel&&(connectedAccount||z.plays.some(play=>play.market!=null));
+function raidSlots(z){
+ if(!slotsOn(z))return '';
+ // 마을 상단은 게이지보다 먼저 그려져요: 아직 게이지가 안 움직인 마지막 카드의 별도 날아오는 중으로 쳐요.
+ const last=z.plays.length-1,won=(p,i)=>p&&(p.star??(p.market!=null&&p.change<p.market))&&!(i===last&&(z.gaugePlay!==p||z.starFlying===i));
+ return `<span class="raid-slots" role="img" aria-label="별 ${z.plays.filter(won).length}개">${Array.from({length:RAID_CARDS},(_,i)=>
+  `<i class="raid-slot${won(z.plays[i],i)?' on':''}" data-i="${i}">${STAR}</i>`).join('')}</span>`;
+}
 // 낸 카드는 손패 뒤로 보내고 남은 사용 횟수를 함께 보여 줘요.
 function cardPicker(z,act,controls='',selected=z.sel){
  const capacity=Math.min(RAID_CARDS,z.cards.length);
  // 대전은 시간이 지나 넘어간 차례도 기회 하나를 써요(서버의 my_turns_left).
  const remaining=Math.max(0,z.duel?.my_turns_left!=null?Math.min(capacity,z.duel.my_turns_left):capacity-z.picked.length);
- const status=`${controls}<p class="raid-count" role="status">사용 가능 카드 ${remaining}/${capacity}</p>`;
+ const status=`${controls}<p class="raid-count" role="status">사용 가능 카드 ${remaining}/${capacity}</p>${raidGauge(z)}`;
  return hand(z.cards,selected,act,Object.fromEntries(z.picked.map(c=>[c,true])),status);
 }
 // 전투와 같은 모양의 마을 상단: 마을 이름, 평가금액, 업종 비중 막대, 포트폴리오 펼침. 모험은 파란 색을 써요.
@@ -2132,6 +2211,7 @@ V.battle=()=>{const z=raid,s=z.s;
   title:s.t,icon:avatar(z.duel?duelIcon(z.duel,s.t):friends?.friends.find(row=>row.nickname===s.t)?.icon),
   value:total,sectors,expanded:Boolean(z.portfolio),portfolio:z.portfolio?raidPortfolioRows(z.holdings,total):'',
   retreat:z.phase!=='pick'||z.duel&&duelLooking(z)?'':z.duel?duelForfeitButton(z,'pri raid-return'):returnButton,   // 둘러보는 동안엔 아래 큰 포기하기 하나만
+  stars:z.phase==='pick'?raidSlots(z):'',
  });
  if(z.duel)return {header:duelBar(z)+head,street:street.markup+duelPip(z),overlay:z.waitingForResult?'<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>':duelOverlay(z),dialog:z.confirmForfeit?duelForfeitDialog(z):'',phase:z.phase,mode:'raid'};
  let over='';
@@ -2142,7 +2222,7 @@ V.battle=()=>{const z=raid,s=z.s;
   if(!z.questCounted){z.questCounted=true;setTimeout(()=>subqBattle(k),0)}
   const money=z.owner?`<p class="ctr mut">${z.result.fee>0?`${k?`보상 <b>+${won(z.result.reward)}</b> · `:''}출정비 −${won(z.result.fee)}`:'오늘 받을 수 있는 보상을 다 받았어요'}</p>`:'';
   const known=z.result.stars!=null;
-  over=`<section class="ff-popsheet raid-result" aria-label="전투 결과">${starRow(k,z.seen)}${k?'<h3 class="popt ctr">승리!</h3>':''}${known?'':`<div class="ctr"><small class="mut">카드 ${RAID_CARDS}장 · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></div>`}${money}${raidPlays(z.result,z.seen,z.holdings)}<div class="row2">${btn('내 마을로','go:home','flat')}${btn(z.revenge?'전투 기록':z.friend?'친구 목록':'다음 마을',z.friend?back:'raidNext')}</div>${note}</section>`;
+  over=`<section class="ff-popsheet raid-result has-grip${z.sheetPeek?' is-peek':''}" aria-label="전투 결과"><button type="button" class="sheet-grip" data-a="raidSheet" aria-label="${z.sheetPeek?'결과 창 올리기':'결과 창 내려서 마을 보기'}" aria-expanded="${!z.sheetPeek}"></button>${starRow(k,z.seen)}${k?'<h3 class="popt ctr">승리!</h3>':''}${known?'':`<div class="ctr"><small class="mut">카드 ${RAID_CARDS}장 · 피해율</small><b class="big">${dmg(-Math.max(0,d))[1]}</b></div>`}${money}${raidPlays(z.result,z.seen,z.holdings)}<div class="row2">${btn('내 마을로','go:home','flat')}${btn(z.revenge?'전투 기록':z.friend?'친구 목록':'다음 마을',z.friend?back:'raidNext')}</div>${note}</section>`;
   z.seen=true}
  return {header:head,street:street.markup,overlay:over,dialog:'',phase:z.phase,mode:'raid'};
 };
@@ -2176,7 +2256,8 @@ function groupShares(holdings){
 }
 // 카드마다 한 줄: 실제 카드 모습 + 별 여부. 누르면 시장 평균과의 비교, 가장 아픈 업종, 종목별 이유가 펼쳐져요.
 // story: 전투·대전 결과에서는 가장 아픈 업종·종목별 이유 대신 카드 상세 설명(사건·영향 → 전문가가 본 시장 → 업종이 더 빠진 이유)을 보여 줘요. 모험은 그대로예요.
-function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,story=false}={}){
+// defending: 남이 내 마을을 공격한 기록(1대1의 상대 공격 탭)이면 방어하는 쪽 말로 보여 줘요.
+function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,story=false,defending=false}={}){
  const shares=story?groupShares(holdings):null;
  const got=stars?'별을 받았어요':'승리 조건을 채웠어요',none=stars?'별이 없어요':'승리 조건에 못 미쳤어요';
  return `<ul class="raid-plays" aria-label="사용한 카드">${plays.map((play,index)=>{
@@ -2196,9 +2277,10 @@ function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,s
     <div><span>시장 평균</span><span class="raid-bar"><i style="width:${pct(Math.abs(play.market))}"></i></span><b class="${cl(play.market)}">${sg(play.market)}</b></div>
     <div class="vil"><span>이 마을</span><span class="raid-bar">${vilBar}</span><b class="${cl(play.change)}">${sg(play.change)}</b></div>
     <p class="raid-why">${why}</p></div>`;
-  // 카드 줄의 큰 숫자는 시장 평균과의 차이예요: 약점이면 −%p, 덜 내렸으면 방어 +%p(평균을 모르면 마을 변화율).
+  // 카드 줄의 큰 숫자는 시장 평균과의 차이예요: 약점이면 −%p, 덜 내렸으면 +%p(평균을 모르면 마을 변화율).
+  // 배지는 공격하는 쪽이면 약점 적중/공격 실패, 방어하는 쪽이면 약점 뚫림/방어 성공이에요. 건물 위 '방어'는 그대로예요.
   const head=known?`<strong class="raid-gap ${hit?'weak':'shield'}">${hit?'−':'+'}${gp}</strong>`:`<strong class="${cl(play.change)}">${sg(play.change)}</strong>`;
-  const badge=known?`<span class="raid-badge ${hit?'hit':'miss'}">${hit?'약점 적중':'방어 성공'}</span>`:'';
+  const badge=known?`<span class="raid-badge ${hit?'hit':'miss'}">${hit?(defending?'약점 뚫림':'약점 적중'):(defending?'방어 성공':'공격 실패')}</span>`:'';
   const star=known&&stars?`<span class="stars mini${seen?' still':''}" role="img" aria-label="${hit?'별 받음':'별 없음'}"><i style="--n:${index+3}" class="${hit?'f':''}">${STAR}</i></span>`:'';
   const items=rows.map((row,at)=>{
    const sec=sectorOf(row),hot=worstSector&&sec===worstSector[0]&&at===0;
@@ -2214,7 +2296,7 @@ function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,s
    <div class="raid-body">${cmp}${story?detail+`<details class="raid-more"><summary><span class="more-show">종목별 영향 더보기</span><span class="more-hide">종목별 영향 접기</span></summary>`:(worstSector?`<p class="raid-worst"><b>가장 아픈 업종 : ${esc(SEC[worstSector[0]]??worstSector[0])}</b><strong class="${cl(worstSector[1])}">마을 ${sg(worstSector[1]).replace('%','%p')}</strong></p>`:'')+'<h4>종목별 영향과 이유</h4>'}<ul class="ff-impact-rows raid-rows">${items}</ul>${story?'</details>':''}</div></details></li>`;
  }).join('')}</ul>`;
 }
-const raidPlays=(result,seen,holdings)=>playsList(result.cards,{seen,holdings,story:true});
+const raidPlays=(result,seen,holdings,defending=false)=>playsList(result.cards,{seen,holdings,story:true,defending});
 // 받침에 따라 이/가·은/는·을/를을 골라 붙여요.
 const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-0xAC00;return w+(c>=0&&c<11172&&c%28?a:b)};
 // 모험 1~8단계(체험 모드): 한 업종만 있는 마을에서 카드 4장 중 그 업종에 크게 닿는 정답 1장을 골라요.
@@ -3214,6 +3296,7 @@ raidStart:async()=>{
 },
 raidBack:()=>{if(raid?.phase!=='pick'||raid.picked.length)return;leaveRaid(raid);raid.phase='scout';raid.sel=null;raid.portfolio=false;draw();$('[data-a="raidStart"]')?.focus({preventScroll:true})},
 raidNext:()=>travel(),raidUse:()=>playRaid(),
+raidSheet:()=>{if(sheetDragged){sheetDragged=false;return}if(raid)setSheetPeek(!raid.sheetPeek)},
 raidPortfolio:()=>{
  const z=R.s==='battle'?raid:R.s==='ses'&&S.tut==null&&!ses?.server?ses:null;
  if(!z||z.phase==='processing'||z.detail||z.reserving||previewCardPlaying())return;
