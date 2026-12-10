@@ -2575,7 +2575,7 @@ function coach(){
   if(orderPending||tutorialError)return;
  }
  if(!guidedServer()&&S.tut!=null&&TUT[S.tut]?.[0]!=='recap')ph.insertAdjacentHTML('beforeend','<button type="button" class="tutorial-skip" data-a="skipTutorial">건너뛰기</button>');
- if(!t||t[0]!==R.s||(R.s==='ses'&&ses?.phase==='processing'))return;
+ if(!t||t[0]!==R.s||(R.s==='ses'&&ses?.phase==='processing')||(R.s==='home'&&constructing))return;
  ph.querySelectorAll('.tut-lit').forEach(el=>el.classList.remove('tut-lit'));
  if(t[6])ph.querySelectorAll(t[6]).forEach(el=>el.classList.add('tut-lit'));
  ph.insertAdjacentHTML('beforeend',`<div aria-hidden="true" class="spot${t[4]?'':' do'}${t[5]?.includes('soft')?' soft':''}${t[0]==='recap'?' lite':''} none"></div>`);
@@ -2844,6 +2844,7 @@ function toast(a,b='',nearVillage=false){
 // 모험을 하나 깰 때마다 시세가 조금 움직인다(시제품)
 function tick(){const k=Object.keys(S.done).length;BASE.forEach((c,i)=>{if(c==='gk'||live.has(c))return;const m=((i*7+k*5)%9-3.4)/100;S.px[c]=Math.max(100,Math.round(S.px[c]*(1+m)/100)*100)})}
 let quietHomeProgress=false;
+let constructing=null;   // 처음 산 종목의 건물이 지어지는 동안(그동안 튜토리얼 말풍선을 미뤄요)
 // ── 퀘스트(subquests.js): 단계마다 퀘스트 5개를 모두 깨면 그 단계의 상자를 받아요. 진행은 S.sq에 저장해요.
 const subqCtx=()=>({
  stages:STAGES,total:account?.total??tot(),
@@ -3221,7 +3222,13 @@ finishOrder:()=>{
  quietHomeProgress=true;
  nav({s:'home'});
  // 처음 산 종목은 마을의 그 자리에서 건물이 지어지는 모습을 보여 줘요.
- if(built&&R.s==='home')mountedStreet?.construct(built);
+ // 튜토리얼은 이 클릭 뒤에 화면을 한 번 더 그려서(마을을 새로 붙여요) 그다음에 짓기 시작해요.
+ // 건물이 다 지어진 뒤에 다음 안내('종목 하나가 건물 한 채예요')를 띄워요.
+ if(built&&R.s==='home'){
+  const building=constructing=pause(0)
+   .then(()=>R.s==='home'&&mountedStreet?Promise.race([mountedStreet.construct(built),pause(6000)]):null).catch(()=>{});
+  building.then(()=>{if(constructing!==building)return;constructing=null;if(R.s==='home')coach()});
+ }
  $('.acts [data-a="go:trade"]')?.focus({preventScroll:true});
 },
 qty:v=>{
@@ -3445,6 +3452,7 @@ document.addEventListener('click',e=>{if(traveling)return;const j=e.target.close
  if(inStreet&&['ses','battle'].includes(R.s)&&!e.target.closest('[data-a]')&&cancelRaisedCard())return;
  const step=currentGuide(),t=R.s===step?.[0]?step:null;
  if(R.s==='ses'&&S.tut!=null&&ses?.phase==='processing')return;
+ if(R.s==='home'&&S.tut!=null&&constructing)return;   // 건물이 다 지어진 뒤에 안내를 넘겨요
  if(t){
   if(t[4]){tutNext();return}
   const el=$('#app').querySelector(t[1]);
