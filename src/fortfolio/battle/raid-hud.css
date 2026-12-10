@@ -65,6 +65,8 @@
 .ff-raid-total span { color: var(--ink-muted); font-size: 11px; font-weight: 650; white-space: nowrap; }
 .ff-raid-total b { font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ff-raid-total[data-long] b { font-size: 11px; }
+/* 전투 중 별 칸이 마을 이름 옆에 서면 '평가금액' 글자는 숨겨 이름 자리를 남겨요(금액은 그대로) */
+.ff-raid-summary.has-stars .ff-raid-total span { display: none; }
 .ff-raid-chevron svg { transition: transform 160ms ease-out; }
 .ff-raid-chevron[aria-expanded="true"] svg { transform: rotate(180deg); }
 
