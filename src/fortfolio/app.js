@@ -1946,6 +1946,18 @@ async function animateDuelStep(z,step){
  if(raid===z&&mount===mountedStreet)reveal?.();
 }
 const pause=ms=>new Promise(done=>setTimeout(done,ms));
+// 내 차례 남은 시간(1분). 카드 오른쪽 위에 두고, 10초 남으면 빨갛게 바꿔요. 화면은 그대로 두고 글자만 매 순간 고쳐요.
+const duelLeft=d=>d?.turn_deadline?Date.parse(d.turn_deadline)-Date.now():null;
+const duelClock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+function duelTimer(z){
+ const left=duelLeft(z.duel);
+ return left==null?'':`<p class="duel-timer${left<=10000?' is-low':''}" role="timer" aria-label="남은 시간">${duelClock(left)}</p>`;
+}
+setInterval(()=>{
+ const el=$('.duel-timer'),left=duelLeft(raid?.duel);
+ if(!el||left==null)return;
+ el.textContent=duelClock(left);el.classList.toggle('is-low',left<=10000);
+},250);
 // 새 대전 상태를 받아 화면을 옮겨요. 내 공격 응답도 여기로 와요.
 async function applyDuel(z,d){
  const before=z.duel;
@@ -1972,6 +1984,9 @@ async function applyDuel(z,d){
   if(raid!==z)return;
  }
  z.seen=d.attacks.length;
+ // 차례가 바뀌었는데 공격이 늘지 않았으면 시간이 지나 별 0개로 넘어간 거예요.
+ if(before.status==='playing'&&d.round===before.round&&d.turn!==before.turn&&d.attacks.length===before.attacks.length)
+  toast(before.turn===nickname?'시간 초과! 이번 차례는 별 0개로 넘어갔어요':`${esc(before.turn)}님이 시간 안에 카드를 내지 않았어요`);
  const same=['status','round','turn','challenger_rematch','opponent_rematch'].every(key=>before[key]===d[key]);
  if(same&&!fresh&&z.phase!=='replay')return;
  try{await duelStage(z)}catch{z.phase=d.status==='playing'||d.status==='pending'?'gone':'end'}
@@ -1995,7 +2010,7 @@ setInterval(async()=>{
  try{
   const d=await getDuel(z.duel.id);
   if(raid!==z||z.busy||['processing','replay'].includes(z.phase))return;
-  if(z.phase==='pick'&&d.status==='playing'&&d.round===z.round){z.duel=d;return}
+  if(z.phase==='pick'&&d.status==='playing'&&d.round===z.round&&d.turn===nickname){z.duel=d;return}
   await applyDuel(z,d);
  }catch(error){
   if(error?.status===404&&raid===z){nav({s:'friends',tab:'req'});toast('상대가 대전 요청을 거절했어요')}
@@ -2056,7 +2071,7 @@ const duelForfeitDialog=z=>`<div class="scrim" data-a="duelForfeit:no"></div>
 function duelOverlay(z){
  const other=esc(duelOther(z.duel));
  if(z.phase==='end')return duelResult(z);
- if(z.phase==='pick')return cardPicker(z,'raidUse','',null);
+ if(z.phase==='pick')return cardPicker(z,'raidUse',duelTimer(z),null);
  if(z.phase==='processing')return '';
  const message=z.phase==='wait'?`${other}님이 대전을 수락하길 기다리고 있어요`
   :z.phase==='watch'?`${other}님이 내 마을을 공격할 카드를 고르고 있어요`
@@ -2067,7 +2082,8 @@ function duelOverlay(z){
 // 낸 카드는 손패 뒤로 보내고 남은 사용 횟수를 함께 보여 줘요.
 function cardPicker(z,act,controls='',selected=z.sel){
  const capacity=Math.min(RAID_CARDS,z.cards.length);
- const remaining=Math.max(0,capacity-z.picked.length);
+ // 대전은 시간이 지나 넘어간 차례도 기회 하나를 써요(서버의 my_turns_left).
+ const remaining=Math.max(0,z.duel?.my_turns_left!=null?Math.min(capacity,z.duel.my_turns_left):capacity-z.picked.length);
  const status=`${controls}<p class="raid-count" role="status">사용 가능 카드 ${remaining}/${capacity}</p>`;
  return hand(z.cards,selected,act,Object.fromEntries(z.picked.map(c=>[c,true])),status);
 }

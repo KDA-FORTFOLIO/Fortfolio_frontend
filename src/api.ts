@@ -359,6 +359,8 @@ export interface DuelSummary {
   status: 'pending' | 'playing' | 'tied' | 'done'
   round: number
   turn: string | null
+  // 지금 차례가 끝나는 시각(UTC). 차례마다 1분이고, 지나면 그 차례는 별 0개로 넘어가요. playing이 아니면 null.
+  turn_deadline: string | null
   created_at: string
 }
 export interface Duel extends DuelSummary {
@@ -370,6 +372,8 @@ export interface Duel extends DuelSummary {
   opponent_rematch: boolean | null
   // 아직 안 낸 내 카드(8 → 7 → 6 → 5장)
   my_cards: GameCard[]
+  // 이번 판에 남은 내 차례(처음 3). 시간이 지나 넘어간 차례도 하나를 써요.
+  my_turns_left: number
   // 이번 판 공격, 낸 순서대로(선공·후공 번갈아). 한 개가 카드 한 장이에요.
   attacks: (AttackResult & { attacker_id: string })[]
 }
