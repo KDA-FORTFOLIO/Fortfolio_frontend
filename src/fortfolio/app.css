@@ -141,10 +141,13 @@
 .ff .ff-home-menu button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .ff-home-tool{
  --control-side:var(--v-side);
- position:relative;display:grid;place-items:center;width:46px;height:46px;
+ position:relative;display:grid;place-items:center;width:50px;height:50px;
  padding:0;border-radius:16px;pointer-events:auto;cursor:pointer;
 }
 .ff-home-tool svg{stroke-width:2}
+.ff-home-tool>svg{width:29px;height:29px;stroke-width:2.1}
+/* 전투 기록: 방패 안의 칼날만 채워요. */
+.ff-home-tool.bell>svg path:nth-child(2){fill:currentColor;stroke-width:1.2}
 .ff-home-stage :is(.ff-home-name,.ff-home-tool,.acts button):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .ff-home-stage :is(button.ff-home-name,.ff-home-tool):active{translate:0 1px}
 .bell i,.lockb{position:absolute;top:-4px;right:-4px;min-width:17px;border-radius:9px;background:var(--crisis-soft);color:var(--crisis-ink);font-style:normal;font-size:11px;font-weight:700;line-height:17px;text-align:center}
@@ -192,35 +195,37 @@ html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transfo
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;pointer-events:none;
 }
 .ff-home-stage .acts button{
- --tone:#326b72;--tone-side:#214e56;
+ --tone:#3b828b;--tone-side:#2a626a;
  display:grid;place-items:center;align-content:center;gap:2px;min-height:var(--home-menu-height);padding:4px;
  border:1px solid var(--tone-edge,var(--tone-side));border-radius:15px;background:var(--tone);color:#fff;
  box-shadow:inset 0 1px #ffffff50,0 4px var(--tone-side),0 6px 10px #20312c50;
  pointer-events:auto;cursor:pointer;
 }
-.ff-home-stage .acts [data-a="go:trade"]{--tone:#97425f;--tone-side:#682f46}
-.ff-home-stage .acts [data-a="go:battle"]{--tone:#485d8c;--tone-side:#354465}
-[data-ff-time="night"] .ff-home-stage .acts [data-a="go:map"]{--tone:#276e77;--tone-edge:#a5d1d2}
-[data-ff-time="night"] .ff-home-stage .acts [data-a="go:trade"]{--tone:#a24468;--tone-edge:#edb4c7}
-[data-ff-time="night"] .ff-home-stage .acts [data-a="go:battle"]{--tone:#4e62a0;--tone-edge:#b9c8f3}
+.ff-home-stage .acts [data-a="go:trade"]{--tone:#b35274;--tone-side:#843b56}
+.ff-home-stage .acts [data-a="go:battle"]{--tone:#5771ab;--tone-side:#415584}
+[data-ff-time="night"] .ff-home-stage .acts [data-a="go:map"]{--tone-edge:#a5d1d2}
+[data-ff-time="night"] .ff-home-stage .acts [data-a="go:trade"]{--tone-edge:#edb4c7}
+[data-ff-time="night"] .ff-home-stage .acts [data-a="go:battle"]{--tone-edge:#b9c8f3}
 .ff-home-action-mark{
  display:grid;place-items:center;width:34px;height:30px;background:var(--tone-side);
  clip-path:polygon(50% 0,96% 25%,96% 75%,50% 100%,4% 75%,4% 25%);
 }
 .ff-home-action-mark svg{display:block;width:23px;height:23px;fill:currentColor}
+/* 칼은 24칸을 꽉 채우는 그림이라, 모험·상점 그림 크기에 맞춰 줄여요. */
+.ff-home-action-mark svg .ff-home-action-line{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transform:scale(.74);transform-origin:12px 12px}
 .ff-home-action-detail{fill:none;stroke:var(--tone-side);stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
 .ff-home-stage .acts button>span:last-child{font-size:15px;font-weight:850;line-height:1.1;white-space:nowrap}
 .ff-home-stage .acts button:focus-visible{outline-color:#fff}
 .ff-home-stage .acts button:active{translate:0 2px;box-shadow:inset 0 1.5px 0 rgb(255 255 255 / .3),0 2px 0 var(--tone-side)}
-/* 마을 이름과 오른쪽 아이콘은 짙은 세이지. 테두리는 아래 모험·상점·전투 버튼과 같고, 작은 버튼이라 두께와 그림자는 얕게 해요. 환영 선물 강조(.is-gift)는 그대로예요. */
+/* 마을 이름과 오른쪽 아이콘은 세이지. 테두리는 아래 모험·상점·전투 버튼과 같고, 작은 버튼이라 두께와 그림자는 얕게 해요. 환영 선물 강조(.is-gift)는 그대로예요. */
 .ff .ff-home-stage :is(.ff-home-name,.ff-home-tool:not(.is-gift)){
- --tone:#46604f;--tone-side:#2b3d32;
+ --tone:#557561;--tone-side:#3a5343;
  border:1px solid var(--tone-edge,var(--tone-side));border-radius:15px;background:var(--tone);color:#fff;
  box-shadow:inset 0 1px #ffffff2e,0 2px var(--tone-side),0 3px 6px #20312c2e;
 }
 /* 마을 아이콘: 바탕색이 살짝 비치는 테로 이름표와 나눠요. */
 .ff .ff-home-stage .ff-home-emblem{box-sizing:border-box;border:2px solid #ffffffbf;border-radius:50%}
-[data-ff-time="night"] .ff .ff-home-stage :is(.ff-home-name,.ff-home-tool:not(.is-gift)){--tone:#56735f;--tone-edge:#b4d2bf}
+[data-ff-time="night"] .ff .ff-home-stage :is(.ff-home-name,.ff-home-tool:not(.is-gift)){--tone-edge:#b4d2bf}
 .ff .ff-home-stage :is(button.ff-home-name,.ff-home-tool:not(.is-gift)):active{translate:0 1px;box-shadow:inset 0 1px #ffffff2e,0 1px var(--tone-side)}
 .ff .ff-home-stage .hs{border:1.5px solid var(--v-edge);border-bottom:0;border-radius:24px 24px 0 0;background:var(--panel)}
 .ff .hs .ff-sheet-grab{
@@ -699,15 +704,26 @@ html:not([data-webview]) #app .attack-card-skin .holder{zoom:calc(1 / var(--card
 .ff .battle-hand:has([data-lifted-card]) .raid-count{visibility:hidden}
 .ff .raid-actions{position:absolute;z-index:3;inset-inline:14px;bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
 .ff .raid-actions .ff-btn{min-height:56px;font-size:17px}
-.ff .raid-actions:has(> .raid-return){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
-.ff .raid-actions:has(> .raid-return) .ff-btn{width:auto;min-width:104px;padding-inline:16px;min-height:40px;font-size:13px}
-.ff .raid-actions:has(> .raid-return) > :first-child{justify-self:start}
-.ff .raid-actions:has(> .raid-return) > :nth-child(2):not(:last-child){justify-self:end}
-.ff .raid-actions:has(> .raid-return) > :last-child{grid-column:1/-1;justify-self:stretch;width:100%;min-height:56px;font-size:17px}
+/* 전투 정찰: 가운데 큰 전투 버튼, 양옆은 후퇴·다른 마을 동그란 버튼. 색은 홈 버튼과 같고, 입체감은 마을 이름·오른쪽 아이콘처럼 얕게 해요. */
+.ff .raid-actions.scout-actions{grid-template-columns:68px minmax(0,1fr) 68px;gap:12px;align-items:center}
+.ff .raid-actions.scout-actions:not(:has(> [data-a="raidNext"])){grid-template-columns:68px minmax(0,1fr)}
+.ff .raid-actions.scout-actions > .ff-btn.ff-btn{
+ --tone:#557561;--side:#3a5343;
+ grid-row:1;grid-column:1;display:flex;align-items:center;justify-content:center;width:68px;min-width:0;min-height:68px;margin:0;padding:0;
+ border:1px solid var(--side);border-radius:50%;background:var(--tone);color:#fff;
+ box-shadow:inset 0 1px #ffffff2e,0 2px var(--side),0 3px 6px #20312c2e;
+}
+.ff .raid-actions.scout-actions > .ff-btn.ff-btn svg{flex:none;width:28px;height:28px;stroke-width:2.5}
+.ff .raid-actions.scout-actions > [data-a="raidStart"].ff-btn svg{width:32px;height:32px}
+.ff .raid-actions.scout-actions > .ff-btn.ff-btn:active{translate:0 1px;box-shadow:inset 0 1px #ffffff2e,0 1px var(--side)}
+.ff .raid-actions.scout-actions > [data-a="raidNext"].ff-btn{--tone:#3b828b;--side:#2a626a;grid-column:3}
+.ff .raid-actions.scout-actions > [data-a="raidStart"].ff-btn{--tone:#5771ab;--side:#415584;grid-column:2;width:100%;min-height:74px;gap:10px;border-radius:24px;font-size:25px;font-weight:850;white-space:nowrap}
+.ff .raid-actions.scout-actions > [data-a="raidStart"].ff-btn:disabled{gap:6px;font-size:17px}
+[data-ff-time="night"] .ff .raid-actions.scout-actions > .ff-btn.ff-btn{border-color:#ffffff9c}
 .ff .ff-raid-hud > .raid-return{position:relative;margin:6px auto 0 0;pointer-events:auto}
 .ff .ff-raid-hud > .raid-return.ff-btn--pri{background:var(--brand);color:#fff}
-/* 전투의 후퇴하기·돌아가기·다른 마을은 연분홍. 윗면 빛과 아래 두께는 전투 버튼과 같은 방식이에요. */
-.ff .raid-actions > :is(.raid-return,[data-a="raidNext"]),.ff .ff-raid-hud:not([data-mode="adventure"]) > .raid-return.ff-btn--flat{
+/* 카드 고르는 화면 왼쪽 위의 돌아가기·후퇴하기는 연분홍. 윗면 빛과 아래 두께는 주요 버튼과 같은 방식이에요. */
+.ff .ff-raid-hud:not([data-mode="adventure"]) > .raid-return.ff-btn--flat{
  --control-side:#d98aaf;
  border:0;background:#fde3ee;color:#8a1f55;
  box-shadow:inset 0 1.5px 0 rgb(255 255 255 / .7),var(--shadow-control);

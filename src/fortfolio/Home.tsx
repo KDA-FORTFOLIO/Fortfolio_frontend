@@ -165,7 +165,7 @@ function HomeHeader({ villageName, alerts, quests, questGift, friendRequests, re
         </button>}
         <button type="button" className="bell ff-home-tool" data-a="go:alerts"
           aria-label={alerts ? `전투 기록, 새 공격 ${alerts}건` : '전투 기록'}>
-          <Icon paths={I.swords} />{alerts > 0 && <i>{alerts}</i>}
+          <Icon paths={I.record} />{alerts > 0 && <i>{alerts}</i>}
         </button>
         {quests != null && <button type="button" className={`ff-home-tool ff-quest-tool${questGift ? ' is-gift' : ''}`} data-a="go:quests" aria-haspopup="dialog"
           aria-label={questGift ? '퀘스트, 환영 선물이 도착했어요' : quests ? `퀘스트, 받을 상자 ${quests}개` : '퀘스트'}>
@@ -332,8 +332,7 @@ const villageMenu = [
   },
   {
     action: 'go:battle', label: '전투',
-    shape: 'm12 3 7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
-    detail: 'm12 7 1.3 3 3.2.3-2.4 2 .7 3-2.8-1.5-2.8 1.5.7-3-2.4-2 3.2-.3z',
+    shape: I.swords.replaceAll('|', ' '), line: true,  // 전투 화면의 전투 버튼과 같은 칼
   },
 ]
 
@@ -347,12 +346,12 @@ export default function Home({ view, demo, webview }: { view: HomeView; demo: bo
           <>
             <HomeHeader {...view} />
             <nav className="acts" aria-label="마을 메뉴">
-              {villageMenu.map(({action, label, shape, detail}) => (
+              {villageMenu.map(({action, label, shape, detail, line}) => (
                 <button key={action} type="button" data-a={action}>
                   <span className="ff-home-action-mark" aria-hidden="true">
                     <svg viewBox="0 0 24 24">
-                      <path d={shape} />
-                      <path className="ff-home-action-detail" d={detail} />
+                      <path className={line ? 'ff-home-action-line' : undefined} d={shape} />
+                      {detail && <path className="ff-home-action-detail" d={detail} />}
                     </svg>
                   </span>
                   <span>{label}</span>

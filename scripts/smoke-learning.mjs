@@ -316,15 +316,16 @@ try {
   const portfolio = raidPage.getByRole('button', {name: '포트폴리오 상세 보기'});
   const mix = raidPage.locator('.ff-raid-hud');
   assert.equal(await mix.getByRole('button').count(), 1);
-  assert.deepEqual(await raidPage.locator('.raid-actions button').allTextContents(), ['후퇴하기', '다른 마을', '전투']);
+  assert.deepEqual(await raidPage.locator('.raid-actions button').evaluateAll(buttons =>
+    buttons.map(button => button.getAttribute('aria-label') ?? button.textContent.trim())), ['후퇴하기', '다른 마을', '전투']);
   assert.equal(await raidPage.getByRole('button', {name:'후퇴하기', exact:true}).getAttribute('data-a'), 'go:home');
   const scoutActions = await raidPage.locator('.raid-actions button').evaluateAll(buttons => {
     return buttons.map(button => button.getBoundingClientRect().toJSON());
   });
   const [retreat, nextVillage, fight] = scoutActions;
-  assert.ok(retreat.y === nextVillage.y && retreat.x < nextVillage.x);
-  assert.ok(retreat.bottom < fight.y && nextVillage.bottom < fight.y);
-  assert.ok(fight.x === retreat.x && Math.abs(fight.right - nextVillage.right) <= 1);
+  // 한 줄: 왼쪽 후퇴, 가운데 큰 전투, 오른쪽 다른 마을
+  assert.ok(retreat.y === nextVillage.y && retreat.right < fight.x && fight.right < nextVillage.x);
+  assert.ok(fight.width > retreat.width && fight.height > retreat.height);
   const slices = await mix.locator('.ff-raid-bar > span').evaluateAll(parts =>
     parts.map(part => getComputedStyle(part).backgroundColor));
   const swatches = await mix.getByRole('list', {name: '업종별 비중'}).locator('i').evaluateAll(parts =>

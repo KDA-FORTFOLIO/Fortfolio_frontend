@@ -2130,7 +2130,7 @@ V.battle=()=>{const z=raid,s=z.s;
  });
  if(z.duel)return {header:duelBar(z)+head,street:street.markup+duelPip(z),overlay:z.waitingForResult?'<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>':duelOverlay(z),dialog:z.confirmForfeit?duelForfeitDialog(z):'',phase:z.phase,mode:'raid'};
  let over='';
- if(z.phase==='scout')over=`<div class="raid-actions">${returnButton}${z.friend?'':btn('다른 마을','raidNext','flat')}${btn(z.reserving?'전투 준비 중':'전투','raidStart','pri',z.reserving?'disabled':'')}</div>`;
+ if(z.phase==='scout')over=`<div class="raid-actions scout-actions">${btn(ic(I.undo,28),back,'flat raid-return','aria-label="후퇴하기"')}${z.friend?'':btn(ic(I.refresh,28),'raidNext','flat','aria-label="다른 마을"')}${btn(`${ic(I.swords,32)}<span>${z.reserving?'전투 준비 중':'전투'}</span>`,'raidStart','pri',z.reserving?'disabled':'')}</div>`;
  if(z.phase==='pick')over=cardPicker(z,'raidUse','',null);
  if(z.waitingForResult)over='<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>';
  if(z.phase==='end'){const d=-z.result.villageReturnPercent,k=z.result.stars??stars(s,d);
