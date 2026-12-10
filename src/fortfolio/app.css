@@ -1521,10 +1521,10 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .duel-pip :is(.vtag,.vtraffic){display:none}
 .ff .duel-pip figcaption{position:absolute;inset:auto 0 0;padding:3px 6px;background:linear-gradient(transparent,rgb(15 22 45 / 70%));color:#fff;font-size:11px;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* While the other player attacks, the small window drops to the bottom left corner and the status line and buttons move to its right. */
-.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone]):has(.duel-pip){--pip-side:calc(22px + min(28.8%,120px))}
-.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone]) .duel-pip{bottom:max(18px,env(safe-area-inset-bottom))}
-.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone]):has(.duel-pip) .raid-actions.duel-actions{left:var(--pip-side)}
-.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone]):has(.duel-pip) .ff-raid-pending{left:calc(var(--pip-side) + (100% - var(--pip-side) - 14px) / 2);max-width:calc(100% - var(--pip-side) - 14px);border-radius:16px;text-align:center}
+.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=pick]:not(:has(.battle-hand))):has(.duel-pip){--pip-side:calc(22px + min(28.8%,120px))}
+.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=pick]:not(:has(.battle-hand))) .duel-pip{bottom:max(18px,env(safe-area-inset-bottom))}
+.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=pick]:not(:has(.battle-hand))):has(.duel-pip) .raid-actions.duel-actions{left:var(--pip-side)}
+.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone],[data-phase=pick]:not(:has(.battle-hand))):has(.duel-pip) .ff-raid-pending{left:calc(var(--pip-side) + (100% - var(--pip-side) - 14px) / 2);max-width:calc(100% - var(--pip-side) - 14px);border-radius:16px;text-align:center}
 .ff .ff-stage[data-phase=replay]:has(.duel-pip) .ff-raid-pending{bottom:max(18px,env(safe-area-inset-bottom))}
 .ff .ff-stage[data-phase=end] .duel-pip{display:none}
 /* When the turn passes, the new main village opens out of the small window's corner and the small window pops in. */
@@ -1543,3 +1543,11 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .duel-timer.is-low{background:#e5484d;color:#fff}
 @media (prefers-reduced-motion:no-preference){.ff .duel-timer.is-low{animation:duel-timer-low 1s ease-in-out infinite}}
 @keyframes duel-timer-low{50%{scale:1.08}}
+
+/* On the other player's turn the small window can be tapped to swap which village is big */
+.ff .duel-pip *{pointer-events:none}
+.ff .ff-stage[data-phase=watch] .duel-pip{pointer-events:auto;cursor:pointer}
+.ff .ff-stage[data-phase=watch] .duel-pip:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* Ten seconds to look over the villages before the first minute runs */
+.ff .duel-intro{position:absolute;z-index:4;left:50%;top:46%;translate:-50% -50%;margin:0;padding:10px 18px;background:rgb(20 28 55 / 78%);color:#fff;width:max-content;max-width:calc(100% - 48px);border-radius:16px;font-size:15px;font-weight:800;line-height:1.4;text-align:center;text-wrap:balance;word-break:keep-all;pointer-events:none}
+.ff .duel-intro[hidden]{display:none}
