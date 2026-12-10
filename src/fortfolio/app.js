@@ -5,7 +5,7 @@ import { attackServerResult, learningHoldings, learningResult, practicePlay, pra
 import { exampleHoldings } from './street/sample.js';
 import { LEVEL_KRW, ZONES, levelFor } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
-import { ApiError, getSubquests, openSubquestBox, getTierBoxes, openTierBox, attackQuest, playQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getDuels, getDuel, requestDuel, acceptDuel, dropDuel, duelAttack, duelPlay, duelRematch, forfeitDuel, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
+import { ApiError, getSubquests, openSubquestBox, getTierBoxes, openTierBox, attackQuest, playQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getDuels, getDuel, requestDuel, acceptDuel, dropDuel, duelAttack, duelRematch, forfeitDuel, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
 import { disablePush, enablePush, pushEnabled, pushPermission, signOut } from '../push';
 import { serverCardKey } from './battle/art';
 import { animatePreviewUse, previewCard, previewCardPlaying, previewFace, snapshotPreviewHand, syncPreviewSelection } from './battle/card-preview.js';
@@ -1834,8 +1834,6 @@ async function changeDuel(action,arg){
 }
 const duelOther=d=>d.challenger===nickname?d.opponent:d.challenger;
 const duelIcon=(d,name)=>name===d.challenger?d.challenger_icon:d.opponent_icon;
-// 이번 판 공격은 선공 것이 먼저예요.
-const duelAttacker=(d,i)=>d.attacks[i]?.attacker_id??(i?d.opponent:d.challenger);
 async function duelVillage(z,owner){
  if(!z.villages[owner]){
   const village=villageFromServer(await getVillage(owner));
@@ -1843,16 +1841,32 @@ async function duelVillage(z,owner){
   z.villages[owner]=village;
  }
 }
-// 마을을 바꿀 때마다 장면 id를 새로 받아서 피해를 지운 마을이 다시 그려져요.
-function showDuelVillage(z,owner){
- const village=z.villages[owner];
- Object.assign(z,village,{s:{...village.s,id:'duel'+(++battleSession)},street:undefined,picked:[],plays:[],watched:0,sel:null,portfolio:false});
+// 대전 공격 하나(카드 한 장)를 stack()이 쓰는 모양으로 바꿔요.
+const duelPlayOf=attack=>[...attack.card_results].sort((a,b)=>a.play_order-b.play_order).map(result=>({card:result.card_code,hit:new Map(result.impact_details.map(row=>[row.symbol,row.impact_pct*100]))}));
+// owner 마을이 이번 판 앞쪽 upto개 공격까지 받은 카드들이에요.
+const duelPlaysOn=(d,owner,upto=d.attacks.length)=>d.attacks.slice(0,upto).filter(a=>a.attacker_id!==owner).flatMap(duelPlayOf);
+// 받은 피해를 미리 칠한 마을 그림이에요.
+function damagedStreet(village,plays,layout){
+ const last=plays.length?stack(village.holdings,plays).at(-1):null;
+ const changes=new Map(last?.buildings.map(b=>[b.id,b.returnPercent]));
+ return districtStreet({holdings:village.holdings.map(h=>({...h,change:changes.get(h.id)})),cash:0,layout});
 }
-// 지금 대전 상태에 맞는 마을·단계로 맞춰요. 끝났으면 결과 팝업에서 두 공격의 마을을 함께 써요.
+// 공격받는 마을은 메인 화면에, 공격하는 사람의 마을은 왼쪽 아래 작은 창에 둬요(영상 통화의 내 얼굴처럼).
+// 앞쪽 upto개 공격까지의 피해로 그리고, 같은 모습이면 다시 그리지 않아요. 바뀌면 장면 id를 새로 받아 두 마을이 자리를 바꿔요.
+function showDuelVillage(z,owner,upto=z.duel.attacks.length){
+ const d=z.duel,key=`${d.round}:${owner}:${upto}`;
+ if(z.view===key&&z.street)return;
+ const village=z.villages[owner],plays=duelPlaysOn(d,owner,upto);
+ const swapped=Boolean(z.owner)&&z.owner!==owner;
+ Object.assign(z,village,{s:{...village.s,id:'duel'+(++battleSession)},street:damagedStreet(village,plays,'battle'),picked:[],plays,sel:null,portfolio:false,view:key,swapped});
+ const attacker=owner===nickname?duelOther(d):nickname,other=z.villages[attacker];
+ z.pip=other?{owner:attacker,street:damagedStreet(other,duelPlaysOn(d,attacker,upto),'scout')}:null;
+}
+// 지금 대전 상태에 맞는 마을·단계로 맞춰요. 끝났으면 결과 팝업에서 두 사람 공격의 마을을 함께 써요.
 async function duelStage(z){
  const d=z.duel,other=duelOther(d);
+ await Promise.all([nickname,other].map(name=>duelVillage(z,name).catch(()=>{})));
  if(d.status==='tied'||d.status==='done'){
-  await Promise.all([nickname,other].map(name=>duelVillage(z,name).catch(()=>{})));
   if(!z.s){
    const shown=[other,nickname].find(name=>z.villages[name]);
    if(!shown)throw new ApiError(404,'');
@@ -1862,10 +1876,16 @@ async function duelStage(z){
   return;
  }
  const target=d.status==='playing'&&d.turn!==nickname?nickname:other;
- await duelVillage(z,target);
- if(z.owner!==target||z.phase==='end')showDuelVillage(z,target);
+ if(!z.villages[target])throw new ApiError(404,'');
+ if(z.phase==='end')z.view=null;
+ showDuelVillage(z,target);
  z.phase=d.status==='pending'?'wait':d.turn===nickname?'pick':'watch';
- if(z.phase==='pick')z.cards=d.my_cards.map(c=>c.code).filter(previewCard);
+ if(z.phase==='pick'){
+  // 이번 판에 낸 카드는 손패 뒤로 보내고 사용 횟수에서 빼요.
+  const used=d.attacks.filter(a=>a.attacker_id===nickname).flatMap(a=>a.card_results.map(r=>r.card_code));
+  z.cards=[...d.my_cards.map(c=>c.code),...used].filter(previewCard);
+  z.picked=used;
+ }
 }
 async function openDuel(id){
  if(traveling)return;
@@ -1874,8 +1894,9 @@ async function openDuel(id){
  let error='';
  try{
   const [d]=await Promise.all([getDuel(id),loadCards()]);
-  const z={duel:d,villages:{},round:d.round,seen:d.attacks.length,watched:0,picked:[],plays:[],sel:null};
+  const z={duel:d,villages:{},round:d.round,seen:d.attacks.length,picked:[],plays:[],sel:null};
   await duelStage(z);
+  z.swapped=false;
   await covered;
   leaveRaid(raid);
   raid=z;toastMsg='';R={s:'battle'};save();draw();
@@ -1890,68 +1911,83 @@ async function openDuel(id){
   else if(error)toast(error);
  }
 }
-// 상대 카드의 피해를 내 마을에 한 장씩 보여 줘요. step은 그 장까지 쌓인 피해예요.
-async function animateDuelSteps(z,steps){
- for(const step of steps){
-  await mountedStreet?.ready;
-  const mount=mountedStreet;
-  if(raid!==z||R.s!=='battle'||!mount)return;
-  stopFx();
-  const info=serverCards?.find(c=>c.code===step.card);
-  const prep=mount.prepareDamage(step.buildings);
-  const run=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:step.card,key:serverCardKey(step.card)??step.card,type:info?.category,name:cardName(step.card),targets:step.targets,onHit:(id,color)=>prep.then(r=>r?.hit?.(id,color))});
-  const [reveal]=await Promise.all([prep,run.done]);
-  if(raid!==z)return;
-  if(mount===mountedStreet)reveal?.();
- }
+// 상대 카드 한 장의 피해를 지금 메인 화면(내 마을)에 보여 줘요. step은 그 장까지 쌓인 피해예요.
+async function animateDuelStep(z,step){
+ await mountedStreet?.ready;
+ const mount=mountedStreet;
+ if(raid!==z||R.s!=='battle'||!mount)return;
+ stopFx();
+ const info=serverCards?.find(c=>c.code===step.card);
+ const prep=mount.prepareDamage(step.buildings);
+ const run=fx=playAttack({stage:()=>$('.ff-stage.ses'),card:step.card,key:serverCardKey(step.card)??step.card,type:info?.category,name:cardName(step.card),targets:step.targets,onHit:(id,color)=>prep.then(r=>r?.hit?.(id,color))});
+ const [reveal]=await Promise.all([prep,run.done]);
+ if(raid===z&&mount===mountedStreet)reveal?.();
 }
+const pause=ms=>new Promise(done=>setTimeout(done,ms));
+// 지금 차례 남은 시간(1분). 내 차례엔 카드 오른쪽 위, 상대 차례엔 포기하기 위에 두고, 10초 남으면 빨갛게 바꿔요.
+// 화면은 그대로 두고 글자만 매 순간 고쳐요. 선공이 아직 들어오지 않아 시간이 시작 전이면(turn_deadline 없음) 1:00에 멈춰 있어요.
+const duelLeft=d=>d?.turn_deadline?Date.parse(d.turn_deadline)-Date.now():null;
+const duelClock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+// 판의 첫 1분 앞에는 서버가 10초를 더 줘요(turn_deadline이 60초보다 멀어요). 그동안은 1:00에 멈춰 두고 둘러보라고만 알려요.
+const DUEL_TURN=60000;
+const duelLooking=z=>(duelLeft(z.duel)??0)>DUEL_TURN;
+const duelIntro=z=>`<p class="duel-intro" role="status"${(duelLeft(z.duel)??0)>DUEL_TURN?'':' hidden'}>${esc(duelOther(z.duel))}님의 마을을 공략할 전략을 세워보세요</p>`;
+function duelTimer(z){
+ const left=duelLeft(z.duel)??(z.duel.status==='playing'?DUEL_TURN:null);
+ if(left==null)return '';
+ return `<p class="duel-timer${left<=10000?' is-low':''}" role="timer" aria-label="${z.phase==='pick'?'내':'상대'} 남은 시간">${duelClock(Math.min(left,DUEL_TURN))}</p>`;
+}
+setInterval(()=>{
+ const el=$('.duel-timer'),left=duelLeft(raid?.duel);
+ if(!el||left==null)return;
+ el.textContent=duelClock(Math.min(left,DUEL_TURN));el.classList.toggle('is-low',left<=10000);
+ const intro=$('.duel-intro');
+ if(intro&&!intro.hidden&&left<=DUEL_TURN){intro.hidden=true;if(raid.phase==='pick')draw()}   // 둘러보기가 끝나면 카드를 꺼내요
+},250);
 // 새 대전 상태를 받아 화면을 옮겨요. 내 공격 응답도 여기로 와요.
 async function applyDuel(z,d){
  const before=z.duel;
  z.duel=d;
- if(d.round!==z.round){z.round=d.round;z.seen=0;z.tab=0;z.watched=0}
- const fresh=d.attacks.slice(z.seen).find(a=>a.attacker_id!==nickname);
- z.seen=d.attacks.length;
- if(fresh){
-  await duelVillage(z,nickname).catch(()=>{});
+ if(d.round!==z.round){z.round=d.round;z.seen=0;z.tab=0}
+ // 아직 못 본 상대 카드를 한 장씩 내 마을에 보여 줘요. 내 카드는 낼 때 이미 봤어요.
+ let fresh=false;
+ for(let i=z.seen;i<d.attacks.length;i++){
+  const attack=d.attacks[i];
+  fresh=true;
+  if(attack.attacker_id===nickname||!await duelVillage(z,nickname).then(()=>true,()=>false))continue;
   if(raid!==z)return;
-  if(z.villages[nickname]){
-   if(z.owner!==nickname)showDuelVillage(z,nickname);
-   z.phase='replay';draw();
-   // 이미 한 장씩 본 카드는 건너뛰고, 공격으로 확정된 나머지 장만 보여 줘요.
-   await animateDuelSteps(z,attackServerResult(z.s,z.holdings,fresh).steps.slice(z.watched));
-   z.watched=0;z.plays=[];
-   if(raid!==z)return;
-   await new Promise(done=>setTimeout(done,700));
-   if(raid!==z)return;
-  }
- }
- // 상대 차례: 상대가 카드를 낼 때마다(played) 그 장의 피해를 바로 내 마을에 보여 줘요.
- const live=!fresh&&d.status==='playing'&&d.round===z.round&&d.turn!==nickname?d.played??[]:[];
- let watched=false;
- if(live.length!==z.watched&&await duelVillage(z,nickname).then(()=>true,()=>false)){
-  if(raid!==z)return;
-  if(z.owner!==nickname)showDuelVillage(z,nickname);
-  if(live.length<z.watched){mountedStreet?.resetDamage();z.plays=[];z.watched=0}   // 상대가 처음부터 다시 냈어요
+  showDuelVillage(z,nickname,i);
   z.phase='replay';draw();
-  for(const code of live.slice(z.watched)){
-   const result=await stressTest(code,z.positions).catch(()=>null);
+  if(z.swapped){await pause(650);z.swapped=false}   // 두 마을이 자리를 바꾸는 동안 기다려요
+  if(raid!==z)return;
+  const plays=[...z.plays,...duelPlayOf(attack)];
+  for(const step of stack(z.holdings,plays).slice(z.plays.length)){
+   await animateDuelStep(z,step);
    if(raid!==z)return;
-   if(!result)break;   // 다음 확인 때 다시 해요
-   z.plays.push(serverPlay(code,result));
-   await animateDuelSteps(z,[stack(z.holdings,z.plays).at(-1)]);
-   if(raid!==z)return;
-   z.watched++;
   }
-  z.phase='watch';watched=true;
+  z.plays=plays;z.view=`${d.round}:${nickname}:${i+1}`;
+  await pause(700);
+  if(raid!==z)return;
  }
+ z.seen=d.attacks.length;
+ // 차례가 바뀌었는데 공격이 늘지 않았으면 시간이 지나 별 0개로 넘어간 거예요.
+ if(before.status==='playing'&&d.round===before.round&&d.turn!==before.turn&&d.attacks.length===before.attacks.length)
+  toast(before.turn===nickname?'시간 초과! 이번 차례는 별 0개로 넘어갔어요':`${esc(before.turn)}님이 시간 안에 카드를 내지 않았어요`);
  const same=['status','round','turn','challenger_rematch','opponent_rematch'].every(key=>before[key]===d[key]);
- if(same&&!fresh&&z.phase!=='replay'){if(watched&&R.s==='battle')draw();return}
+ if(same&&!fresh&&z.phase!=='replay')return;
  try{await duelStage(z)}catch{z.phase=d.status==='playing'||d.status==='pending'?'gone':'end'}
  if(raid!==z||R.s!=='battle')return;
  draw();
  if(z.phase==='pick')$('.battle-hand-row [data-a^="pick:"]')?.focus({preventScroll:true});
  else if(z.phase==='end')$('.duel-result .ff-btn--pri')?.focus({preventScroll:true});
+}
+// 왼쪽 아래 작은 창: 지금 공격하는 사람의 마을이에요. 마을 그림과 같은 장면에 붙어서, 장면이 바뀔 때만 다시 그려져요.
+// 상대 차례에는 작은 창을 누르면 두 마을의 자리만 바꿔 볼 수 있어요(타이머·포기하기는 그대로).
+function duelPip(z){
+ const pip=z.pip;
+ if(!pip)return '';
+ const name=pip.owner===nickname?'내 마을':esc(pip.owner)+' 마을';
+ return `<figure class="duel-pip" data-a="duelPeek" role="button" tabindex="0" aria-label="${name} 크게 보기"><div class="duel-pip-view" aria-hidden="true">${pip.street.markup}</div><figcaption>${pip.owner===nickname?'내 마을':esc(pip.owner)}</figcaption></figure>`;
 }
 let duelPolling=false;
 setInterval(async()=>{
@@ -1962,7 +1998,7 @@ setInterval(async()=>{
  try{
   const d=await getDuel(z.duel.id);
   if(raid!==z||z.busy||['processing','replay'].includes(z.phase))return;
-  if(z.phase==='pick'&&d.status==='playing'&&d.round===z.round){z.duel=d;return}
+  if(z.phase==='pick'&&d.status==='playing'&&d.round===z.round&&d.turn===nickname){z.duel=d;return}
   await applyDuel(z,d);
  }catch(error){
   if(error?.status===404&&raid===z){nav({s:'friends',tab:'req'});toast('상대가 대전 요청을 거절했어요')}
@@ -1987,11 +2023,17 @@ function duelBar(z){
  };
  return `<div class="ff-duel-bar" role="group" aria-label="1대1 대전${d.round>1?` ${d.round}번째 판`:''}">${plate(nickname)}<i aria-hidden="true">VS</i>${plate(other)}</div>`;
 }
-// 결과 팝업: 두 공격을 넘겨 보고, 내가 이겼으면 승리!, 졌으면 패배!예요.
+// 한 사람이 낸 카드 한 장짜리 공격들을 3장 공격 하나처럼 합쳐요(결과 팝업이 전투와 같은 모양을 써요).
+function mergeDuelAttacks(list){
+ const sum=key=>list.reduce((total,a)=>total+Number(a[key]),0);
+ return {...list[0],card_results:list.flatMap(a=>a.card_results).map((result,i)=>({...result,play_order:i})),
+  weighted_return_pct:sum('weighted_return_pct'),stars:sum('stars'),reward:sum('reward'),fee:sum('fee'),loss:sum('loss')};
+}
+// 결과 팝업: 두 사람의 공격을 넘겨 보고, 내가 이겼으면 승리!, 졌으면 패배!예요.
 function duelResult(z){
  const d=z.duel,other=duelOther(d),tied=d.status==='tied';
  const title=tied||!d.winner?'무승부':d.winner===nickname?'승리!':'패배!';
- const order=d.attacks.map((attack,i)=>({attack,by:duelAttacker(d,i)})).sort((a,b)=>(a.by!==nickname)-(b.by!==nickname));
+ const order=[nickname,other].map(by=>({by,list:d.attacks.filter(a=>a.attacker_id===by)})).filter(row=>row.list.length).map(({by,list})=>({by,attack:mergeDuelAttacks(list)}));
  const tab=Math.min(z.tab??0,Math.max(0,order.length-1)),shown=order[tab];
  const tabs=order.length>1?`<div class="ff-friend-tabs duel-tabs" role="group" aria-label="공격 결과">${order.map((row,i)=>`<button type="button" data-a="duelTab:${i}" aria-pressed="${i===tab}"><span>${row.by===nickname?'내 공격':esc(row.by)+' 공격'}</span> <em>★${row.attack.stars}</em></button>`).join('')}</div>`:'';
  let body='<p class="ctr mut">공격 기록이 없어요</p>';
@@ -2017,19 +2059,21 @@ const duelForfeitDialog=z=>`<div class="scrim" data-a="duelForfeit:no"></div>
 function duelOverlay(z){
  const other=esc(duelOther(z.duel));
  if(z.phase==='end')return duelResult(z);
- if(z.phase==='pick')return cardPicker(z,'raidUse','',null);
+ // 둘러보는 10초 동안은 카드를 숨기고, 상대 차례처럼 포기하기 위에 1:00만 둬요.
+ if(z.phase==='pick'&&duelLooking(z))return `${duelIntro(z)}${duelTimer(z)}<div class="raid-actions duel-actions">${duelForfeitButton(z)}</div>`;
+ if(z.phase==='pick')return cardPicker(z,'raidUse',duelTimer(z),null);
  if(z.phase==='processing')return '';
- const message=z.phase==='wait'?`${other}님이 대전을 수락하길 기다리고 있어요`
-  :z.phase==='watch'?`${other}님이 내 마을을 공격할 카드를 고르고 있어요`
-  :z.phase==='replay'?`${other}님이 공격하고 있어요`:'상대 마을에 건물이 없어서 대전을 이어갈 수 없어요';
- const status=`<p class="ff-raid-pending" role="status">${message}</p>`;
- if(z.phase==='replay')return status;
- return `<div class="raid-actions duel-actions">${status}${z.phase==='wait'?btn('요청 취소','duelCancel','flat',z.busy?'disabled':''):duelForfeitButton(z)}</div>`;
+ // 상대 차례·상대 공격 연출 중에는 문구 없이 마을만 보여 줘요. 상대 차례엔 포기하기 위에 상대 남은 시간을 둬요.
+ if(z.phase==='replay')return '';
+ if(z.phase==='watch')return `${duelIntro(z)}${duelTimer(z)}<div class="raid-actions duel-actions">${duelForfeitButton(z)}</div>`;
+ const message=z.phase==='wait'?`${other}님이 대전을 수락하길 기다리고 있어요`:'상대 마을에 건물이 없어서 대전을 이어갈 수 없어요';
+ return `<div class="raid-actions duel-actions"><p class="ff-raid-pending" role="status">${message}</p>${z.phase==='wait'?btn('요청 취소','duelCancel','flat',z.busy?'disabled':''):duelForfeitButton(z)}</div>`;
 }
 // 낸 카드는 손패 뒤로 보내고 남은 사용 횟수를 함께 보여 줘요.
 function cardPicker(z,act,controls='',selected=z.sel){
  const capacity=Math.min(RAID_CARDS,z.cards.length);
- const remaining=Math.max(0,capacity-z.picked.length);
+ // 대전은 시간이 지나 넘어간 차례도 기회 하나를 써요(서버의 my_turns_left).
+ const remaining=Math.max(0,z.duel?.my_turns_left!=null?Math.min(capacity,z.duel.my_turns_left):capacity-z.picked.length);
  const status=`${controls}<p class="raid-count" role="status">사용 가능 카드 ${remaining}/${capacity}</p>`;
  return hand(z.cards,selected,act,Object.fromEntries(z.picked.map(c=>[c,true])),status);
 }
@@ -2064,9 +2108,9 @@ V.battle=()=>{const z=raid,s=z.s;
  const head=renderRaidHud({
   title:s.t,icon:avatar(z.duel?duelIcon(z.duel,s.t):friends?.friends.find(row=>row.nickname===s.t)?.icon),
   value:total,sectors,expanded:Boolean(z.portfolio),portfolio:z.portfolio?raidPortfolioRows(z.holdings,total):'',
-  retreat:z.phase!=='pick'?'':z.duel?duelForfeitButton(z,'pri raid-return'):returnButton,
+  retreat:z.phase!=='pick'||z.duel&&duelLooking(z)?'':z.duel?duelForfeitButton(z,'pri raid-return'):returnButton,   // 둘러보는 동안엔 아래 큰 포기하기 하나만
  });
- if(z.duel)return {header:duelBar(z)+head,street:street.markup,overlay:z.waitingForResult?'<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>':duelOverlay(z),dialog:z.confirmForfeit?duelForfeitDialog(z):'',phase:z.phase,mode:'raid'};
+ if(z.duel)return {header:duelBar(z)+head,street:street.markup+duelPip(z),overlay:z.waitingForResult?'<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>':duelOverlay(z),dialog:z.confirmForfeit?duelForfeitDialog(z):'',phase:z.phase,mode:'raid'};
  let over='';
  if(z.phase==='scout')over=`<div class="raid-actions">${returnButton}${z.friend?'':btn('다른 마을','raidNext','flat')}${btn(z.reserving?'전투 준비 중':'전투','raidStart','pri',z.reserving?'disabled':'')}</div>`;
  if(z.phase==='pick')over=cardPicker(z,'raidUse','',null);
@@ -2166,7 +2210,7 @@ function raidDetail(result){
 async function playRaid(flight=Promise.resolve(true)){
  const z=previewBattle(),screen=R.s;
  if(!z?.sel||z.phase!=='pick'||R.quit||z.portfolio)return;
- const card=z.sel,final=z.picked.length===RAID_CARDS-1,gone=()=>previewBattle()!==z||R.s!==screen;
+ const card=z.sel,final=Boolean(z.duel)||z.picked.length===RAID_CARDS-1,gone=()=>previewBattle()!==z||R.s!==screen;
  const records=Boolean(z.owner||z.quest);
  z.phase='processing';z.launching=true;z.submitting=final&&records;
  let waiting=records,waitTimer;
@@ -2190,8 +2234,8 @@ async function playRaid(flight=Promise.resolve(true)){
  const submitFinal=async()=>{
   const codes=[...z.picked,card];
   if(z.duel){
-   const d=await duelAttack(z.duel.id,codes);
-   const mine=d.attacks.find(a=>a.attacker_id===nickname);
+   const d=await duelAttack(z.duel.id,card);
+   const mine=d.attacks.filter(a=>a.attacker_id===nickname).at(-1);
    z.result=attackServerResult(z.s,z.holdings,mine);z.next=d;
    S.cash+=z.result.reward-z.result.fee;save();
   }else if(z.quest){
@@ -2230,7 +2274,6 @@ async function playRaid(flight=Promise.resolve(true)){
   }
   z.phase='pick';
   if(z.duel&&error.status===409){
-   z.picked=[];z.plays=[];mountedStreet?.resetDamage();
    toast(/Not enough game cash/.test(error.message)?'출정비를 낼 현금이 모자라요':'대전 상태가 바뀌었어요. 다시 불러올게요');
    getDuel(z.duel.id).then(d=>{if(raid===z)applyDuel(z,d)},()=>{});
    return;
@@ -2251,13 +2294,11 @@ async function playRaid(flight=Promise.resolve(true)){
   if(request){
    step=await earlyStep;
    // 연출용 계산을 못 받았으면 예전처럼 서버 결과를 기다렸다가 연출해요
-   if(!step){await request;step=z.result.steps.at(-1)}
+   if(!step){await request;step=z.duel?stack(z.holdings,[...z.plays,...duelPlayOf(z.next.attacks.filter(a=>a.attacker_id===nickname).at(-1))]).at(-1):z.result.steps.at(-1)}
    resultAvailable();
   }else{
    const play=records?serverPlay(card,(z.preview?.card===card?await z.preview.result:null)??await stressTest(card,z.positions),serverCards?.find(c=>c.code===card)?.context?.kospi_change_pct):practicePlay(z.s,card,z.holdings,z.picked.length);
    z.plays.push(play);
-   // 대전에서는 첫째·둘째 장을 낼 때마다 서버에 알려서 상대 화면에도 바로 같은 연출이 나와요.
-   if(z.duel)void duelPlay(z.duel.id,card,z.picked.length).catch(()=>{});
    step=stack(z.holdings,z.plays).at(-1);
    if(final){
     z.result=practiceRaidResult(z.s,[...z.picked,card],z.holdings);
@@ -2299,10 +2340,10 @@ async function playRaid(flight=Promise.resolve(true)){
   return;
  }
  if(z.duel&&z.next){
-  // 내 공격이 끝나면 별을 알려 주고, 상대 차례(내 마을) 또는 결과로 넘어가요.
+  // 카드 한 장이 끝나면 별을 알려 주고, 두 마을이 자리를 바꿔 상대 차례(내 마을) 또는 결과로 넘어가요.
   z.submitting=false;z.seen=z.next.attacks.length;
-  toast(`별 ${z.result.stars}개를 얻었어요`);
-  await new Promise(done=>setTimeout(done,1200));
+  if(z.result.stars)toast('별을 얻었어요');
+  await pause(1100);
   if(raid===z)await applyDuel(z,z.next);
   return;
  }
@@ -2446,8 +2487,16 @@ function coach(){
 }
 // ── 그리기
 let mountedStreet;
+let pipStreet;
 function mountStreet(){
- const root=$('.ff-street');
+ // 대전의 작은 창 마을은 메인 마을과 따로 붙여요.
+ const pipRoot=$('.duel-pip .ff-street');
+ if(pipRoot!==pipStreet?.root){
+  pipStreet?.controller.abort();pipStreet=undefined;
+  const pip=R.s==='battle'&&raid?.pip?.street;
+  if(pipRoot&&pip){const controller=new AbortController();pipStreet={controller,root:pipRoot,...pip.mount(pipRoot,controller.signal)}}
+ }
+ const root=$('.ff-street:not(.duel-pip .ff-street)');
  if(root&&mountedStreet?.root===root)return;
  mountedStreet?.controller.abort();
  mountedStreet=undefined;
@@ -2906,6 +2955,11 @@ const A={
   try{await dropDuel(z.duel.id);duels=duels.filter(d=>d.id!==z.duel.id);nav({s:'friends',tab:'req'})}
   catch(error){if(raid===z)toast(error.status===409?'상대가 이미 수락했어요':'요청을 취소하지 못했어요')}   // 수락됐으면 다음 확인 때 내 차례로 넘어가요
   finally{z.busy=false;if(raid===z)draw()}
+ },
+ duelPeek:()=>{
+  const z=raid;
+  if(!z?.duel||z.phase!=='watch'||!z.pip)return;
+  showDuelVillage(z,z.pip.owner);draw();
  },
  duelTab:i=>{if(raid?.phase!=='end')return;raid.tab=+i;draw();$(`[data-a="duelTab:${+i}"]`)?.focus({preventScroll:true})},
  duelRematch:answer=>duelAction(id=>duelRematch(id,answer==='yes'),'답을 보내지 못했어요. 다시 시도해 주세요'),
