@@ -19,6 +19,17 @@ const damageTint = {normal:0, minor:1, moderate:2, severe:3};
 // 건물 위 숫자: 전투에서는 약점(시장 평균보다 더 떨어진 %p), 약점이 없으면 '방어'(2026-12-10). 그 밖에는 가격 변화율이에요.
 const tagOf = ({change, weak}) => weak == null ? {text: sg(change), cls: cl(change)}
   : weak >= 0.05 ? {text: sg(-weak) + 'p', cls: 'weak'} : {text: '방어', cls: 'shield'};
+// 한 업종 종목이 많으면 여러 칸짜리 마을(town) 하나로 합쳐 그려요. 그 조각들은 자기 종목 id가 없어서
+// 피해(가격 변화·약점)를 구성 종목 값을 비중대로 섞어 받고, 이름표는 뒷줄 가운데 조각 하나에만 달아요(2026-12-10).
+const TAG_PIECE = 1;
+const tagShown = ({change, piece}) => change != null && (!piece || piece.i === TAG_PIECE);
+const valueFor = (stock, map) => {
+  if (!map) return undefined;
+  if (!stock.members) return map.get(stock.id);
+  const known = stock.members.filter(member => map.get(member.id) != null);
+  const weight = known.reduce((sum, member) => sum + member.weight, 0);
+  return known.length ? known.reduce((sum, member) => sum + member.weight * map.get(member.id), 0) / (weight || 1) : undefined;
+};
 const MIN_PIXEL_RATIO = 1.7;
 const artImage = Object.assign(new Image(), {src: atlas});        // 무너짐 연출이 건물 한 채를 옮겨 그릴 때 써요
 const MAX_CANVAS_EDGE = 2200;
@@ -134,8 +145,8 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         fountain.style.top = `${plan.fountain.y}px`;
       }
       layer.innerHTML = plan.sprites.map((sprite, i) => {
-        const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;
-        const tagged = change != null && !piece;
+        const {left,top,width,height,id,name,block,slot,level,town,piece} = sprite;
+        const tagged = tagShown(sprite);
         const label = tagged ? tagOf(sprite) : null;
         const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(lossOf(sprite))}" data-sprite="${i}"${sprite.id === plan.previewSprite ? ' data-preview' : ''} aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
         const tag=`<span class="vtag ${label?.cls ?? ''}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${tagged?'':'hidden'}>${label?.text ?? ''}</span>`;
@@ -401,15 +412,15 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         current.sprites.forEach(stock => {
           const key = [stock.id, stock.town].find(k => k != null && (animate.includes(k) || soft.includes(k)));
           if (key == null) return;
-          const next = damageState(lossOf({change: changes.get(stock.id), weak: weaks?.get(stock.id)}));
+          const next = damageState(lossOf({change: valueFor(stock, changes), weak: valueFor(stock, weaks)}));
           if (soft.includes(key) && next === damageState(lossOf(stock))) return;   // 모습이 그대로면 건너뛰어요
           const made = buildingCopy(stock);
           if (made) moving.push([made, next, soft.includes(key) && !animate.includes(key)]);
         });
       }
       const update = stock => {
-        stock.change = changes.get(stock.id);
-        stock.weak = weaks?.get(stock.id);
+        stock.change = valueFor(stock, changes);
+        stock.weak = valueFor(stock, weaks);
         stock.loss = lossOf(stock);
         stock.damage = damageTint[damageState(stock.loss)];
       };
@@ -419,7 +430,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         update(stock);
         layer.querySelector(`[data-sprite="${index}"]`).dataset.damage = damageState(stock.loss);
         const tag = layer.querySelector(`[data-tag="${index}"]`);
-        tag.hidden = stock.change == null || Boolean(stock.piece);
+        tag.hidden = !tagShown(stock);
         const shown = tag.hidden ? null : tagOf(stock);
         tag.textContent = shown?.text ?? '';
         tag.className = `vtag ${shown?.cls ?? ''}`;
