@@ -80,14 +80,24 @@ const cite = (source, href) => source
   ? `<small class="story-cite">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(source)}</a>` : esc(source)}</small>` : '';
 
 /** groupShare: Map(업종 그룹 이름 → 마을 비중). 설명이 없는 카드면 빈 문자열이에요 */
+// 문장마다 새 줄에서 시작해요. 한 문장이 줄 끝에서 한두 단어만 걸치고 넘어가면 읽기 어려워서요(2026-12-10).
+// 숫자는 앞 낱말과 붙이고('평균 / −14.0%' 방지), 괄호·가운뎃점은 앞뒤 글자와 붙이고('(화이트리스트) / 에서도', '스마트폰· / 전기차' 방지),
+// '이·그·저·한'은 뒷말과 붙여요('주황이 이 / 마을의' 방지).
+export const sentences = text => esc(text)
+  .replace(/ (?=[−+-]?\d)/g, '\u00a0')
+  .replace(/([가-힣])(?=[(·])/g, '$1\u2060')
+  .replace(/(^|\s)([이그저한]) (?=[가-힣])/g, '$1$2\u00a0')
+  .replace(/([)·])(?=[가-힣])/g, '$1\u2060')
+  .replace(/([.!?])\s+/g, '$1<br>');
+
 export function cardStory(code, groupShare = new Map()) {
   const d = CARD_DETAIL[code];
   if (!d) return '';
   const inds = d.inds.filter(b => (groupShare.get(b.g) || 0) > 0)
     .sort((a, b) => groupShare.get(b.g) - groupShare.get(a.g)).slice(0, 2);
-  const event = `<section class="story-step"><h4>무슨 일이 있었나</h4><p><b>사건</b>${esc(d.what)}</p><p><b>영향</b>${esc(d.impact)}</p></section>`;
-  const market = d.market ? `<section class="story-step"><h4>전문가가 본 시장</h4><p>${esc(d.market.text)}</p>${cite(d.market.source, d.market.href)}</section>` : '';
+  const event = `<section class="story-step"><h4>무슨 일이 있었나</h4><p><b>사건</b>${sentences(d.what)}</p><p><b>영향</b>${sentences(d.impact)}</p></section>`;
+  const market = d.market ? `<section class="story-step"><h4>전문가가 본 시장</h4><p>${sentences(d.market.text)}</p>${cite(d.market.source, d.market.href)}</section>` : '';
   const sector = inds.length ? `<section class="story-step"><h4>업종이 더 빠진 이유</h4>${inds.map(b =>
-    `<div class="story-ind"><b>${esc(b.g)}</b><p>${esc(b.text)}</p>${b.expert ? `<p class="story-ex">${esc(b.expert)}</p>` : ''}${cite(b.source, b.href)}</div>`).join('')}</section>` : '';
+    `<div class="story-ind"><b>${esc(b.g)}</b><p>${sentences(b.text)}</p>${b.expert ? `<p class="story-ex">${sentences(b.expert)}</p>` : ''}${cite(b.source, b.href)}</div>`).join('')}</section>` : '';
   return `<div class="raid-story">${event}${market}${sector}</div>`;
 }

@@ -1,5 +1,5 @@
 /* Fortfolio UI 부품 스타일. 색·간격·모서리·그림자는 tokens.css 변수만 씀 */
-.ff { font-family: var(--font-sans); color: var(--ink); font-size: 13px; line-height: 1.45; word-break: keep-all; -webkit-font-smoothing: antialiased; }
+.ff { font-family: var(--font-sans); color: var(--ink); font-size: 13px; line-height: 1.45; word-break: keep-all; text-wrap: pretty; -webkit-font-smoothing: antialiased; }
 /* 움직임 값. 구현할 때 이 변수만 바꾸면 돼요 (자세한 명세는 motion.md) */
 .ff { --ff-ease-out: cubic-bezier(.2, .8, .2, 1); --ff-dur-press: 90ms; --ff-dur-lift: 160ms; --ff-dur-sheet: 300ms; --ff-dur-fade: 200ms; }
 .ff *, .ff *::before, .ff *::after { box-sizing: border-box; }

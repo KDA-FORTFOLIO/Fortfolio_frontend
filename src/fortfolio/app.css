@@ -743,20 +743,20 @@ html:not([data-webview]) #app .attack-card-skin .holder{zoom:calc(1 / var(--card
 .ff .raid-actions{position:absolute;z-index:3;inset-inline:14px;bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
 .ff .raid-actions .ff-btn{min-height:56px;font-size:17px}
 /* 전투 정찰: 가운데 큰 전투 버튼, 양옆은 후퇴·다른 마을 동그란 버튼. 색은 홈 버튼과 같고, 입체감은 마을 이름·오른쪽 아이콘처럼 얕게 해요. */
-.ff .raid-actions.scout-actions{grid-template-columns:68px minmax(0,1fr) 68px;gap:12px;align-items:center}
-.ff .raid-actions.scout-actions:not(:has(> [data-a="raidNext"])){grid-template-columns:68px minmax(0,1fr)}
+.ff .raid-actions.scout-actions{grid-template-columns:58px minmax(0,1fr) 58px;gap:10px;align-items:center}
+.ff .raid-actions.scout-actions:not(:has(> [data-a="raidNext"])){grid-template-columns:58px minmax(0,1fr)}
 .ff .raid-actions.scout-actions > .ff-btn.ff-btn{
  --tone:#557561;--side:#3a5343;
- grid-row:1;grid-column:1;display:flex;align-items:center;justify-content:center;width:68px;min-width:0;min-height:68px;margin:0;padding:0;
+ grid-row:1;grid-column:1;display:flex;align-items:center;justify-content:center;width:58px;min-width:0;min-height:58px;margin:0;padding:0;
  border:1px solid var(--side);border-radius:50%;background:var(--tone);color:#fff;
  box-shadow:inset 0 1px #ffffff2e,0 2px var(--side),0 3px 6px #20312c2e;
 }
-.ff .raid-actions.scout-actions > .ff-btn.ff-btn svg{flex:none;width:28px;height:28px;stroke-width:2.5}
-.ff .raid-actions.scout-actions > [data-a="raidStart"].ff-btn svg{width:32px;height:32px}
+.ff .raid-actions.scout-actions > .ff-btn.ff-btn svg{flex:none;width:24px;height:24px;stroke-width:2.5}
+.ff .raid-actions.scout-actions > [data-a="raidStart"].ff-btn svg{width:27px;height:27px}
 .ff .raid-actions.scout-actions > .ff-btn.ff-btn:active{translate:0 1px;box-shadow:inset 0 1px #ffffff2e,0 1px var(--side)}
 .ff .raid-actions.scout-actions > [data-a="raidNext"].ff-btn{--tone:#3b828b;--side:#2a626a;grid-column:3}
-.ff .raid-actions.scout-actions > [data-a="raidStart"].ff-btn{--tone:#5771ab;--side:#415584;grid-column:2;width:100%;min-height:74px;gap:10px;border-radius:24px;font-size:25px;font-weight:850;white-space:nowrap}
-.ff .raid-actions.scout-actions > [data-a="raidStart"].ff-btn:disabled{gap:6px;font-size:17px}
+.ff .raid-actions.scout-actions > [data-a="raidStart"].ff-btn{--tone:#5771ab;--side:#415584;grid-column:2;width:100%;min-height:62px;gap:8px;border-radius:21px;font-size:21px;font-weight:850;white-space:nowrap}
+.ff .raid-actions.scout-actions > [data-a="raidStart"].ff-btn:disabled{gap:6px;font-size:15px}
 [data-ff-time="night"] .ff .raid-actions.scout-actions > .ff-btn.ff-btn{border-color:#ffffff9c}
 .ff .ff-raid-hud > .raid-return{position:relative;margin:6px auto 0 0;pointer-events:auto}
 .ff .ff-raid-hud > .raid-return.ff-btn--pri{background:var(--brand);color:#fff}
@@ -1135,6 +1135,10 @@ html:not([data-webview]) .ff .ff-settings-stage .ff-dialog{max-height:calc(100% 
 .ff-attack-summary small{font-size:11px;color:var(--ink-muted)}
 .ff-attack-summary span:last-child{text-align:right}
 .ff-attack-gain,.ff-gain-total strong{color:#1f7a4d;font-variant-numeric:tabular-nums}
+.ff-attack-row :is(.ff-attack-gain,.ff-attack-loss){white-space:nowrap} /* '현금'과 금액이 다른 줄로 갈라지지 않게 */
+/* 칸이 좁으면(PC 화면의 폰 틀 등) '상세 보기'를 '보기'로 줄여 금액 자리를 내줘요 */
+.ff-attack-row{container-type:inline-size}
+@container (max-width:250px){.ff-attack-more{display:none}}
 .ff-loss-total.ff-gain-total{background:#e8f5ec}
 .ff-attack-loss,.ff-loss-total:not(.ff-gain-total) strong{color:#a22a4d;font-variant-numeric:tabular-nums}
 .ff-loss-total{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;padding:10px;border-radius:10px;background:#fbeaf0;font-size:13px}
@@ -1170,7 +1174,10 @@ html:not([data-webview]) .ff .ff-settings-stage .ff-dialog{max-height:calc(100% 
 .ff .hs .hs-amt{display:grid;gap:2px;min-width:0}
 .ff .hs .hs-amt small{font-size:11px;line-height:1.2;color:var(--ink-muted)}
 .ff .hs .hs-t{align-items:center;padding-block:2px 4px}
-.ff .hs .hs-total{min-width:0;font-size:23px;font-weight:800;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ff .hs .hs-total{min-width:0;font-size:23px;font-weight:800;letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 금액이 길면 '원'만 다음 줄로 떨어지지 않게 금액은 한 줄로 두고, 등급 칩이 아랫줄 오른쪽으로 내려가요 */
+.ff .hs .hs-t:has(.hs-total){flex-wrap:wrap;row-gap:4px}
+.ff .hs .hs-t:has(.hs-total) .hs-lbl{margin-left:auto}
 .ff .hs .tier{position:relative;flex:none;gap:5px;height:19px;min-height:0;padding:0 9px 0 8px;border:0;border-radius:99px;background:var(--tier-hi,var(--panel));color:var(--tier-ink,var(--ink));font-size:11px;font-weight:700;line-height:1.2}
 .ff .hs .tier::before{content:"";position:absolute;inset:-10px -8px}
 .ff .hs .tier::after{content:"›";margin-left:1px;opacity:.6}
@@ -1487,6 +1494,7 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 /* 아래 단추 위 구분선 대신, 스크롤 영역 끝이 단추 쪽으로 자연스럽게 사라져요 */
 .ff-market-scroll:has(+ :is(.ff-market-foot,.ff-order-actions)){padding-bottom:26px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent)}
 
+.ff .ff-nobr{white-space:nowrap}
 /* 종목 정보(자산 시트 팝업·주문 화면) */
 .ff .ff-info{display:grid;gap:10px;min-width:0}
 .ff .ff-info-head{display:flex;flex-direction:column;gap:2px}

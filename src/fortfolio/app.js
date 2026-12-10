@@ -16,7 +16,7 @@ import { playAttack } from './attack-fx/index.js';
 import { loadingMarkup } from './loading.js';
 import { checkProgress } from './progress-fx/index.js';
 import { sfx, music } from './sound/index.js';
-import { cardStory, splitBar, splitKey } from './card-info.js';
+import { cardStory, sentences, splitBar, splitKey } from './card-info.js';
 import { isKrxSessionOpen } from './market-hours.js';
 import { applyServer, applyTierServer, boxRange, claimableStage, questState, questView, recordAdventure, recordBattle, recordBuy, recordClaim, recordSell, recordTierClaim, sampleInfo, startWelcome, syncLive, welcomePending, welcomeView, tierClaimable, tierRewardView, tierRewards } from './subquests.js';
 import { drawChests, openRewardChest } from './reward-chest/index.js';
@@ -498,7 +498,7 @@ const revengeButton=name=>btn('복수하기','revenge:'+esc(name),'pri');
 // 방어 기록(잃은 현금)과 공격 기록(가져온 현금)이 같은 행 모양을 써요.
 const attackRow=(name,icon,action,unread=false,loss,gain)=>`<button type="button" class="ln ff-attack-row" data-a="${action}">
  ${avatar(icon)}<span><b>${esc(name)}${unread?'<i class="attack-unread" aria-label="안 읽음"></i>':''}</b>
- ${Number(loss)>0?`<strong class="ff-attack-loss">현금 −${won(Number(loss))}</strong>`:''}${gain==null?'':`<strong class="ff-attack-gain">현금 +${won(Number(gain))}</strong>`}</span><b>상세 보기</b></button>`;
+ ${Number(loss)>0?`<strong class="ff-attack-loss">현금 −${won(Number(loss))}</strong>`:''}${gain==null?'':`<strong class="ff-attack-gain">현금 +${won(Number(gain))}</strong>`}</span><b><span class="ff-attack-more">상세 </span>보기</b></button>`;
 const attackSummary=(name,icon,change,rows,loss,broken=[],back='go:alerts',gain)=>{
  const [label,value,color]=dmg(change);
  const sorted=[...rows].sort((a,b)=>a.change-b.change);
@@ -709,10 +709,10 @@ const capText=v=>!v?'':v>=1e12?`${(v/1e12).toLocaleString('ko-KR',{maximumFracti
 // 종목 카드 전체가 단추예요. 누르면 매수 창이 열려요. 매도는 내 마을의 건물과 자산 시트에서 해요.
 function shopFirm(c){
  const [name,sector,,rate]=STOCKS[c],q=ownedQty(c),ready=priceReady(c),info=stockInfo[c]??{};
- const where=[info.market,info.group??shopSectors[sector]].filter(Boolean).join(' · ');
+ const where=[info.market,info.group??shopSectors[sector]].filter(Boolean).map(t=>`<span class="ff-nobr">${esc(t)}</span>`).join(' · '); // 업종 이름 중간에서 줄이 갈라지지 않게
  const tags=[info.cap?`<em>시총 ${capText(info.cap)}</em>`:'',info.holders?`<em>${num(info.holders)}명 보유</em>`:'',''].join('');
  return `<button type="button" class="ff-shop-firm" data-a="quick:buy:${esc(c)}">
- <span class="ff-firm-name"><span class="ff-firm-title"><b>${esc(name)}</b>${q?`<em class="mine">${num(q)}주 보유</em>`:''}</span><small>${esc(where)}</small></span>
+ <span class="ff-firm-name"><span class="ff-firm-title"><b>${esc(name)}</b>${q?`<em class="mine">${num(q)}주 보유</em>`:''}</span><small>${where}</small></span>
  <span class="ff-firm-price">${ready?`<b>${won(S.px[c])}</b>${noRate.has(c)?'':`<small class="${cl(rate)}">오늘 ${sg(rate)}</small>`}`:`<small>${checkedPrices.has(c)?'현재가 없음':'시세 확인 중'}</small>`}</span>
  ${tags?`<span class="ff-firm-tags">${tags}</span>`:''}<span class="ff-firm-go" aria-hidden="true">${ic(I.fwd,16)}</span></button>`;
 }
@@ -1103,7 +1103,7 @@ function infoTabBody(tab,info){
   tile('foreign','외국인 소진율',k?.foreign_exhaustion_rate==null?'—':`${Number(k.foreign_exhaustion_rate).toFixed(1)}%`)];
  const tiles=list.join('');
  const brief=last?`<p class="ff-info-brief">${last.year}년 매출 <b>${bigWon(last.revenue)}</b>${prev?`(전년 대비 ${yoy(last.revenue,prev.revenue)})`:''}, 영업이익 <b class="${cl(last.operating_income??0)}">${bigWon(last.operating_income)}</b>${prev?`(${yoy(last.operating_income,prev.operating_income)})`:''}</p>`:'';
- return `${brief}<div class="ff-info-tiles">${tiles}</div><p class="ff-info-note">항목을 누르면 뜻을 알려 줘요 · ${k?'지표: 키움증권 · 10분마다 갱신':'키움 지표를 불러오지 못했어요'}${last?' · 재무: DART 사업보고서':''}</p>`;
+ return `${brief}<div class="ff-info-tiles">${tiles}</div><p class="ff-info-note">${['항목을 누르면 뜻을 알려 줘요',...(k?['지표: 키움증권','10분마다 갱신']:['키움 지표를 불러오지 못했어요']),...(last?['재무: DART 사업보고서']:[])].map(t=>`<span class="ff-nobr">${t}</span>`).join(' · ')}</p>`;
 }
 // 종목 정보 본문(자산 시트의 팝업과 주문 화면에서 같이 써요)
 function stockInfoBody(c){
@@ -2238,7 +2238,7 @@ function raidPortfolioRows(holdings,total){
 }
 function impactRows(rows){
  return `<ul class="ff-impact-rows">${rows.map(row=>`<li><div><b>${esc(row.name)}</b><strong class="${cl(row.change)}">${sg(row.change)}</strong></div>
- <meter class="${cl(row.change)}" min="0" max="100" value="${Math.min(100,Math.abs(row.change))}" aria-label="${esc(row.name)} 변화 폭"></meter>${row.reason?`<small>${esc(row.reason)}</small>`:''}</li>`).join('')}</ul>`;
+ <meter class="${cl(row.change)}" min="0" max="100" value="${Math.min(100,Math.abs(row.change))}" aria-label="${esc(row.name)} 변화 폭"></meter>${row.reason?`<small>${sentences(row.reason)}</small>`:''}</li>`).join('')}</ul>`;
 }
 // 마을 업종 비중(큰 순서). 예상하기 보기와 배움 정리에 써요.
 function villageSectors(holdings){
@@ -2281,7 +2281,7 @@ function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,s
   const cmp=play.market==null?'':`<div class="raid-cmp" role="img" aria-label="시장 평균 ${sg(play.market)}, 이 마을 ${sg(play.change)}">
     <div><span>시장 평균</span><span class="raid-bar"><i style="width:${pct(Math.abs(play.market))}"></i></span><b class="${cl(play.market)}">${sg(play.market)}</b></div>
     <div class="vil"><span>이 마을</span><span class="raid-bar">${vilBar}</span><b class="${cl(play.change)}">${sg(play.change)}</b></div>
-    <p class="raid-why">${why}</p></div>`;
+    <p class="raid-why">${sentences(why)}</p></div>`;
   // 카드 줄의 큰 숫자는 시장 평균과의 차이예요: 약점이면 −%p, 덜 내렸으면 +%p(평균을 모르면 마을 변화율).
   // 배지는 공격하는 쪽이면 약점 적중/공격 실패, 방어하는 쪽이면 약점 뚫림/방어 성공이에요. 건물 위 '방어'는 그대로예요.
   const head=known?`<strong class="raid-gap ${hit?'weak':'shield'}">${hit?'−':'+'}${gp}</strong>`:`<strong class="${cl(play.change)}">${sg(play.change)}</strong>`;
@@ -2291,12 +2291,12 @@ function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,s
    const sec=sectorOf(row),hot=worstSector&&sec===worstSector[0]&&at===0;
    const group=groupOf(row.name)??(sec?SEC[sec]??sec:'');
    return `<li${hot&&!story?' class="worst"':''}><div><span class="raid-stock"><b>${esc(row.name)}</b>${group?`<small class="raid-sec">${esc(group)}</small>`:''}</span><strong class="${cl(row.change)}">${sg(row.change)}</strong></div>
-   <meter class="${cl(row.change)}" min="0" max="100" value="${Math.min(100,Math.abs(row.change))}" aria-label="${esc(row.name)} 변화 폭"></meter>${row.reason&&!story?`<small class="raid-reason">${esc(row.reason)}</small>`:''}</li>`;
+   <meter class="${cl(row.change)}" min="0" max="100" value="${Math.min(100,Math.abs(row.change))}" aria-label="${esc(row.name)} 변화 폭"></meter>${row.reason&&!story?`<small class="raid-reason">${sentences(row.reason)}</small>`:''}</li>`;
   }).join('');
   const detail=story?cardStory(play.card,shares):'';
   return `<li><details class="raid-play${known?hit?' is-hit':' is-miss':''}"${open===-2||index===open?' open':''}><summary>
    <span class="raid-face attack-card-skin">${face?`<span class="holder">${face}</span>`:''}</span>
-   <span class="raid-meta"><b>${esc(cardName(play.card))}</b>${badge}</span>
+   <span class="raid-meta"><b>${esc(cardName(play.card)).replace(/ ([^ ]{1,2})$/,'\u00a0$1')}</b>${badge}</span>
    ${change?head:''}${star}<i class="raid-chev" aria-hidden="true"></i></summary>
    <div class="raid-body">${cmp}${story?detail+`<details class="raid-more"><summary><span class="more-show">종목별 영향 더보기</span><span class="more-hide">종목별 영향 접기</span></summary>`:(worstSector?`<p class="raid-worst"><b>가장 아픈 업종 : ${esc(SEC[worstSector[0]]??worstSector[0])}</b><strong class="${cl(worstSector[1])}">마을 ${sg(worstSector[1]).replace('%','%p')}</strong></p>`:'')+'<h4>종목별 영향과 이유</h4>'}<ul class="ff-impact-rows raid-rows">${items}</ul>${story?'</details>':''}</div></details></li>`;
  }).join('')}</ul>`;
