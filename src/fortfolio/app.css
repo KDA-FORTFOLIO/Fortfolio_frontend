@@ -1514,3 +1514,19 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .ff-req-kind.is-duel{background:color-mix(in srgb,var(--brand) 16%,#fff);color:var(--brand)}
 .ff .ff-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .ff .ff-raid-hud > .ff-icon-btn{gap:4px;color:var(--brand);font-weight:800}
+
+/* 1:1 duel, alternating cards: the attacked village fills the screen, the attacker's sits small at the bottom left */
+.ff .duel-pip{position:absolute;z-index:3;left:12px;bottom:198px;width:28.8%;max-width:120px;aspect-ratio:1;margin:0;overflow:hidden;border:2px solid var(--panel);border-radius:14px;background:#cdd3de;box-shadow:0 4px 14px rgb(20 30 60 / 28%);pointer-events:none}
+.ff .duel-pip-view{position:absolute;inset:0}
+.ff .duel-pip :is(.vtag,.vtraffic){display:none}
+.ff .duel-pip figcaption{position:absolute;inset:auto 0 0;padding:3px 6px;background:linear-gradient(transparent,rgb(15 22 45 / 70%));color:#fff;font-size:11px;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Above the status line and its buttons while watching */
+.ff .ff-stage:is([data-phase=watch],[data-phase=replay],[data-phase=wait],[data-phase=gone]) .duel-pip{bottom:130px}
+.ff .ff-stage[data-phase=end] .duel-pip{display:none}
+/* When the turn passes, the new main village opens out of the small window's corner and the small window pops in. */
+@media (prefers-reduced-motion:no-preference){
+ .ff .ff-stage.ses:has(.duel-pip)>.ff-village{animation:duel-swap .6s cubic-bezier(.2,.7,.2,1)}
+ .ff .duel-pip{animation:duel-pip-in .45s .25s cubic-bezier(.2,.7,.2,1) backwards}
+}
+@keyframes duel-swap{from{clip-path:circle(12% at 14% 82%)}to{clip-path:circle(150% at 14% 82%)}}
+@keyframes duel-pip-in{from{opacity:0;scale:.6;translate:-10% 10%}}
