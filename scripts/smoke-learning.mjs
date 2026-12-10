@@ -396,9 +396,10 @@ try {
   }
   await raidPage.locator('.raid-result').waitFor();
   assert.ok(await raidView.locator('.ff-vt:not([data-damage="normal"])').count() > 0);
-  const play = raidPage.locator('.raid-result .raid-play').filter({has:raidPage.locator('.raid-worst')}).first();
-  await play.locator('summary').tap();
-  assert.match(await play.locator('.raid-worst').innerText(), /가장 아픈 업종 : \S/);
+  // 전투 결과는 카드 설명(설명이 있는 카드만)을 보여 주고, 종목별 영향은 더보기로 펼쳐요.
+  const play = raidPage.locator('.raid-result .raid-play').filter({has:raidPage.locator('.raid-more')}).first();
+  await play.locator(':scope > summary').tap();
+  await play.locator('.raid-more > summary').tap();
   const label = play.locator('.raid-sec').first();
   assert.ok(await label.evaluate(pill => {
     const name = pill.previousElementSibling.getBoundingClientRect();
