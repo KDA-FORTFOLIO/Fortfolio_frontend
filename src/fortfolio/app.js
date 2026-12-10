@@ -1946,12 +1946,13 @@ async function animateDuelStep(z,step){
  if(raid===z&&mount===mountedStreet)reveal?.();
 }
 const pause=ms=>new Promise(done=>setTimeout(done,ms));
-// 내 차례 남은 시간(1분). 카드 오른쪽 위에 두고, 10초 남으면 빨갛게 바꿔요. 화면은 그대로 두고 글자만 매 순간 고쳐요.
+// 지금 차례 남은 시간(1분). 내 차례엔 카드 오른쪽 위, 상대 차례엔 포기하기 위에 두고, 10초 남으면 빨갛게 바꿔요.
+// 화면은 그대로 두고 글자만 매 순간 고쳐요. 선공이 아직 들어오지 않아 시간이 시작 전이면(turn_deadline 없음) 1:00에 멈춰 있어요.
 const duelLeft=d=>d?.turn_deadline?Date.parse(d.turn_deadline)-Date.now():null;
 const duelClock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 function duelTimer(z){
- const left=duelLeft(z.duel);
- return left==null?'':`<p class="duel-timer${left<=10000?' is-low':''}" role="timer" aria-label="남은 시간">${duelClock(left)}</p>`;
+ const left=duelLeft(z.duel)??(z.duel.status==='playing'?60000:null);
+ return left==null?'':`<p class="duel-timer${left<=10000?' is-low':''}" role="timer" aria-label="${z.phase==='pick'?'내':'상대'} 남은 시간">${duelClock(left)}</p>`;
 }
 setInterval(()=>{
  const el=$('.duel-timer'),left=duelLeft(raid?.duel);
@@ -2073,10 +2074,11 @@ function duelOverlay(z){
  if(z.phase==='end')return duelResult(z);
  if(z.phase==='pick')return cardPicker(z,'raidUse',duelTimer(z),null);
  if(z.phase==='processing')return '';
- const message=z.phase==='wait'?`${other}님이 대전을 수락하길 기다리고 있어요`
-  :z.phase==='watch'?`${other}님이 내 마을을 공격할 카드를 고르고 있어요`
-  :z.phase==='replay'?`${other}님이 공격하고 있어요`:'상대 마을에 건물이 없어서 대전을 이어갈 수 없어요';
- const actions=z.phase==='replay'?'':`<div class="raid-actions duel-actions">${z.phase==='wait'?btn('요청 취소','duelCancel','flat',z.busy?'disabled':''):duelForfeitButton(z)}</div>`;
+ // 상대 차례·상대 공격 연출 중에는 문구 없이 마을만 보여 줘요. 상대 차례엔 포기하기 위에 상대 남은 시간을 둬요.
+ if(z.phase==='replay')return '';
+ if(z.phase==='watch')return `${duelTimer(z)}<div class="raid-actions duel-actions">${duelForfeitButton(z)}</div>`;
+ const message=z.phase==='wait'?`${other}님이 대전을 수락하길 기다리고 있어요`:'상대 마을에 건물이 없어서 대전을 이어갈 수 없어요';
+ const actions=`<div class="raid-actions duel-actions">${z.phase==='wait'?btn('요청 취소','duelCancel','flat',z.busy?'disabled':''):duelForfeitButton(z)}</div>`;
  return `<p class="ff-raid-pending" role="status">${message}</p>${actions}`;
 }
 // 낸 카드는 손패 뒤로 보내고 남은 사용 횟수를 함께 보여 줘요.
