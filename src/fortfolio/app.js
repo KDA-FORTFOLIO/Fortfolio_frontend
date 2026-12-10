@@ -16,7 +16,7 @@ import { playAttack } from './attack-fx/index.js';
 import { loadingMarkup } from './loading.js';
 import { checkProgress } from './progress-fx/index.js';
 import { sfx, music } from './sound/index.js';
-import { splitBar, splitKey } from './card-info.js';
+import { cardStory, splitBar, splitKey } from './card-info.js';
 import { isKrxSessionOpen } from './market-hours.js';
 import { applyServer, applyTierServer, boxRange, claimableStage, questState, questView, recordAdventure, recordBattle, recordBuy, recordClaim, recordSell, recordTierClaim, sampleInfo, startWelcome, syncLive, welcomePending, welcomeView, tierClaimable, tierRewardView, tierRewards } from './subquests.js';
 import { drawChests, openRewardChest } from './reward-chest/index.js';
@@ -1805,7 +1805,7 @@ async function travel(friend,revenge=false){
 }
 // ── 1대1 대전(FRONTEND_GUIDE 13-1): 요청한 사람이 선공이에요. 공격할 차례면 상대 마을에서 카드 8장 중 3장을 내고,
 // 상대 차례면 내 마을을 띄워 두고 GET /duels/{id}를 불러 상대 공격이 오면 같은 연출로 보여 줘요.
-const DUEL_POLL=2500;
+const DUEL_POLL=1000;   // 웹소켓이 안 될 때 상대 공격이 늦게 뜨지 않게 자주 봐요
 async function changeDuel(action,arg){
  if(!connectedAccount||friendsBusy||!arg)return;
  if(action==='request'&&arg===nickname){friendsError='내 닉네임에는 요청을 보낼 수 없어요.';draw();return}
@@ -1941,8 +1941,9 @@ setInterval(()=>{
  const el=$('.duel-timer'),left=duelLeft(raid?.duel);
  if(!el||left==null)return;
  el.textContent=duelClock(Math.min(left,DUEL_TURN));el.classList.toggle('is-low',left<=10000);
- const intro=$('.duel-intro');
- if(intro&&!intro.hidden&&left<=DUEL_TURN){intro.hidden=true;if(raid.phase==='pick')draw()}   // 둘러보기가 끝나면 카드를 꺼내요
+ // 둘러보기가 시작되면 문구를 띄우고(상대 차례엔 마감만 바뀌어 다시 그리지 않아요), 끝나면 내리고 내 차례면 카드를 꺼내요.
+ const intro=$('.duel-intro'),looking=left>DUEL_TURN;
+ if(intro&&intro.hidden===looking){intro.hidden=!looking;if(raid.phase==='pick')draw()}
 },250);
 // 새 대전 상태를 받아 화면을 옮겨요. 내 공격 응답도 여기로 와요.
 async function applyDuel(z,d){
@@ -1989,20 +1990,24 @@ function duelPip(z){
  const name=pip.owner===nickname?'내 마을':esc(pip.owner)+' 마을';
  return `<figure class="duel-pip" data-a="duelPeek" role="button" tabindex="0" aria-label="${name} 크게 보기"><div class="duel-pip-view" aria-hidden="true">${pip.street.markup}</div><figcaption>${pip.owner===nickname?'내 마을':esc(pip.owner)}</figcaption></figure>`;
 }
-// 대전 웹소켓: 서버가 대전이 바뀔 때마다 changed를 보내면 GET으로 따라가요. 끊겨 있는 동안만 폴링이 대신하고, 다시 붙여요.
-let duelPolling=false,duelSocket=null,duelStale=false,duelRefused=null;
+// 대전 웹소켓: 서버가 대전이 바뀔 때마다 changed를 보내면 GET으로 따라가요.
+// 연결되면 서버가 곧바로 changed를 한 번 보내요. 그걸 받은 뒤에만 믿고(live) 폴링을 멈춰요. 끊겼거나 조용하면 폴링이 대신해요.
+const DUEL_SOCKET_HELLO=5000,DUEL_SOCKET_RETRY=30000;
+let duelPolling=false,duelSocket=null,duelStale=false,duelSocketPause={id:null,until:0};
 function syncDuelSocket(){
  const z=raid,id=z?.duel&&R.s==='battle'&&z.duel.status!=='done'?z.duel.id:null;
  if(duelSocket?.duelId===id)return;
  duelSocket?.close();duelSocket=null;
- if(!id||duelRefused===id)return;
+ if(!id||duelSocketPause.id===id&&Date.now()<duelSocketPause.until)return;
  const socket=duelSocket=openDuelSocket(id);
  socket.duelId=id;
- socket.onmessage=()=>{duelStale=true;refreshDuel()};
+ socket.onmessage=()=>{socket.live=true;duelStale=true;refreshDuel()};
  socket.onclose=event=>{
   if(duelSocket===socket)duelSocket=null;
-  if(event.code===4401||event.code===4404)duelRefused=id;   // 다시 붙어도 같아요: 폴링만 써요
+  if(event.code===4401||event.code===4404)duelSocketPause={id,until:Infinity};   // 다시 붙어도 같아요: 폴링만 써요
  };
+ // 열렸는데 첫 changed가 안 오면(프록시가 막는 등) 닫고 한동안 폴링만 써요.
+ setTimeout(()=>{if(!socket.live&&duelSocket===socket){duelSocketPause={id,until:Date.now()+DUEL_SOCKET_RETRY};socket.close()}},DUEL_SOCKET_HELLO);
 }
 async function refreshDuel(){
  const z=raid;
@@ -2020,7 +2025,7 @@ async function refreshDuel(){
 }
 setInterval(()=>{
  syncDuelSocket();
- if(duelSocket?.readyState!==WebSocket.OPEN||duelStale)refreshDuel();
+ if(!duelSocket?.live||duelStale)refreshDuel();
 },DUEL_POLL);
 async function duelAction(request,failure){
  const z=raid;
@@ -2163,8 +2168,16 @@ function sectorPain(rows,holdings){
  const list=[...by].sort((a,b)=>a[1]-b[1]);
  return {info,worst:list[0]&&list[0][1]<0?list[0]:null};
 }
+// 마을의 세부 업종(그룹) 비중. 전투·대전 결과의 카드 설명이 마을이 가진 업종을 고를 때 써요.
+function groupShares(holdings){
+ const total=holdings.reduce((sum,h)=>sum+h.value,0)||1,by=new Map();
+ for(const h of holdings){const g=groupOf(h.name);if(g)by.set(g,(by.get(g)??0)+h.value/total*100)}
+ return by;
+}
 // 카드마다 한 줄: 실제 카드 모습 + 별 여부. 누르면 시장과의 비교, 가장 아픈 업종, 종목별 이유가 펼쳐져요.
-function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true}={}){
+// story: 전투·대전 결과에서는 가장 아픈 업종·종목별 이유 대신 카드 상세 설명(사건·영향 → 전문가가 본 시장 → 업종이 더 빠진 이유)을 보여 줘요. 모험은 그대로예요.
+function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,story=false}={}){
+ const shares=story?groupShares(holdings):null;
  const got=stars?'별을 받았어요':'승리 조건을 채웠어요',none=stars?'별이 없어요':'승리 조건에 못 미쳤어요';
  return `<ul class="raid-plays" aria-label="사용한 카드">${plays.map((play,index)=>{
   const hit=play.star??(play.market==null?null:play.change<play.market),known=hit!=null,face=previewFace(play.card)?.face;
@@ -2182,18 +2195,18 @@ function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true}=
   const items=rows.map((row,at)=>{
    const sec=sectorOf(row),hot=worstSector&&sec===worstSector[0]&&at===0;
    const group=groupOf(row.name)??(sec?SEC[sec]??sec:'');
-   return `<li${hot?' class="worst"':''}><div><span class="raid-stock"><b>${esc(row.name)}</b>${group?`<small class="raid-sec">${esc(group)}</small>`:''}</span><strong class="${cl(row.change)}">${sg(row.change)}</strong></div>
-   <meter class="${cl(row.change)}" min="0" max="100" value="${Math.min(100,Math.abs(row.change))}" aria-label="${esc(row.name)} 변화 폭"></meter>${row.reason?`<small class="raid-reason">${esc(row.reason)}</small>`:''}</li>`;
+   return `<li${hot&&!story?' class="worst"':''}><div><span class="raid-stock"><b>${esc(row.name)}</b>${group?`<small class="raid-sec">${esc(group)}</small>`:''}</span><strong class="${cl(row.change)}">${sg(row.change)}</strong></div>
+   <meter class="${cl(row.change)}" min="0" max="100" value="${Math.min(100,Math.abs(row.change))}" aria-label="${esc(row.name)} 변화 폭"></meter>${row.reason&&!story?`<small class="raid-reason">${esc(row.reason)}</small>`:''}</li>`;
   }).join('');
+  const detail=story?cardStory(play.card,shares):'';
   return `<li><details class="raid-play${known?hit?' is-hit':' is-miss':''}"${open===-2||index===open?' open':''}><summary>
    <span class="raid-face attack-card-skin">${face?`<span class="holder">${face}</span>`:''}</span>
    <span class="raid-meta"><b>${esc(cardName(play.card))}</b>${badge}</span>
    ${change?`<strong class="${cl(play.change)}">${sg(play.change)}</strong>`:''}${star}<i class="raid-chev" aria-hidden="true"></i></summary>
-   <div class="raid-body">${cmp}${worstSector?`<p class="raid-worst"><b>가장 아픈 업종 : ${esc(SEC[worstSector[0]]??worstSector[0])}</b><strong class="${cl(worstSector[1])}">마을 ${sg(worstSector[1]).replace('%','%p')}</strong></p>`:''}
-   <h4>종목별 영향과 이유</h4><ul class="ff-impact-rows raid-rows">${items}</ul></div></details></li>`;
+   <div class="raid-body">${cmp}${story?detail+`<details class="raid-more"><summary><span class="more-show">종목별 영향 더보기</span><span class="more-hide">종목별 영향 접기</span></summary>`:(worstSector?`<p class="raid-worst"><b>가장 아픈 업종 : ${esc(SEC[worstSector[0]]??worstSector[0])}</b><strong class="${cl(worstSector[1])}">마을 ${sg(worstSector[1]).replace('%','%p')}</strong></p>`:'')+'<h4>종목별 영향과 이유</h4>'}<ul class="ff-impact-rows raid-rows">${items}</ul>${story?'</details>':''}</div></details></li>`;
  }).join('')}</ul>`;
 }
-const raidPlays=(result,seen,holdings)=>playsList(result.cards,{seen,holdings});
+const raidPlays=(result,seen,holdings)=>playsList(result.cards,{seen,holdings,story:true});
 // 받침에 따라 이/가·은/는·을/를을 골라 붙여요.
 const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-0xAC00;return w+(c>=0&&c<11172&&c%28?a:b)};
 // 모험 1~8단계(체험 모드): 한 업종만 있는 마을에서 카드 4장 중 그 업종에 크게 닿는 정답 1장을 골라요.
