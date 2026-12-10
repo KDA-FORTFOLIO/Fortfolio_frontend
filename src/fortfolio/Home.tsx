@@ -46,6 +46,7 @@ export interface HomeView {
   alerts: number
   // 퀘스트: 받을 수 있는 단계 상자 수. 튜토리얼 중에는 버튼을 숨겨요(undefined).
   quests?: number
+  questGift?: boolean
   friendRequests: number
   cash: number
   buildingValue: number
@@ -102,7 +103,7 @@ function HomeDialog({ title, body, back, foot, dismiss }: HomeDialogView) {
   )
 }
 
-function HomeHeader({ villageName, alerts, quests, friendRequests, renameVillage, emblem, icon, icons, changeIcon, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'quests' | 'friendRequests' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon' | 'canLogout'>) {
+function HomeHeader({ villageName, alerts, quests, questGift, friendRequests, renameVillage, emblem, icon, icons, changeIcon, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'quests' | 'questGift' | 'friendRequests' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon' | 'canLogout'>) {
   const [picked, setPicked] = useState<IconChoice | null>(null)
   const [menu, setMenu] = useState(false)
   const exitDialog = useRef<HTMLDialogElement>(null)
@@ -166,9 +167,10 @@ function HomeHeader({ villageName, alerts, quests, friendRequests, renameVillage
           aria-label={alerts ? `전투 기록, 새 공격 ${alerts}건` : '전투 기록'}>
           <Icon paths={I.swords} />{alerts > 0 && <i>{alerts}</i>}
         </button>
-        {quests != null && <button type="button" className="ff-home-tool ff-quest-tool" data-a="go:quests" aria-haspopup="dialog"
-          aria-label={quests ? `퀘스트, 받을 상자 ${quests}개` : '퀘스트'}>
+        {quests != null && <button type="button" className={`ff-home-tool ff-quest-tool${questGift ? ' is-gift' : ''}`} data-a="go:quests" aria-haspopup="dialog"
+          aria-label={questGift ? '퀘스트, 환영 선물이 도착했어요' : quests ? `퀘스트, 받을 상자 ${quests}개` : '퀘스트'}>
           <Icon paths={I.quest} />{quests > 0 && <i>{quests}</i>}
+          {questGift && <span className="ff-quest-callout" aria-hidden="true">환영 선물 도착!</span>}
         </button>}
       </div>
       {canLogout && <dialog className="ff-name-dialog ff-exit-dialog" ref={logoutDialog} aria-labelledby="ff-logout-title"

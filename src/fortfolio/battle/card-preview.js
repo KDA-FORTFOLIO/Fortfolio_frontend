@@ -26,6 +26,19 @@ export function previewFace(key) {
   return entry && { title: entry.card.name, face: design.front(entry.card, entry.art) }
 }
 
+// 한 줄에 안 들어가는 제목·분류만 그만큼 줄여요. 들어가는 글자는 원래 크기 그대로예요.
+// Safari는 확대한 손패에서 글자를 더 크게 그려서, 글자 수가 아니라 그려진 폭을 재요.
+const cardText = '.attack-card-skin :is(.title b, .info strong)'
+function fitCardText(text) {
+  text.style.removeProperty('--fit')
+  const { clientWidth: room, scrollWidth: need } = text
+  if (room && need > room) text.style.setProperty('--fit', (room / need * .97).toFixed(3))
+}
+const textSizes = new ResizeObserver(entries => requestAnimationFrame(() => entries.forEach(entry => fitCardText(entry.target))))
+new MutationObserver(() => document.querySelectorAll(cardText).forEach(text => textSizes.observe(text)))
+  .observe(document.documentElement, { childList: true, subtree: true })
+document.fonts.addEventListener('loadingdone', () => document.querySelectorAll(cardText).forEach(fitCardText))
+
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 let selection
 let lifted   // 마지막으로 집어 든 카드(소리를 한 번만 내려고 기억해요)

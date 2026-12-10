@@ -72,10 +72,12 @@ const stepsInfo = (tab, where, tail) => [
   tail,
 ];
 const buy = '조건에 맞으면 주문 화면에서 1주 [매수]해요. 조건에 안 맞으면 닫고 다른 종목을 살펴봐요.';
+const AGAIN = '전에 깬 마을이면 [다시 하기]로 한 번 더 깨요.';
 const advance = (name, extra) => [
   '마을 화면 아래 [모험]을 눌러요.',
   `지도에서 '${name}'을(를) 눌러 [시작]해요. ${extra}`,
   '카드를 골라 쓰고 별을 하나 이상 받으면 깬 거예요.',
+  AGAIN,
 ];
 const fight = (...tail) => ['마을 화면 아래 [전투]를 눌러요.', '상대 마을의 건물과 업종 비중을 살펴보고 [전투]를 눌러요.', ...tail];
 export const GUIDES = {
@@ -84,7 +86,7 @@ export const GUIDES = {
   '1c': { ...SHOP, steps: stepsInfo('지표', '시가총액을 봐요. 1조 원 이상이어야 해요.', buy) },
   '1d': { ...SHOP, steps: stepsInfo('지표', 'PER을 봐요. 15배 이하여야 하고, 적자 종목은 PER이 없어서 안 돼요.', buy) },
   '1e': { ...SHOP, steps: ['마을 아래 [상점]에서 서로 다른 종목을 2개 사요.', '이미 가진 종목을 더 사도 종목 수는 그대로예요. 다른 종목을 골라요.', '산 종목은 마을에 건물로 생겨요.'] },
-  '2a': { ...MAP, steps: ['마을 화면 아래 [모험]을 눌러요.', '1장의 마을을 아래부터 차례로 깨요. 마지막은 네 갈래 요새예요.', '다섯 마을에서 모두 별을 받으면 돼요.'] },
+  '2a': { ...MAP, steps: ['마을 화면 아래 [모험]을 눌러요.', '1장의 마을을 아래부터 차례로 깨요. 마지막은 네 갈래 요새예요.', '다섯 마을에서 모두 별을 받으면 돼요.', AGAIN] },
   '2b': { ...BATTLE, steps: fight('업종 비중이 큰 건물이 가장 아파할 카드를 골라 내요. 한 판에서 별 2개 이상 받으면 돼요.') },
   '2c': { ...SHOP, steps: ['마을 아래 [상점]을 눌러요.', '첫 화면의 큰 묶음(섹터)이 정보기술, 모빌리티, 금융 및 부동산 등이에요.', '서로 다른 섹터 3곳에서 종목을 하나씩 사서 마을에 건물을 세워요.'] },
   '2d': { ...SHOP, steps: stepsInfo('비교', '같은 업종에서 시가총액이 큰 다른 회사 5곳이 나와요.', '지금 종목보다 큰 회사가 없으면 이 종목이 1위예요. 그때 1주 [매수]해요.') },
@@ -94,7 +96,7 @@ export const GUIDES = {
   '3c': { ...SHOP, steps: stepsInfo('지표', 'ROE를 봐요. 10% 이상이어야 해요.', buy) },
   '3d': { ...SHOP, steps: stepsInfo('손익', '영업이익을 봐요. 최근 3년이 모두 흑자(+)여야 해요.', buy) },
   '3e': { ...BATTLE, steps: ['모험과 전투 보상, 주식 값 상승으로 총자산이 늘어요.', '마을 화면 아래 총자산에서 지금 금액을 확인해요. 500만 원 이상이면 돼요.'] },
-  '4a': { ...MAP, steps: ['마을 화면 아래 [모험]을 눌러요.', '2장의 마을을 아래부터 차례로 깨요. 마지막은 무역 성이에요.', '2장 마을에서 모두 별을 받으면 돼요.'] },
+  '4a': { ...MAP, steps: ['마을 화면 아래 [모험]을 눌러요.', '2장의 마을을 아래부터 차례로 깨요. 마지막은 무역 성이에요.', '2장 마을에서 모두 별을 받으면 돼요.', AGAIN] },
   '4b': { ...BATTLE, steps: fight('카드 세 장을 모두 맞혀 한 판에서 별 3개를 받아요.') },
   '4c': { ...SHOP, steps: stepsInfo('재무상태', '부채비율을 봐요. 100% 이하여야 해요(빚이 적은 회사).', buy) },
   '4d': { ...SHOP, steps: stepsInfo('재무상태', '유동비율을 봐요. 150% 이상이어야 해요.', buy) },
@@ -104,7 +106,7 @@ export const GUIDES = {
   '5c': { ...SHOP, steps: stepsInfo('지표', 'PBR과 PER을 봐요. PBR이 1배 이하이고, PER이 있어야(흑자) 해요.', buy) },
   '5d': { ...SHOP, steps: stepsInfo('손익', '매출액을 봐요. 최근 3년 동안 해마다 늘었어야 해요.', buy) },
   '5e': { ...SHOP, steps: ['마을 화면 아래 [총자산]을 열어 가진 종목을 봐요.', '산 값(평균 매수가)보다 지금 값이 높은 종목의 [매도]를 눌러요.', '수수료와 세금을 빼고도 이익이 남아야 해요. 1주만 팔아도 돼요.'] },
-  '6a': { ...MAP, steps: ['마을 화면 아래 [모험]을 눌러요.', '1장부터 3장까지 모든 마을을 차례로 깨요.', '게임에 있는 마을을 모두 깨면 돼요.'] },
+  '6a': { ...MAP, steps: ['마을 화면 아래 [모험]을 눌러요.', '1장부터 3장까지 모든 마을을 차례로 깨요.', '게임에 있는 마을을 모두 깨면 돼요.', AGAIN] },
   '6b': { ...BATTLE, steps: fight('다섯 판 연속으로 별 3개를 받아요.', '별 3개가 아닌 판이 나오면 처음부터 다시 세요.') },
   '6c': { ...SHOP, steps: [
     '마을 아래 [상점]에서 종목을 골라 [정보 보기]를 눌러요.',
@@ -218,13 +220,14 @@ export function sampleInfo(code, siblings = []) {
 }
 
 // ── 진행 확인
-// 모험·보유 종목·총자산은 지금 상태를 바로 읽어요(앞 단계를 하는 동안 채웠으면 열리는 순간 깬 걸로 쳐요).
-// 사기·전투·팔기는 그 단계가 열린 뒤에 일어난 일만 기록해요.
-function liveStatus(quest, ctx) {
+// 보유 종목·총자산('갖기', '이상')은 지금 상태를 바로 읽어요.
+// 모험·전투·사기·팔기는 그 단계가 열린 뒤에 한 것만 세요. 앞에서 해 둔 건 넘어오지 않아요.
+function liveStatus(quest, ctx, state) {
   if (quest.kind === 'adv') {
+    if (state.server) return null; // 서버가 판정해요. 열린 뒤에 깬 곳 수는 여기서 몰라서 숫자를 안 보여요.
     const ids = quest.all ? ctx.stages.map(stage => stage.id)
       : quest.chapter != null ? ctx.stages.filter(stage => stage.c === quest.chapter).map(stage => stage.id) : quest.stageIds;
-    const cleared = ids.filter(id => ctx.cleared(id)).length;
+    const cleared = ids.filter(id => state.adv?.includes(id)).length;
     return { done: cleared === ids.length, text: ids.length > 1 ? `${cleared}/${ids.length}곳` : '' };
   }
   if (quest.own) return { done: ctx.held.length >= quest.own, text: `${Math.min(ctx.held.length, quest.own)}/${quest.own}개` };
@@ -241,7 +244,7 @@ export function stageStatus(state, ctx, index) {
   const items = stage.quests.map(quest => {
     if (claimed) return { quest, done: true, text: '' };
     if (locked) return { quest, done: false, text: '' };
-    const live = liveStatus(quest, ctx);
+    const live = liveStatus(quest, ctx, state);
     const recorded = Boolean(state.done[quest.id]);
     if (state.server) return { quest, done: recorded, text: live?.text ?? '' };  // 서버가 판정해요
     let text = live?.text ?? '';
@@ -288,6 +291,10 @@ export function recordSell(state, profit) {
   }
   return fresh;
 }
+/** 모험 마을을 깼어요(예전에 깬 곳을 다시 깨도 세요). 지금 단계의 모험 퀘스트에만 쌓여요. */
+export function recordAdventure(state, stageId) {
+  if (stageQuests(state, 'adv').length && !state.adv?.includes(stageId)) (state.adv ??= []).push(stageId);
+}
 /** 전투 결과: 별이 모자라면 연속이 끊겨 처음부터 다시 세요. */
 export function recordBattle(state, stars) {
   const quest = stageQuests(state, 'bat')[0];
@@ -299,10 +306,11 @@ export function recordBattle(state, stars) {
   return [quest];
 }
 
-/** 상자를 받아요: 다음 단계가 열리고, 연속 기록은 새로 세요. */
+/** 상자를 받아요: 다음 단계가 열리고, 연속 기록과 깬 마을은 새로 세요. */
 export function recordClaim(state, index, reward) {
   if (!state.claimed.includes(index)) state.claimed.push(index);
   state.streak = 0;
+  state.adv = [];
   state.rewards.push({ stage: index, ...reward, at: Date.now() });
 }
 
@@ -311,7 +319,8 @@ export function recordClaim(state, index, reward) {
 export function tierRewards(state, tierCtx) {
   const got = state.tierGot ?? [];
   const list = [];
-  for (let rank = 0; rank <= tierCtx.best; rank++) if (!got.includes(rank)) list.push({ id: `f${rank}`, rank, kind: 'first', claimed: false });
+  // 브론즈 첫 달성 상자는 환영 선물로 남아 있는 동안 퀘스트 창에서만 받아요.
+  for (let rank = 0; rank <= tierCtx.best; rank++) if (!got.includes(rank) && !(rank === 0 && state.welcome)) list.push({ id: `f${rank}`, rank, kind: 'first', claimed: false });
   list.push({ id: 'm', rank: tierCtx.now, kind: 'month', claimed: state.month === tierCtx.month });
   return list;
 }
@@ -319,8 +328,18 @@ export const tierClaimable = (state, tierCtx) => tierRewards(state, tierCtx).fil
 export function recordTierClaim(state, item, tierCtx, reward) {
   if (item.kind === 'first') (state.tierGot ??= []).push(item.rank);
   else state.month = tierCtx.month;
+  if (item.id === 'f0') delete state.welcome;
   state.rewards.push({ tier: item.id, rank: item.rank, ...reward, at: Date.now() });
 }
+
+// ── 환영 선물: 튜토리얼을 마치면 퀘스트 창이 브론즈 상자 하나로 먼저 열려요.
+// welcome 'new' = 퀘스트를 아직 안 눌러 봄(버튼 강조), 'seen' = 눌러 봤지만 아직 안 받음. 받으면 tierGot에 0이 들어가요.
+export const startWelcome = state => { if (!state.tierGot?.includes(0)) state.welcome ??= 'new'; };
+export const welcomePending = state => Boolean(state.welcome) && !state.tierGot?.includes(0);
+export const welcomeView = () => `<div class="ff-quest-welcome" data-tier="${CHEST_TIERS[0]}">
+  <div class="ff-quest-chest">${chestMarkup(0)}</div>
+  <button type="button" class="ff-btn ff-btn--pri" data-a="welcomeClaim">환영 선물 받기</button>
+</div>`;
 
 // ── 화면
 /** 티어 창 아래에 놓는 티어 보상 구역. */
@@ -350,8 +369,7 @@ export function questView(state, ctx, shown, helpId) {
       aria-label="${item.index + 1}단계 ${esc(item.name)}, ${s === 'done' ? '상자 받음' : s === 'locked' ? '잠김' : '진행 중'}">${tierEmblem(item.tier, true)}<b>${item.index + 1}</b></button>`;
   }).join('');
   const rows = status.items.map(({ quest, done, text }) => `<li data-done="${done}" data-kind="${quest.kind}">
-    <div><p><span class="ff-quest-kind">${KIND[quest.kind]}</span>${esc(questText(state, quest))}${text && !status.locked ? `<em>${esc(text)}</em>` : ''}</p>
-      <small>${esc(quest.why)}</small></div>
+    <div><span class="ff-quest-kind">${KIND[quest.kind]}</span><p>${esc(questText(state, quest))}${text && !status.locked ? `<em>${esc(text)}</em>` : ''}</p></div>
     ${done ? `<span class="ff-quest-mark">${ic(I.check, 15)}완료</span>`
       : `<button type="button" class="ff-quest-help-btn" data-a="questHelp:${quest.id}" aria-haspopup="dialog" aria-label="${esc(questText(state, quest))} 하는 방법">방법</button><span class="sr-only">미완료</span>`}</li>`).join('');
   const helpQuest = QUEST_STAGES.flatMap(item => item.quests).find(quest => quest.id === helpId);
@@ -362,7 +380,6 @@ export function questView(state, ctx, shown, helpId) {
       <small><span class="ff-quest-kind">${KIND[helpQuest.kind]}</span> 퀘스트 방법</small>
       <h3 id="ff-quest-help-title">${esc(questText(state, helpQuest))}</h3>
       <ol>${guide.steps.map(step => `<li>${esc(step)}</li>`).join('')}</ol>
-      <p>${esc(helpQuest.why)}</p>
       <div class="ff-quest-help-actions"><button type="button" class="ff-btn ff-btn--flat" data-a="questHelp:">닫기</button><button type="button" class="ff-btn ff-btn--pri" data-a="go:${guide.go}">${guide.label}</button></div>
     </section></div>` : '';
   const action = status.claimed
@@ -372,15 +389,17 @@ export function questView(state, ctx, shown, helpId) {
       : status.claimable
         ? `<button type="button" class="ff-btn ff-btn--pri" data-a="questClaim:${index}">보상 받기</button>`
         : `<div class="ff-quest-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${status.items.length}" aria-valuenow="${status.count}" aria-label="깬 퀘스트">
-          <span>${status.count}/${status.items.length}</span>
-          <span class="ff-quest-progress-bar" aria-hidden="true" style="--quest-completion:${status.count / status.items.length * 100}%"></span>
+          <span>${status.items.length - status.count}개 더 깨면 열려요</span>
+          <span class="ff-quest-progress-bar" aria-hidden="true" style="--quest-completion:${status.count / status.items.length * 100}%;--quest-total:${status.items.length}"></span>
         </div>`;
+  const reward = status.claimed ? 'claimed' : status.locked ? 'locked' : status.claimable ? 'ready' : 'open';
   return `<div class="ff-quest-view" data-tier="${stage.tier}">
     <div class="ff-quest-road" role="group" aria-label="단계">${road}</div>
     <ol class="ff-quest-list" aria-label="퀘스트 목록">${rows}</ol>
-    <div class="ff-quest-reward"${status.locked ? ' data-locked' : ''}>
-      <div class="ff-quest-chest">${chestMarkup(index)}</div>
-      <b>${stage.tier} 상자</b>
+    <div class="ff-quest-reward" data-state="${reward}">
+      <span class="ff-quest-ribbon">${status.claimed ? '받은 보상' : '퀘스트 보상'}</span>
+      <div class="ff-quest-loot"><div class="ff-quest-chest">${chestMarkup(index)}</div><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div>
+      <b>${stage.tier} 상자 · <em>주식 1주</em></b>
       ${action}
     </div>
     ${help}

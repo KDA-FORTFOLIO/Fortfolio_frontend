@@ -21,15 +21,15 @@
   .stud:nth-of-type(3) { left: .1cqw; bottom: .1cqw; }
   .stud:nth-of-type(4) { right: .1cqw; bottom: .1cqw; }
 
-  .title { position: absolute; inset: 0 0 auto; display: grid; place-items: center; height: 18.5cqw; padding: 0 3cqw;
+  .title { position: absolute; inset: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: 18.5cqw; padding: 0 3cqw;
     background: linear-gradient(var(--c), var(--deep)); border-bottom: 1cqw solid var(--gold); box-shadow: 0 .8cqw 0 #1d1533, inset 0 .5cqw 0 #ffffff40; }
-  .title b { color: #fff; font-family: inherit; font-size: min(var(--size, 9.8cqw), 8.5cqw); font-weight: 900; line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; text-shadow: 0 .6cqw 0 #1d1533aa; }
+  .title b { width: 100%; min-width: 0; text-align: center; color: #fff; font-family: inherit; font-size: calc(min(var(--size, 9.8cqw), 8.5cqw) * var(--fit, 1)); font-weight: 900; line-height: 1.1; letter-spacing: -.03em; white-space: nowrap; text-shadow: 0 .6cqw 0 #1d1533aa; }
   .info { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 3cqw; box-sizing: border-box; height: 21cqw; padding: 0 3cqw;
     background: #fff; border-top: 1cqw solid var(--gold); box-shadow: 0 -.8cqw 0 #1d1533; }
   .emblem { display: grid; place-items: center; width: 11cqw; height: 11cqw; border-radius: 50%; background: linear-gradient(150deg, var(--c), var(--deep)); box-shadow: 0 0 0 .7cqw var(--gold), 0 0 0 1.4cqw #1d1533; }
   .info .emblem { flex: none; }
   .emblem svg { width: 64%; height: 64%; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .info strong { color: var(--deep); font-size: min(8.6cqw, 20px); font-weight: 900; line-height: 1.15; text-box: trim-both cap alphabetic; white-space: nowrap; }
+  .info strong { min-width: 0; color: var(--deep); font-size: calc(min(8.6cqw, 20px) * var(--fit, 1)); font-weight: 900; line-height: 1.15; text-box: trim-both cap alphabetic; white-space: nowrap; }
 
   .sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, transparent 30%, #fff6 45%, #fff9 50%, #fff6 55%, transparent 70%); mix-blend-mode: soft-light; opacity: 0; animation: sheen 10s ease-in-out infinite; }
 

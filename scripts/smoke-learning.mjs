@@ -433,7 +433,7 @@ try {
   assert.equal(await quests.locator('.ff-quest-card, #ff-quest-title').count(), 0);
   const questReward = quests.locator('.ff-quest-list + .ff-quest-reward');
   assert.equal(await questReward.locator('.ff-quest-chest').count(), 1);
-  assert.match(await questReward.getByRole('progressbar', {name:'깬 퀘스트'}).innerText(), /^[0-4]\/5$/);
+  assert.match(await questReward.getByRole('progressbar', {name:'깬 퀘스트'}).innerText(), /^[1-5]개 더 깨면 열려요$/);
   assert.equal(await questReward.getByRole('button', {name:'보상 받기', exact:true}).count(), 0);
   await quests.getByRole('button', {name:'닫기'}).tap();
   await tap(raidPage, 'go:tier');
