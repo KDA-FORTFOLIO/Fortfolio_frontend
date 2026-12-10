@@ -818,11 +818,14 @@ function chart(c){
 const infos={},INFO_TABS={sum:'지표',pl:'손익',bs:'재무상태',peer:'비교'},INFO_YEARS=4;
 const INFO_COLORS={a:'#257de0',b:'#f47230'}; // 차트 두 계열(자본·부채, 매출·영업이익). 표와 범례를 같이 보여 줘요.
 const infoSymbol=c=>c&&c!=='gk'?STOCKS[c]?.[4]:null;
+// 업종·주요제품(한국거래소 KIND 상장법인목록, scripts/build-stock-profile.py). 250KB라 정보를 처음 열 때 받아요.
+let stockProfiles=null,profileLoad=null;
+const loadProfiles=()=>profileLoad??=import('./stock-profile.json').then(m=>{stockProfiles=m.default},()=>{stockProfiles={}});
 function loadInfo(code){
  const o=infos[code];
  if(!code||o?.busy||(o&&Date.now()-o.at<600000))return;
  infos[code]={busy:true};
- getStockInfo(code).then(data=>({data}),()=>({error:true})).then(r=>{
+ Promise.all([getStockInfo(code).then(data=>({data}),()=>({error:true})),loadProfiles()]).then(([r])=>{
   infos[code]={...r,at:Date.now()};
   if((R.s==='info'||R.s==='order'&&R.infoOpen)&&infoSymbol(R.c)===code)draw();
  });
@@ -1112,7 +1115,9 @@ function stockInfoBody(c){
  if(!o||o.busy)return '<div class="ff-wait ff-info-wait" role="status"><i aria-hidden="true"></i><span>기업 정보를 불러오는 중이에요</span></div>';
  if(o.error)return `<p class="mut">기업 정보를 불러오지 못했어요.</p>${btn('다시 불러오기','infoRetry:'+c,'flat')}`;
  const tab=Object.hasOwn(INFO_TABS,R.infoTab)?R.infoTab:'sum';
- return `<div class="ff-info"><div class="ff-info-head"><small>${esc(o.data.symbol)} · ${esc(o.data.market)} · ${esc(o.data.group_name)}</small></div>
+ const [industry,products]=stockProfiles?.[code]??[];
+ const profile=[['업종',industry],['주요제품',products]].filter(([,v])=>v).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+ return `<div class="ff-info"><div class="ff-info-head">${profile?`<dl class="ff-info-profile">${profile}</dl>`:''}<small>${esc(o.data.symbol)} · ${esc(o.data.market)} · ${esc(o.data.group_name)}</small></div>
  <div class="ff-info-tabs" role="group" aria-label="기업 정보 보기">${Object.entries(INFO_TABS).map(([key,label])=>`<button type="button" data-a="infoTab:${key}" aria-pressed="${key===tab}">${label}</button>`).join('')}</div>
  <div class="ff-info-body">${infoTabBody(tab,o.data)}</div>${termDialog(o.data)}</div>`;
 }

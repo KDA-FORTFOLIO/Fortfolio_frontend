@@ -1491,6 +1491,10 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .ff-info{display:grid;gap:10px;min-width:0}
 .ff .ff-info-head{display:flex;flex-direction:column;gap:2px}
 .ff .ff-info-head b{font-size:15px}
+.ff .ff-info-profile{display:grid;gap:3px;margin:0 0 4px;font-size:12.5px;line-height:1.45}
+.ff .ff-info-profile div{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:6px}
+.ff .ff-info-profile dt{color:var(--ink-muted);font-weight:700}
+.ff .ff-info-profile dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
 .ff .ff-info-head small,.ff .ff-info-note{font-size:11px;color:var(--ink-muted)}
 .ff .ff-info-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px;border-radius:10px;background:var(--track)}
 .ff .ff-info-tabs button{min-height:34px;border:0;border-radius:8px;background:none;font:inherit;font-size:12px;font-weight:700;color:var(--ink-muted);cursor:pointer}
