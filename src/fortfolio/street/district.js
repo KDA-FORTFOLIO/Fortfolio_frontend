@@ -5,7 +5,7 @@ import cars from '../../../prototypes/gudgun/fortfolio/street/cars.png?url';
 import {cl, esc, sg} from '../display.ts';
 import {SEC, groupOf} from '../data.js';
 import {mountHomeCamera} from './home-camera.js';
-import {ZONES, damageState, levelFor} from './layout.js';
+import {ZONES, damageState, levelFor, lossOf} from './layout.js';
 
 export const approvedAtlas = atlas;
 export { tutorialHouse };
@@ -16,6 +16,9 @@ scene.loadArt(atlas, cars, damageUrl, tutorialHouse);
 export const approvedBounds = scene.BOUNDS;
 const zone = sector => ({it:'tech', industrial:'industry'})[sector] ?? sector;
 const damageTint = {normal:0, minor:1, moderate:2, severe:3};
+// 건물 위 숫자: 전투에서는 약점(시장 평균보다 더 떨어진 %p), 약점이 없으면 '방어'(2026-12-10). 그 밖에는 가격 변화율이에요.
+const tagOf = ({change, weak}) => weak == null ? {text: sg(change), cls: cl(change)}
+  : weak >= 0.05 ? {text: sg(-weak) + 'p', cls: 'weak'} : {text: '방어', cls: 'shield'};
 const MIN_PIXEL_RATIO = 1.7;
 const artImage = Object.assign(new Image(), {src: atlas});        // 무너짐 연출이 건물 한 채를 옮겨 그릴 때 써요
 const MAX_CANVAS_EDGE = 2200;
@@ -27,7 +30,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     const sector = Object.hasOwn(ZONES, item.sector) ? item.sector : 'industrial';
     return {...item, sector, sectorName: SEC[sector], weight: 100 * item.value / (total || 1), zone: zone(sector),
       atlas: ZONES[sector].atlas, house: item.id === 'gk', level: item.level ?? levelFor(item.value),
-      damage: damageTint[damageState(-item.change)]};
+      loss: lossOf(item), damage: damageTint[damageState(lossOf(item))]};
   };
   const stocks = holdings.filter(item => item.value > 0).map(makeStock);
   const projected = preview && {...makeStock(preview), hide: preview.value <= 0};
@@ -133,8 +136,9 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       layer.innerHTML = plan.sprites.map((sprite, i) => {
         const {left,top,width,height,id,name,change,block,slot,level,town,piece} = sprite;
         const tagged = change != null && !piece;
-        const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(-change)}" data-sprite="${i}"${sprite.id === plan.previewSprite ? ' data-preview' : ''} aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
-        const tag=`<span class="vtag ${cl(change)}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${tagged?'':'hidden'}>${tagged?sg(change):''}</span>`;
+        const label = tagged ? tagOf(sprite) : null;
+        const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(lossOf(sprite))}" data-sprite="${i}"${sprite.id === plan.previewSprite ? ' data-preview' : ''} aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
+        const tag=`<span class="vtag ${label?.cls ?? ''}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${tagged?'':'hidden'}>${label?.text ?? ''}</span>`;
         const info = attributes.replace(`aria-label="${esc(name)}"`, `aria-label="${esc(name)}, ${esc(SEC[sprite.sector] ?? '')}"`);
         return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>`
           : inspectBuildings ? `<button type="button" data-inspect aria-expanded="false" ${info}></button>` : `<i role="img" ${info}></i>`) + tag;
@@ -305,7 +309,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       return {
         camera: {...framing},
         buildings: sprites.map(stock => {
-          const stage = damageState(-stock.change);
+          const stage = damageState(lossOf(stock));
           const frame = scene.damageFrame(stock);
           const damaged = Boolean(frame?.image.naturalWidth);
           const [groundX, groundY] = stock.ground;
@@ -390,31 +394,35 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       }
     }
 
-    function commitDamage(changes, {animate = [], soft = [], color = '#fff'} = {}) {
+    // changes: 건물별 가격 변화율, weaks: 전투의 약점(%p, 없으면 가격 변화율로 그려요)
+    function commitDamage(changes, {weaks, animate = [], soft = [], color = '#fff'} = {}) {
       const moving = [];
       if (current && !still.matches && (animate.length || soft.length)) {
         current.sprites.forEach(stock => {
           const key = [stock.id, stock.town].find(k => k != null && (animate.includes(k) || soft.includes(k)));
           if (key == null) return;
-          const next = damageState(-changes.get(stock.id));
-          if (soft.includes(key) && next === damageState(-stock.change)) return;   // 모습이 그대로면 건너뛰어요
+          const next = damageState(lossOf({change: changes.get(stock.id), weak: weaks?.get(stock.id)}));
+          if (soft.includes(key) && next === damageState(lossOf(stock))) return;   // 모습이 그대로면 건너뛰어요
           const made = buildingCopy(stock);
           if (made) moving.push([made, next, soft.includes(key) && !animate.includes(key)]);
         });
       }
       const update = stock => {
         stock.change = changes.get(stock.id);
-        stock.damage = damageTint[damageState(-stock.change)];
+        stock.weak = weaks?.get(stock.id);
+        stock.loss = lossOf(stock);
+        stock.damage = damageTint[damageState(stock.loss)];
       };
       stocks.forEach(update);
       if (!current) return;
       current.sprites.forEach((stock, index) => {
         update(stock);
-        layer.querySelector(`[data-sprite="${index}"]`).dataset.damage = damageState(-stock.change);
+        layer.querySelector(`[data-sprite="${index}"]`).dataset.damage = damageState(stock.loss);
         const tag = layer.querySelector(`[data-tag="${index}"]`);
         tag.hidden = stock.change == null || Boolean(stock.piece);
-        tag.textContent = tag.hidden ? '' : sg(stock.change);
-        tag.className = `vtag ${cl(stock.change)}`;
+        const shown = tag.hidden ? null : tagOf(stock);
+        tag.textContent = shown?.text ?? '';
+        tag.className = `vtag ${shown?.cls ?? ''}`;
       });
       const stage = root.closest('.ff-stage');
       const view = camera?.state;
@@ -497,13 +505,17 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     async function prepareDamage(buildings) {
       const update = ++damageUpdate;
       const changes = new Map(buildings.map(b => [b.id, b.returnPercent]));
+      const weaks = buildings.some(b => b.weakPercent != null) ? new Map(buildings.map(b => [b.id, b.weakPercent])) : undefined;
       await ready;
-      await scene.preload(stocks.map(stock => ({...stock, change: changes.get(stock.id)})));
+      await scene.preload(stocks.map(stock => {
+        const next = {change: changes.get(stock.id), weak: weaks?.get(stock.id)};
+        return {...stock, ...next, loss: lossOf(next)};
+      }));
       const shown = new Set();
       const reveal = () => {
         if (signal.aborted || update !== damageUpdate) return false;
         ++damageUpdate;
-        commitDamage(changes, {soft: [...changes.keys()].filter(id => !shown.has(id))});   // 맞지 않은 건물은 부드럽게 바꿔요
+        commitDamage(changes, {weaks, soft: [...changes.keys()].filter(id => !shown.has(id))});   // 맞지 않은 건물은 부드럽게 바꿔요
         return true;
       };
       // 공격 연출이 이 건물에 닿은 순간: 그 건물만 먼저 무너져요. 나머지는 지금 모습 그대로 둬요
@@ -512,7 +524,9 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         shown.add(id);
         const now = new Map(stocks.filter(stock => stock.change != null).map(stock => [stock.id, stock.change]));
         shown.forEach(key => now.set(key, changes.get(key)));
-        commitDamage(now, {animate: [id], color});
+        const nowWeak = weaks && new Map(stocks.filter(stock => stock.weak != null).map(stock => [stock.id, stock.weak]));
+        shown.forEach(key => nowWeak?.set(key, weaks.get(key)));
+        commitDamage(now, {weaks: nowWeak, animate: [id], color});
       };
       return reveal;
     }

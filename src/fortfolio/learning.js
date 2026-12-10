@@ -1,5 +1,5 @@
 import { impact, total } from './data.js';
-import { damageState } from './street/layout.js';
+import { damageState, lossOf } from './street/layout.js';
 import { sampleHoldings } from './street/sample.js';
 
 export const learningHoldings = stage => sampleHoldings('learning:' + stage.id, stage.hold);
@@ -21,25 +21,39 @@ export function learningResult(attemptId, stage, cardId, holdings) {
 }
 
 // 전투·모험은 카드를 한 장 낼 때마다 피해를 더해 가며 보여 줘요. 한 건물의 피해는 100%를 넘지 않아요.
+// 카드마다 시장 평균(market, %)이 있으면 건물 단계는 약점(평균보다 더 떨어진 만큼, %p)을 쌓아 정해요(2026-12-10).
+// weakPercent: 쌓인 약점, null이면 평균을 모르는 카드가 있어 예전처럼 가격 변화율로 정해요(체험·모험 학습).
 export function stack(holdings, plays) {
   const total = new Map(holdings.map(({ id }) => [id, 0]));
-  return plays.map(({ card, hit }) => {
+  const weak = new Map(holdings.map(({ id }) => [id, 0]));
+  let relative = true;
+  return plays.map(({ card, hit, market }) => {
+    if (market == null) relative = false;
     const targets = holdings.map(({ id }) => ({ id, loss: -(hit.get(id) ?? 0) }));
     const buildings = holdings.map(({ id }) => {
-      const returnPercent = Math.max(-100, total.get(id) + (hit.get(id) ?? 0));
+      const change = hit.get(id) ?? 0;
+      const returnPercent = Math.max(-100, total.get(id) + change);
       total.set(id, returnPercent);
-      return Object.freeze({ id, returnPercent, fromStage: 'normal', toStage: damageState(-returnPercent) });
+      const weakPercent = Math.min(100, weak.get(id) + (relative ? Math.max(0, market - change) : 0));
+      weak.set(id, weakPercent);
+      return Object.freeze({
+        id, returnPercent, weakPercent: relative ? weakPercent : null, fromStage: 'normal',
+        toStage: damageState(lossOf({ change: returnPercent, weak: relative ? weakPercent : null })),
+      });
     });
     return { card, targets, buildings };
   });
 }
 
 // 낸 카드 한 장의 영향. 첫째·둘째 장은 저장·정산이 없는 stress-test로 먼저 보여 줘요(서버 공격과 같은 계산이에요).
+// 시장 평균은 서버가 보낸 값(공격과 같은 선)을 먼저 쓰고, 예전 서버면 market(코스피 변화)으로 대신해요.
 export function serverPlay(card, result, market) {
+  const line = result.market_return_pct != null ? Number(result.market_return_pct) * 100 : market == null ? undefined : Number(market);
   return {
     card,
     change: Number(result.weighted_return_pct) * 100,
-    market: market == null ? undefined : Number(market),
+    market: line,
+    star: result.star ?? undefined,
     rows: result.impact_details.map(row => ({ name: row.name, change: row.impact_pct * 100, reason: row.reason })),
     hit: new Map(result.impact_details.map(row => [row.symbol, row.impact_pct * 100])),
   };
@@ -54,6 +68,7 @@ function serverResult(stage, holdings, run) {
   const results = [...run.card_results].sort((a, b) => a.play_order - b.play_order);
   const steps = stack(holdings, results.map(result => ({
     card: result.card_code,
+    market: result.market_return_pct == null ? undefined : Number(result.market_return_pct) * 100,
     hit: new Map(result.impact_details.map(row => [row.symbol, row.impact_pct * 100])),
   })));
   return {
