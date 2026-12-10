@@ -390,6 +390,13 @@ export const duelAttack = (id: string, card_code: string) =>
 export const duelRematch = (id: string, again: boolean) =>
   api<Duel>(duelPath(id) + '/rematch', { method: 'POST', body: JSON.stringify({ again }) })
 export const forfeitDuel = (id: string) => api<Duel>(duelPath(id) + '/forfeit', { method: 'POST' })
+// 대전 화면에 있는 동안 열어 둬요. 서버는 대전이 바뀔 때마다 {"type":"changed"}만 보내고, 앱은 그때 getDuel로 읽어요.
+// 토큰은 서버 로그에 남지 않게 주소가 아니라 첫 메시지로 보내요.
+export function openDuelSocket(id: string) {
+  const socket = new WebSocket(new URL(API + duelPath(id) + '/ws', location.href).href.replace(/^http/, 'ws'))
+  socket.onopen = () => socket.send(JSON.stringify(debugUser ? { debug_user: debugUser } : { token: getToken() }))
+  return socket
+}
 export type QuestPlay = {
   card_code: string; card_name: string; correct: boolean; reward: Decimal; quest: Quest; cash_balance: Decimal
   impact: { weighted_return_pct: Decimal; holdings: { symbol: string; name: string; weight: number; impact_pct: number }[] }

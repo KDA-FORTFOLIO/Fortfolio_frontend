@@ -5,7 +5,7 @@ import { attackServerResult, learningHoldings, learningResult, practicePlay, pra
 import { exampleHoldings } from './street/sample.js';
 import { LEVEL_KRW, ZONES, levelFor } from './street/layout.js';
 import {approvedAtlas, approvedBounds, districtStreet, tutorialHouse} from './street/district.js';
-import { ApiError, getSubquests, openSubquestBox, getTierBoxes, openTierBox, attackQuest, playQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getDuels, getDuel, requestDuel, acceptDuel, dropDuel, duelAttack, duelRematch, forfeitDuel, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
+import { ApiError, getSubquests, openSubquestBox, getTierBoxes, openTierBox, attackQuest, playQuest, getQuests, debugUser, advanceTutorial, getAttack, getChart, getGameCash, getGameCards, getGameTier, getTierTop, getHand, getMyPortfolio, getOrders, getPrices, getReceivedAttacks, getMe, updateProfile, getFriends, requestFriend, acceptFriend, removeFriend, getDuels, getDuel, openDuelSocket, requestDuel, acceptDuel, dropDuel, duelAttack, duelRematch, forfeitDuel, getStockInfo, getStocks, getVillage, getVillages, releaseRaid, reserveRaid, stressTest, submitAttack, getTutorial, playTutorial, submitGameOrder } from '../api';
 import { disablePush, enablePush, pushEnabled, pushPermission, signOut } from '../push';
 import { serverCardKey } from './battle/art';
 import { animatePreviewUse, previewCard, previewCardPlaying, previewFace, snapshotPreviewHand, syncPreviewSelection } from './battle/card-preview.js';
@@ -2011,12 +2011,26 @@ function duelPip(z){
  const name=pip.owner===nickname?'내 마을':esc(pip.owner)+' 마을';
  return `<figure class="duel-pip" data-a="duelPeek" role="button" tabindex="0" aria-label="${name} 크게 보기"><div class="duel-pip-view" aria-hidden="true">${pip.street.markup}</div><figcaption>${pip.owner===nickname?'내 마을':esc(pip.owner)}</figcaption></figure>`;
 }
-let duelPolling=false;
-setInterval(async()=>{
+// 대전 웹소켓: 서버가 대전이 바뀔 때마다 changed를 보내면 GET으로 따라가요. 끊겨 있는 동안만 폴링이 대신하고, 다시 붙여요.
+let duelPolling=false,duelSocket=null,duelStale=false,duelRefused=null;
+function syncDuelSocket(){
+ const z=raid,id=z?.duel&&R.s==='battle'&&z.duel.status!=='done'?z.duel.id:null;
+ if(duelSocket?.duelId===id)return;
+ duelSocket?.close();duelSocket=null;
+ if(!id||duelRefused===id)return;
+ const socket=duelSocket=openDuelSocket(id);
+ socket.duelId=id;
+ socket.onmessage=()=>{duelStale=true;refreshDuel()};
+ socket.onclose=event=>{
+  if(duelSocket===socket)duelSocket=null;
+  if(event.code===4401||event.code===4404)duelRefused=id;   // 다시 붙어도 같아요: 폴링만 써요
+ };
+}
+async function refreshDuel(){
  const z=raid;
- // 카드를 고르거나 연출 중일 때는 화면을 바꾸지 않아요. 상대가 포기한 것만 그때 반영돼요.
+ // 카드를 고르거나 연출 중일 때는 화면을 바꾸지 않아요(duelStale이 남아 끝나고 다시 읽어요). 상대가 포기한 것만 그때 반영돼요.
  if(!z?.duel||duelPolling||R.s!=='battle'||document.hidden||['processing','replay'].includes(z.phase)||z.duel.status==='done'||z.busy)return;
- duelPolling=true;
+ duelPolling=true;duelStale=false;
  try{
   const d=await getDuel(z.duel.id);
   if(raid!==z||z.busy||['processing','replay'].includes(z.phase))return;
@@ -2025,6 +2039,10 @@ setInterval(async()=>{
  }catch(error){
   if(error?.status===404&&raid===z){nav({s:'friends',tab:'req'});toast('상대가 대전 요청을 거절했어요')}
  }finally{duelPolling=false}
+}
+setInterval(()=>{
+ syncDuelSocket();
+ if(duelSocket?.readyState!==WebSocket.OPEN||duelStale)refreshDuel();
 },DUEL_POLL);
 async function duelAction(request,failure){
  const z=raid;
