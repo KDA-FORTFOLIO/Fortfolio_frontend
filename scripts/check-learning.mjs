@@ -64,7 +64,7 @@ assert.ok(!Object.values(STOCKS).some(([, sector]) => sector === 'etf'));
 const lastStage = LEGACY_STAGES.at(-1);
 assert.ok([PRACTICE, ...STAGES, ...LEGACY_STAGES].every(v => v.hold.every(([, sector]) => sector !== 'etf')));
 for (const b of learningResult('15:1', lastStage, 'crisis', learningHoldings(lastStage)).buildings) assert.notEqual(b.toStage, 'normal');
-// 전투 피해(2026-12-10): 평균 마을(market)보다 더 떨어진 만큼(약점 %p)만 쌓아 단계가 올라요. 2·6·12%p에서 1·2·3단계
+// 전투 피해(2026-12-10): 시장 평균(market)보다 더 떨어진 만큼(약점 %p)만 쌓아 단계가 올라요. 2·6·12%p에서 1·2·3단계
 assert.deepEqual([0, 1.9, 2, 5.9, 6, 11.9, 12, 30].map(w => damageState(weakLoss(w))),
   ['normal', 'normal', 'minor', 'minor', 'moderate', 'moderate', 'severe', 'severe']);
 assert.equal(lossOf({change: -30}), 30);                       // 약점이 없으면 예전처럼 가격 변화율
@@ -80,7 +80,7 @@ assert.deepEqual(steps.at(-1).buildings.map(b => [b.weakPercent, b.toStage]), [[
 // 평균을 모르는 카드가 끼면 예전처럼 가격 변화율로 그려요(체험·모험 학습)
 assert.deepEqual(stack(bank, [{card: 'x', hit: new Map([['kb', -16]])}])[0].buildings.map(b => [b.weakPercent, b.toStage]),
   [[null, 'moderate'], [null, 'normal']]);
-// 미리보기 카드는 서버가 보낸 평균 마을(공격과 같은 선)을 코스피 변화보다 먼저 써요
+// 미리보기 카드는 서버가 보낸 시장 평균(공격과 같은 선)을 코스피 변화보다 먼저 써요
 const preview = {weighted_return_pct: '-0.12', market_return_pct: '-0.15', star: false, impact_details: []};
 assert.equal(serverPlay('x', preview, -10).market, -15);
 assert.equal(serverPlay('x', preview, -10).star, false);

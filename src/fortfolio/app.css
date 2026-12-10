@@ -763,7 +763,7 @@ html:not([data-webview]) #app .attack-card-skin .holder{zoom:calc(1 / var(--card
 .raid-bar{display:block;height:10px;border-radius:6px;background:var(--line);overflow:hidden}
 .raid-bar i{display:block;height:100%;min-width:3px;border-radius:6px;background:#aab0c4}
 .raid-cmp .vil .raid-bar i{background:var(--down)}
-/* 평균 마을과 나눠 보여 줘요(2026-12-10): 회색 = 모든 마을이 함께 맞은 피해, 주황 = 약점(별), 방어는 차분한 색 */
+/* 시장 평균과 나눠 보여 줘요(2026-12-10): 회색 = 모든 마을이 함께 맞은 피해, 주황 = 약점(별), 방어는 차분한 색 */
 .raid-cmp .vil .raid-bar{display:flex;gap:2px}.raid-play:is(.is-hit,.is-miss) .raid-cmp .vil .raid-bar i.base{background:#aab0c4;border-radius:6px 0 0 6px}.raid-play:is(.is-hit,.is-miss) .raid-cmp .vil .raid-bar i.weak{background:#e6a21d;border-radius:0 6px 6px 0;min-width:4px}.raid-play:is(.is-hit,.is-miss) .raid-cmp .vil .raid-bar i.base:only-child{border-radius:6px}
 .raid-gap{font-variant-numeric:tabular-nums;white-space:nowrap}.raid-gap.weak{color:#9a5b00}.raid-gap.shield{color:var(--ink-muted)}
 .vtag.weak{color:#9a5b00}.vtag.shield{color:var(--ink-muted)}

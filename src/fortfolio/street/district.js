@@ -16,7 +16,7 @@ scene.loadArt(atlas, cars, damageUrl, tutorialHouse);
 export const approvedBounds = scene.BOUNDS;
 const zone = sector => ({it:'tech', industrial:'industry'})[sector] ?? sector;
 const damageTint = {normal:0, minor:1, moderate:2, severe:3};
-// 건물 위 숫자: 전투에서는 약점(평균 마을보다 더 떨어진 %p), 약점이 없으면 '방어'(2026-12-10). 그 밖에는 가격 변화율이에요.
+// 건물 위 숫자: 전투에서는 약점(시장 평균보다 더 떨어진 %p), 약점이 없으면 '방어'(2026-12-10). 그 밖에는 가격 변화율이에요.
 const tagOf = ({change, weak}) => weak == null ? {text: sg(change), cls: cl(change)}
   : weak >= 0.05 ? {text: sg(-weak) + 'p', cls: 'weak'} : {text: '방어', cls: 'shield'};
 const MIN_PIXEL_RATIO = 1.7;
