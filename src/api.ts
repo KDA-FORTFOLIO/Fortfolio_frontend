@@ -349,7 +349,7 @@ export type QuestAttack = {
   quest: Quest; success: boolean; reward: Decimal; cash_balance: Decimal
   weighted_return_pct: Decimal; destruction_pct: Decimal; card_results: AttackCardResult[]
 }
-// 1대1 대전(FRONTEND_GUIDE 13-1). 요청한 사람이 선공이고, 앱이 GET /duels/{id}를 몇 초마다 불러 상대 공격을 받아요.
+// 1대1 대전(FRONTEND_GUIDE 13-1). 요청한 사람이 선공이고, 한 장씩 번갈아 공격해요. 앱이 GET /duels/{id}를 몇 초마다 불러 상대 공격을 받아요.
 export interface DuelSummary {
   id: string
   challenger: string
@@ -368,10 +368,9 @@ export interface Duel extends DuelSummary {
   forfeited_by: string | null
   challenger_rematch: boolean | null
   opponent_rematch: boolean | null
+  // 아직 안 낸 내 카드(8 → 7 → 6 → 5장)
   my_cards: GameCard[]
-  // 지금 차례 사람이 이번 차례에 /play로 낸 카드(0~2장). 상대 화면은 이걸로 한 장씩 연출해요.
-  played: string[]
-  // 이번 판 공격, 선공 것 먼저
+  // 이번 판 공격, 낸 순서대로(선공·후공 번갈아). 한 개가 카드 한 장이에요.
   attacks: (AttackResult & { attacker_id: string })[]
 }
 const duelPath = (id: string) => '/duels/' + encodeURIComponent(id)
@@ -381,11 +380,9 @@ export const requestDuel = (nickname: string) => api<Duel>('/duels', { method: '
 export const acceptDuel = (id: string) => api<Duel>(duelPath(id) + '/accept', { method: 'POST' })
 // 받은 요청 거절, 보낸 요청 취소. 204라 본문이 없어요.
 export const dropDuel = (id: string) => api<void>(duelPath(id), { method: 'DELETE' })
-export const duelAttack = (id: string, card_codes: string[]) =>
-  api<Duel>(duelPath(id) + '/attack', { method: 'POST', body: JSON.stringify({ card_codes }) })
-// 첫째·둘째 장을 낼 때마다 알려요(정산 없음). order는 그 앞에 낸 장 수예요. 셋째 장은 duelAttack으로 세 장을 함께 보내요.
-export const duelPlay = (id: string, card_code: string, order: number) =>
-  api<Duel>(duelPath(id) + '/play', { method: 'POST', body: JSON.stringify({ card_code, order }) })
+// 내 차례에 카드 한 장. 바로 정산되고 차례가 상대로 넘어가요.
+export const duelAttack = (id: string, card_code: string) =>
+  api<Duel>(duelPath(id) + '/attack', { method: 'POST', body: JSON.stringify({ card_code }) })
 export const duelRematch = (id: string, again: boolean) =>
   api<Duel>(duelPath(id) + '/rematch', { method: 'POST', body: JSON.stringify({ again }) })
 export const forfeitDuel = (id: string) => api<Duel>(duelPath(id) + '/forfeit', { method: 'POST' })
