@@ -1536,7 +1536,10 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 @keyframes duel-pip-in{from{opacity:0;scale:.6;translate:-10% 10%}}
 
 /* Duel turn clock: right above the cards on the right, white; red for the last 10 seconds */
-.ff .battle-hand .duel-timer{position:absolute;z-index:1;top:0;right:14px;display:flex;align-items:center;min-height:24px;margin:0;padding:0 10px;border-radius:var(--radius-pill);background:#fff;box-shadow:0 1px 2px rgb(35 53 43 / 16%);color:var(--ink);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
-.ff .battle-hand .duel-timer.is-low{background:#e5484d;color:#fff}
-@media (prefers-reduced-motion:no-preference){.ff .battle-hand .duel-timer.is-low{animation:duel-timer-low 1s ease-in-out infinite}}
+.ff .duel-timer{display:flex;align-items:center;min-height:24px;margin:0;padding:0 10px;border-radius:var(--radius-pill);background:#fff;box-shadow:0 1px 2px rgb(35 53 43 / 16%);color:var(--ink);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.ff .battle-hand .duel-timer{position:absolute;z-index:1;top:0;right:14px}
+/* On the other player's turn: right above the forfeit button */
+.ff .ff-battle-part > .duel-timer{position:absolute;z-index:3;right:14px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 64px)}
+.ff .duel-timer.is-low{background:#e5484d;color:#fff}
+@media (prefers-reduced-motion:no-preference){.ff .duel-timer.is-low{animation:duel-timer-low 1s ease-in-out infinite}}
 @keyframes duel-timer-low{50%{scale:1.08}}
