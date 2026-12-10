@@ -1,6 +1,8 @@
 // 퀘스트 단계 보상 상자: 성채 상자를 눌러 열면 종목 1주가 나와요.
 // prototypes/tier-rewards 에서 고른 성채 상자 연출을 앱 안으로 옮긴 거예요(그림은 castle.js).
-import { ic, won } from '../display.ts';
+import { esc, ic, won } from '../display.ts';
+import { loadingMarkup } from '../loading.js';
+import { sfx } from '../sound/index.js';
 import { CASTLE_LIGHT_LAYOUT, CASTLE_SIZE, paintCastle } from './castle.js';
 import './reward-chest.css';
 
@@ -73,63 +75,64 @@ function followCastle(art, dialog) {
 }
 
 /**
- * 상자 열기 화면.
- * @param {{rank:number, reward:{name:string,code:string,price:number}, note?:string,
- *   onOpen?:()=>void, onClose?:(opened:boolean)=>void}} options
- *   onOpen: 상자를 눌러 열기 시작한 순간(지급을 확정해요). onClose: 화면이 닫힐 때.
+ * 상자 열기 화면. '상자 받기'를 누르자마자 로딩 화면으로 뜨고, 종목이 정해지면 ready()로 상자를 보여줘요.
+ * @param {{rank:number, onOpen?:()=>void, onClose?:()=>void}} options
+ *   onOpen: 상자를 눌러 열기 시작한 순간. onClose: 화면이 닫힐 때.
+ * @returns {{
+ *   ready(result:{reward:{name:string,code:string,price:number}, note?:string, granted?:boolean}): boolean,
+ *   fail(title:string, detail:string): void,
+ * }}
+ *   ready: 그새 화면이 닫혔으면 false. granted(이미 지급됨)면 결과를 보기 전에는 Esc로 닫히지 않아요.
  */
-export function openRewardChest({ rank, reward, note = '', onOpen, onClose }) {
+export function openRewardChest({ rank, onOpen, onClose }) {
   const tierName = CHEST_TIERS[rank];
-  const host = document.querySelector('.ff-phone');
+  const phone = document.querySelector('.ff-phone');
+  // 폰 틀(.ff-phone)은 화면을 다시 그릴 때마다 새로 만들어져요. 거기에 붙이면 상자가 통째로 사라져서 바깥에 붙여요.
+  const root = document.getElementById('app') ?? document.body;
   const dialog = document.createElement('dialog');
   dialog.id = 'ff-unboxing';
   dialog.className = 'ff';
   dialog.setAttribute('aria-labelledby', 'unbox-title');
+  dialog.setAttribute('data-loading', '');
   dialog.classList.toggle('instant', motion.matches);
   dialog.innerHTML = `<div class="unbox-screen" data-tier="${tierName}">
-    <h2 id="unbox-title" class="sr-only" tabindex="-1">보상 상자</h2>
+    <h2 id="unbox-title" class="sr-only" tabindex="-1">상자를 준비하고 있어요</h2>
     <div class="unbox-art">
       <div class="unbox-light"></div>
-      <button class="unbox-chest" type="button" data-open-chest aria-label="상자를 눌러 열어보세요">
+      <div class="unbox-wait">${loadingMarkup('상자를 준비하고 있어요', '', true)}</div>
+      <button class="unbox-chest" type="button" data-open-chest aria-label="상자를 눌러 열어보세요" disabled>
         ${chestMarkup(rank, { open: true })}
       </button>
       <p class="unbox-hint" aria-hidden="true">상자를 눌러 열어보세요</p>
     </div>
-    <div class="unbox-bottom">
-      <section class="stock-result" inert aria-hidden="true">
-        <div class="result-stock">
-          <span class="result-icon">${ic(stockIcon, 26)}</span>
-          <div><span class="stock-code">${reward.code} · 1주 ${won(reward.price)}</span><p id="stock-result-description">${reward.name} <strong>1주</strong></p></div>
-        </div>
-        ${note ? `<p class="result-note">${note}</p>` : ''}
-        <button class="ff-btn ff-btn--pri confirm-button" type="button" data-confirm aria-describedby="stock-result-description">확인</button>
-      </section>
-    </div>
+    <div class="unbox-bottom"></div>
   </div>`;
+  const heading = dialog.querySelector('#unbox-title');
+  const chest = dialog.querySelector('[data-open-chest]');
+  const bottom = dialog.querySelector('.unbox-bottom');
 
   // 폰 틀 안에서는 그 크기에 맞추고(홈 팝업과 같은 방식), 폰 화면(webview)에서는 화면 전체를 써요.
   const webview = document.documentElement.hasAttribute('data-webview');
-  (host ?? document.body).append(dialog);
-  if (host) dialog.style.borderRadius = getComputedStyle(host).borderRadius;
-  if (host && !webview) {
-    const bounds = host.getBoundingClientRect();
-    const scale = bounds.width / host.offsetWidth || 1;
+  root.append(dialog);
+  if (phone) dialog.style.borderRadius = getComputedStyle(phone).borderRadius;
+  if (phone && !webview) {
+    const bounds = phone.getBoundingClientRect();
+    const scale = bounds.width / phone.offsetWidth || 1;
     Object.assign(dialog.style, {
-      width: host.offsetWidth + 'px', height: host.offsetHeight + 'px', inset: 'auto',
+      width: phone.offsetWidth + 'px', height: phone.offsetHeight + 'px', inset: 'auto',
       left: (bounds.left + bounds.width / 2) / scale + 'px', top: (bounds.top + bounds.height / 2) / scale + 'px',
       transform: 'translate(-50%,-50%)',
     });
   }
 
-  let opened = false, openTimer;
-  const closeNow = () => { if (dialog.open) dialog.close(); };
+  let opened = false, granted = false, openTimer, focused;
   const showResult = () => {
-    if (dialog.hasAttribute('data-result')) return;
+    if (!dialog.open || dialog.hasAttribute('data-result')) return;
     clearTimeout(openTimer);
     renderCastle(dialog.querySelector('canvas'), rank, { lid: 1, latch: 1 });
     dialog.setAttribute('data-result', '');
-    document.getElementById('unbox-title').textContent = '주식 1주를 받았어요!';
-    const result = dialog.querySelector('.stock-result');
+    heading.textContent = '주식 1주를 받았어요!';
+    const result = bottom.querySelector('.stock-result');
     result.inert = false;
     result.removeAttribute('aria-hidden');
     const confirm = result.querySelector('[data-confirm]');
@@ -140,38 +143,85 @@ export function openRewardChest({ rank, reward, note = '', onOpen, onClose }) {
   };
   const begin = () => {
     opened = true;
+    sfx('chestOpen');
     onOpen?.();
     dialog.setAttribute('data-opening', '');
-    dialog.querySelector('[data-open-chest]').disabled = true;
-    const heading = document.getElementById('unbox-title');
+    chest.disabled = true;
     heading.textContent = '상자를 여는 중이에요';
     heading.focus();
     const art = dialog.querySelector('.chest-art');
     const hinge = art.getAnimations().find(animation => animation.animationName === 'castle-open');
     if (hinge) {
       followCastle(art, dialog);
-      hinge.finished.then(() => { if (dialog.open && art.isConnected) showResult(); }, () => {});
-    } else {
-      openTimer = setTimeout(showResult, motion.matches ? 0 : 900);
+      hinge.finished.then(() => { if (art.isConnected) showResult(); }, () => {});
     }
+    // 애니메이션이 중간에 끊겨도 보상 카드는 꼭 나와요.
+    openTimer = setTimeout(showResult, motion.matches ? 0 : hinge ? 1500 : 900);
   };
 
   dialog.addEventListener('click', event => {
-    if (event.target.closest('[data-confirm]')) closeNow();
+    if (event.target.closest('[data-confirm]')) dialog.close();
     else if (event.target.closest('[data-open-chest]') && !opened) begin();
   });
-  // 열리는 동안에는 Esc로 닫히지 않아요(지급이 끝나야 해요).
+  // 준비 중·열리는 중이거나 이미 지급된 상자는 결과를 보기 전에는 Esc로 닫히지 않아요.
   dialog.addEventListener('cancel', event => {
-    if (dialog.hasAttribute('data-opening') && !dialog.hasAttribute('data-result')) event.preventDefault();
+    if (dialog.hasAttribute('data-result') || dialog.hasAttribute('data-failed')) return;
+    if (dialog.hasAttribute('data-loading') || opened || granted) event.preventDefault();
+  });
+  // Esc가 뒤 화면까지 닫지 않게 여기서 멈춰요.
+  dialog.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
+  dialog.addEventListener('focusin', event => { focused = event.target; });
+
+  // 상자가 떠 있는 동안 뒤 화면이 다시 그려지면 새로 열린 팝업이 상자를 덮어요. 그때 상자를 다시 맨 위로 올려요.
+  const watcher = new MutationObserver(records => {
+    if (!dialog.open || !records.some(({ target }) => target !== dialog && target.matches('dialog:modal'))) return;
+    const back = focused;
+    dialog.close();
+    dialog.showModal();
+    back?.focus({ preventScroll: true });
   });
   dialog.addEventListener('close', () => {
+    if (dialog.open) return; // 맨 위로 다시 올리느라 잠깐 닫은 거예요.
+    watcher.disconnect();
     clearTimeout(openTimer);
     dialog.remove();
-    onClose?.(opened);
+    onClose?.();
   });
 
   dialog.showModal();
-  renderCastle(dialog.querySelector('canvas'), rank, {});
-  dialog.querySelector('[data-open-chest]').focus({ preventScroll: true });
-  return { close: closeNow };
+  heading.focus();
+  watcher.observe(root, { subtree: true, attributes: true, attributeFilter: ['open'] });
+
+  return {
+    ready({ reward, note = '', granted: paid = false }) {
+      if (!dialog.open) return false;
+      granted = paid;
+      bottom.innerHTML = `<section class="stock-result" inert aria-hidden="true">
+        <div class="result-stock">
+          <span class="result-icon">${ic(stockIcon, 26)}</span>
+          <div><span class="stock-code">${esc(reward.code)} · 1주 ${won(reward.price)}</span><p id="stock-result-description">${esc(reward.name)} <strong>1주</strong></p></div>
+        </div>
+        ${note ? `<p class="result-note">${note}</p>` : ''}
+        <button class="ff-btn ff-btn--pri confirm-button" type="button" data-confirm aria-describedby="stock-result-description">확인</button>
+      </section>`;
+      dialog.removeAttribute('data-loading');
+      heading.textContent = '보상 상자';
+      chest.disabled = false;
+      renderCastle(dialog.querySelector('canvas'), rank, {});
+      chest.focus({ preventScroll: true });
+      return true;
+    },
+    fail(title, detail) {
+      if (!dialog.open) return;
+      dialog.removeAttribute('data-loading');
+      dialog.setAttribute('data-failed', '');
+      heading.textContent = title;
+      renderCastle(dialog.querySelector('canvas'), rank, {});
+      bottom.innerHTML = `<section class="stock-result" role="alert">
+        <div class="result-fail"><p>${title}</p><span id="stock-result-description">${detail}</span></div>
+        <button class="ff-btn ff-btn--pri confirm-button" type="button" data-confirm aria-describedby="stock-result-description">확인</button>
+      </section>`;
+      bottom.querySelector('[data-confirm]').focus({ preventScroll: true });
+    },
+  };
 }

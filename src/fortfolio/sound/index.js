@@ -268,6 +268,23 @@ const SFX = {
     jingle({ at: 0.42, dur: 0.22, gain: 0.3, tail: 6, pitch: 1.04 });
   },
 
+  // 보상 상자 열기(reward-chest 연출에 맞춘 시간): 덜컹덜컹 흔들리고 → 걸쇠 '철컥' → 뚜껑이 '휘익-펑' → '따라라랑' 반짝
+  chestOpen() {
+    [0, 0.11, 0.21].forEach((at, i) => {
+      tone({ at, type: 'triangle', freq: 210 + i * 28, to: 115, gain: 0.24, release: 0.07 });
+      noise({ at, type: 'bandpass', freq: 800, q: 2, gain: 0.18, release: 0.04 });
+    });
+    noise({ at: 0.31, type: 'bandpass', freq: 2200, q: 2.5, gain: 0.32, release: 0.025 });
+    metal({ at: 0.34, base: 1350, ratios: [1, 2.31, 3.86], gain: 0.1, release: 0.16 });
+    noise({ at: 0.37, type: 'bandpass', freq: 450, to: 3600, q: 1.2, gain: 0.26, attack: 0.18, release: 0.22 });
+    tone({ at: 0.55, freq: 130, to: 52, gain: 0.38, release: 0.32 });
+    [784, 988, 1175, 1568].forEach((freq, i) => {
+      tone({ at: 0.57 + i * 0.085, freq, gain: 0.14, release: i === 3 ? 0.75 : 0.22 });
+      tone({ at: 0.57 + i * 0.085, type: 'triangle', freq: freq * 2, gain: 0.035, release: 0.18 });
+    });
+    for (let i = 0; i < 8; i++) tone({ at: 0.82 + i * 0.065 + rnd(0, 0.02), freq: rnd(2600, 5200), gain: 0.025, release: 0.12 });
+  },
+
   // ── 버튼 소리: 짧고 부드럽게. 자주 들어도 거슬리지 않게 음높이를 조금씩 흔들어요
   // 기본 버튼(메뉴·알림·설정 등): 물방울 같은 '뽁'
   tap() {

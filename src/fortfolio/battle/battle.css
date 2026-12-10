@@ -86,7 +86,7 @@ details.battle-panel[open] { padding-bottom: 12px; }
 .battle-slide[data-current="false"] { opacity: .62; }
 .battle-slide[data-selected="true"] .battle-card { border-color: var(--brand); box-shadow: 0 3px 0 var(--brand); }
 .battle-card {
-  --card-paper: #fbf8ee;
+  --card-paper: #fff;
   display: grid;
   width: 100%;
   align-content: start;

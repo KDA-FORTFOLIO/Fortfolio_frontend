@@ -15,7 +15,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pick .card { aspect-ratio: 90 / 128; }
 .pick:active { transform: scale(.97); }
 .bar { display: flex; align-items: center; justify-content: space-between; margin: 26px 0 14px; }
-.bar button { min-height: 38px; padding: 0 14px; border: 2px solid #b7c4b6; border-radius: 12px; background: #fffdf8; box-shadow: 0 3px 0 #b7c4b6; font-size: 13px; font-weight: 800; }
+.bar button { min-height: 38px; padding: 0 14px; border: 2px solid #b7c4b6; border-radius: 12px; background: #fff; box-shadow: 0 3px 0 #b7c4b6; font-size: 13px; font-weight: 800; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 105px), 1fr)); gap: 18px 14px; }
 .grid--backs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 218px), 1fr)); }
 .grid button { justify-self: start; width: 100%; max-width: 144px; padding: 0; border: 0; background: none; }

@@ -10,7 +10,6 @@ const SECTOR_COUNT = 9;
 // 상자에서 나오는 1주 가격 구간(원). 서버(app/services/subquests.py STAGES)와 같아요. 영웅은 상한이 없어요.
 const BOX_MAX = [30_000, 50_000, 80_000, 130_000, 220_000, Infinity];
 export const boxRange = index => [index === 0 ? 10_000 : BOX_MAX[index - 1] + 1, BOX_MAX[index]];
-const bandText = index => { const [low, high] = boxRange(index); return high === Infinity ? `${won(low)} 이상` : `${won(low)}~${won(high)}`; };
 
 const adv = (id, text, why, rule) => ({ id, kind: 'adv', text, why, ...rule });
 const bat = (id, text, why, stars, times = 1) => ({ id, kind: 'bat', text, why, stars, times });
@@ -332,10 +331,9 @@ export function tierRewardView(state, tierCtx) {
   const rows = items.map(item => {
     const tier = QUEST_STAGES[item.rank].tier;
     const name = item.kind === 'first' ? `${tier} 티어 첫 달성` : `월간 보상 · ${tier}`;
-    const sub = item.kind === 'first' ? '티어마다 1번' : '매월 1일 · 지금 티어';
     return `<li data-tier="${tier}" data-claimed="${item.claimed}">
       <span class="ff-tier-reward-icon">${tierEmblem(tier, true)}</span>
-      <div><b>${name}</b><small>${sub} · ${bandText(item.rank)}</small></div>
+      <b>${name}</b>
       ${item.claimed ? `<span class="ff-tier-reward-done">${ic(I.check, 14)} 받음</span>`
         : `<button type="button" class="ff-btn ff-btn--pri" data-a="tierClaim:${item.id}">상자 받기</button>`}</li>`;
   }).join('');
@@ -352,11 +350,10 @@ export function questView(state, ctx, shown, helpId) {
       aria-label="${item.index + 1}단계 ${esc(item.name)}, ${s === 'done' ? '상자 받음' : s === 'locked' ? '잠김' : '진행 중'}">${tierEmblem(item.tier, true)}<b>${item.index + 1}</b></button>`;
   }).join('');
   const rows = status.items.map(({ quest, done, text }) => `<li data-done="${done}" data-kind="${quest.kind}">
-    <span class="ff-quest-mark" aria-hidden="true">${done ? ic(I.check, 15) : ''}</span>
     <div><p><span class="ff-quest-kind">${KIND[quest.kind]}</span>${esc(questText(state, quest))}${text && !status.locked ? `<em>${esc(text)}</em>` : ''}</p>
       <small>${esc(quest.why)}</small></div>
-    <button type="button" class="ff-quest-help-btn" data-a="questHelp:${quest.id}" aria-haspopup="dialog" aria-label="${esc(questText(state, quest))} 하는 방법">방법</button>
-    <span class="sr-only">${done ? '완료' : '아직'}</span></li>`).join('');
+    ${done ? `<span class="ff-quest-mark">${ic(I.check, 15)}완료</span>`
+      : `<button type="button" class="ff-quest-help-btn" data-a="questHelp:${quest.id}" aria-haspopup="dialog" aria-label="${esc(questText(state, quest))} 하는 방법">방법</button><span class="sr-only">미완료</span>`}</li>`).join('');
   const helpQuest = QUEST_STAGES.flatMap(item => item.quests).find(quest => quest.id === helpId);
   const guide = helpQuest && GUIDES[helpQuest.id];
   const help = guide ? `<div class="ff-quest-help" role="dialog" aria-modal="true" aria-labelledby="ff-quest-help-title">
@@ -372,21 +369,20 @@ export function questView(state, ctx, shown, helpId) {
     ? `<button type="button" class="ff-btn ff-btn--flat" disabled>${ic(I.check, 15)} 상자를 받았어요</button>`
     : status.locked
       ? `<button type="button" class="ff-btn ff-btn--flat" disabled>${ic(I.lock, 15)} ${index}단계 상자를 받으면 열려요</button>`
-      : `<button type="button" class="ff-btn ${status.claimable ? 'ff-btn--pri' : 'ff-btn--flat'}" data-a="questClaim:${index}" ${status.claimable ? '' : 'disabled'}>${
-        status.claimable ? '상자 받기' : `퀘스트 ${status.items.length - status.count}개 더 깨면 받아요`}</button>`;
-  return `<div class="ff-quest-view">
+      : status.claimable
+        ? `<button type="button" class="ff-btn ff-btn--pri" data-a="questClaim:${index}">보상 받기</button>`
+        : `<div class="ff-quest-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${status.items.length}" aria-valuenow="${status.count}" aria-label="깬 퀘스트">
+          <span>${status.count}/${status.items.length}</span>
+          <span class="ff-quest-progress-bar" aria-hidden="true" style="--quest-completion:${status.count / status.items.length * 100}%"></span>
+        </div>`;
+  return `<div class="ff-quest-view" data-tier="${stage.tier}">
     <div class="ff-quest-road" role="group" aria-label="단계">${road}</div>
-    <section class="ff-quest-card" data-tier="${stage.tier}" data-state="${status.claimed ? 'claimed' : status.locked ? 'locked' : 'open'}" aria-labelledby="ff-quest-title">
-      <header>
-        <div class="ff-quest-chest">${chestMarkup(index)}</div>
-        <div><small>${index + 1}단계 · ${stage.tier} 상자</small><h3 id="ff-quest-title">${esc(stage.name)}</h3><p>${esc(stage.learn)}</p></div>
-      </header>
-      <div class="ff-quest-meter" role="progressbar" aria-valuemin="0" aria-valuemax="${status.items.length}" aria-valuenow="${status.count}" aria-label="깬 퀘스트"><i style="width:${status.count / status.items.length * 100}%"></i><b>${status.count}/${status.items.length}</b></div>
-      <ol class="ff-quest-list">${rows}</ol>
-      <p class="ff-quest-reward">${ic('M12 2.5h7v19H5v-19h7z|M8 15l3-3 2 2 3-4|M8 7h8', 15)}<span>1주 가격이 ${bandText(index)}인 종목 1주가 나와요</span></p>
+    <ol class="ff-quest-list" aria-label="퀘스트 목록">${rows}</ol>
+    <div class="ff-quest-reward"${status.locked ? ' data-locked' : ''}>
+      <div class="ff-quest-chest">${chestMarkup(index)}</div>
+      <b>${stage.tier} 상자</b>
       ${action}
-    </section>
-    <p class="ff-quest-note">단계마다 퀘스트 5개를 모두 깨면 그 단계의 상자를 받아요. 상자를 받아야 다음 단계가 열려요.</p>
+    </div>
     ${help}
   </div>`;
 }

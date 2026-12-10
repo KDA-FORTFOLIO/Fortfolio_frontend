@@ -233,21 +233,34 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
     function safeArea() {
       const stage = root.closest('.ff-stage');
       const head = stage.querySelector('.ff-home-head'), acts = stage.querySelector('.acts');
-      return {top: head ? head.offsetTop + head.querySelector('h1').offsetHeight + 8 : 8, bottom: acts ? acts.offsetTop - 18 : root.clientHeight - 12};
+      const bounds = root.getBoundingClientRect(), scale = bounds.width / root.clientWidth || 1;
+      return {
+        top: head ? (head.getBoundingClientRect().bottom - bounds.top) / scale + 8 : 8,
+        bottom: acts ? (acts.getBoundingClientRect().top - bounds.top) / scale - 18 : root.clientHeight - 12,
+      };
     }
-    // 정보창은 색 필지 바로 아래에 붙어요. 아래 자리가 없으면 건물 위로 올려 필지를 가리지 않아요.
-    function placeCard() {
+    // 필지 아래나 위에 붙이고, 두 자리 모두 화면 조작부와 겹치면 선택할 때 지도를 옮겨요.
+    function placeCard(recenter = false) {
       const card = root.querySelector('.vmembers');
       const box = card && selectedBox();
       if (!box) return;
       const safe = safeArea();
+      card.style.setProperty('--vm-area', `${Math.max(0, safe.bottom - safe.top)}px`);
       const wide = card.offsetWidth;
       card.style.left = `${Math.max(10, Math.min(root.clientWidth - wide - 10, (box.left + box.right - wide) / 2))}px`;
+      const lastTop = safe.bottom - card.offsetHeight;
       const below = box.bottom + 10, above = box.top - card.offsetHeight - 30;
-      const top = below + card.offsetHeight <= safe.bottom + 1 || above < safe.top ? below : above;
-      card.style.top = `${Math.max(safe.top, Math.min(safe.bottom - card.offsetHeight, top))}px`;
+      const fit = y => Math.max(safe.top, Math.min(lastTop, y));
+      const belowShift = fit(below) - below, aboveShift = fit(above) - above;
+      const useBelow = Math.abs(belowShift) <= Math.abs(aboveShift);
+      const shift = useBelow ? belowShift : aboveShift;
+      if (recenter && shift && camera) {
+        camera.reveal(0, shift);
+      } else {
+        card.style.top = `${fit(useBelow ? below : above)}px`;
+      }
     }
-    function renderHomeLabel() {
+    function renderHomeLabel(recenter = false) {
       const stock = current.sprites.filter(sprite => (sprite.town ?? sprite.id) === selectedId).sort((a, b) => a.top - b.top)[0];
       frame.toggleAttribute('data-focus', Boolean(stock));
       frame.querySelector('.vsel')?.remove();
@@ -269,7 +282,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       // 아래에 더 있으면 하단에 화살표 표시
       const card = root.querySelector('.vmembers');
       const list = card.querySelector('.vm-list');
-      placeCard();
+      placeCard(recenter);
       const more = () => card.toggleAttribute('data-more', list.scrollHeight - list.scrollTop - list.clientHeight > 4);
       list.addEventListener('scroll', more, {passive: true});
       requestAnimationFrame(more);
@@ -280,7 +293,7 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       layer.querySelectorAll('button').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.k === id));
       });
-      renderHomeLabel();
+      renderHomeLabel(true);
       // 정보창을 먼저 화면에 띄운 뒤 마을을 다시 칠해요. 바로 칠하면 칠하는 동안 안 눌린 것처럼 보여요.
       requestAnimationFrame(() => setTimeout(() => paintCanvas(true)));
     }

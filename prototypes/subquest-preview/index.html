@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>퀘스트 · 모바일 미리보기</title>
+<style>
+html,body{height:100%;margin:0;background:#1f2430;overflow:hidden}
+body{display:grid;place-items:center}
+.stage{--k:1;position:relative;width:calc(390px*var(--k));height:calc(844px*var(--k))}
+.phone{position:absolute;left:0;top:0;width:390px;height:844px;transform:scale(var(--k));transform-origin:0 0;border-radius:44px;overflow:hidden;background:#000;box-shadow:0 0 0 10px #0b0d12,0 20px 60px #0008}
+iframe{width:100%;height:100%;border:0;display:block}
+</style></head><body>
+<div class="stage" id="s"><div class="phone"><iframe id="f" title="FortFolio 모바일 390×844"></iframe></div></div>
+<script>
+// 390×844 비율 그대로 창 크기에 맞춰 줄여요. 미리보기 진행은 이 탭에만 저장해요.
+const st=document.getElementById('s');
+const fit=()=>st.style.setProperty('--k',Math.max(.3,Math.min((innerWidth-32)/390,(innerHeight-32)/844,1.25)).toFixed(4));
+fit();addEventListener('resize',fit);
+const params=new URLSearchParams(location.search);
+const mode=params.get('view');
+const tutorial=mode==='tutorial';
+const feedback=mode==='quest-feedback';
+const view=tutorial?'tutorial':feedback?'quest-feedback':'reward';
+const KEY='ff-feedback-review';
+try {
+  const previous=sessionStorage.getItem(KEY+'.view')??'reward';
+  if(previous!==view||!sessionStorage.getItem(KEY)||params.has('reset')){
+    const seed=tutorial?{began:true,tut:0,v:4}:{
+      began:true,tut:null,cash:4900000,v:4,hold:{ss:{q:1,a:94200},kb:{q:1,a:62000}},done:{2:3},
+      sq:{v:1,claimed:[],done:feedback?{'1b':true}:{'1b':true,'1c':true,'1d':true},streak:0,rewards:[]},
+    };
+    sessionStorage.setItem(KEY,JSON.stringify(seed));
+    sessionStorage.setItem(KEY+'.view',view);
+  }
+} catch {}
+const frame=document.getElementById('f');
+if(tutorial)document.title=frame.title='튜토리얼 · 모바일 미리보기';
+if(feedback){
+  document.title=frame.title='퀘스트 · 이번 수정';
+  frame.addEventListener('load',()=>{
+    const doc=frame.contentDocument;
+    const observer=new MutationObserver(openQuests);
+    function openQuests(){
+      const button=doc.querySelector('.ff-quest-tool');
+      if(!button)return false;
+      observer.disconnect();
+      button.click();
+      return true;
+    }
+    if(!openQuests())observer.observe(doc,{childList:true,subtree:true});
+  });
+}
+frame.src='/?demo=1&review=1&webview=1';
+</script></body></html>

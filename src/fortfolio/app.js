@@ -1,5 +1,5 @@
 import '../../prototypes/gudgun/fortfolio/learning-hand.js';
-import { CARD, CARD_SECTOR, CH, GROUPS, IMP, K, PRACTICE, noteGroup, SEC, STAGES as DEMO_STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
+import { CARD, CARD_SECTOR, CH, GROUPS, IMP, K, PRACTICE, groupOf, noteGroup, SEC, STAGES as DEMO_STAGES, STOCKS, impact, kospi, mixOf, reason, total } from './data.js';
 import { BADGES, I, ic, tierEmblem, won, swon, r1, sg, cl, esc, r100 } from './display.ts';
 import { attackServerResult, learningHoldings, learningResult, practicePlay, practiceRaidResult, questServerResult, serverPlay, stack } from './learning.js';
 import { exampleHoldings } from './street/sample.js';
@@ -610,7 +610,7 @@ function friendRows(rows,group,empty){
  return rows.map(row=>{
   if(group==='friends'&&R.remove===row.nickname)return `<article class="ff-friend-row"><p>‘${esc(row.nickname)}’님을 친구 목록에서 삭제할까요?</p>
    <div class="ff-friend-actions">${btn('취소','cancelRemoveFriend','flat')}${btn('친구 삭제','confirmRemoveFriend','pri')}</div></article>`;
-  const name=`<b>${esc(row.nickname)}</b><small>${row.buildings?`건물 ${row.buildings}채`:'아직 건물이 없어요'}</small>`+(group==='friends'?'':'<em class="ff-req-kind">친구 요청</em>');
+  const name=`<b>${esc(row.nickname)}</b><small>${row.buildings?`건물 ${row.buildings}채`:'아직 건물이 없어요'}</small>`+(group==='incoming'?'<em class="ff-req-kind">친구 요청</em>':'');
   const head=`<div class="ff-friend-head">${avatar(row.icon)}<span>${name}</span>${group==='friends'?`<button type="button" class="ff-friend-remove" data-a="askRemoveFriend:${esc(row.nickname)}" aria-label="${esc(row.nickname)} 삭제" ${friendsBusy?'disabled':''}>${ic(I.trash,17)}</button>`:''}</div>`;
   const actions=group==='friends'?duelButtons(row.nickname,friendsBusy)
    :group==='incoming'?act('거절','removeFriend',row.nickname)+act('수락','acceptFriend',row.nickname,'pri'):act('요청 취소','removeFriend',row.nickname);
@@ -1601,11 +1601,11 @@ function resultDetail(stage,card,result){
   ${items?`<div class="why"><ul aria-label="영향 산정 근거" tabindex="0">${items}</ul></div>`:'<p class="mut">항목별 영향을 불러올 수 없어요.</p>'}
   <div class="detp-summary"><b>별 획득 기준</b><p>승리 기준은 피해율 ${cutoffs[0]}% 이상이에요.<br>${cutoffs.map((cutoff,i)=>`별 ${i+1}개 ${cutoff}%`).join(' · ')}</p></div></section>`;
 }
-// 모험 상단: 전투와 같은 구성(이름·평가금액·업종 막대·돌아가기). 카드를 내기 전에는 돌아가기, 낸 뒤에는 후퇴하기예요.
+// 모험 상단의 후퇴 버튼은 진행 상황에 따라 지도로 바로 가거나 확인창을 띄워요.
 function adventureTop(z,fresh=true,finish=false,alwaysQuit=false){
- const ph=z.phase,back=ph==='pick'||ph==='processing'?btn(fresh?'돌아가기':'후퇴하기',fresh&&!alwaysQuit?'go:map':'quit','flat raid-return'):'';
+ const ph=z.phase,back=ph==='pick'||ph==='processing'?btn('후퇴하기',fresh&&!alwaysQuit?'go:map':'quit','flat raid-return'):'';
  const tools=ph==='pick'&&finish&&S.tut==null?btn('끝내기','finish','flat ff-adv-finish'):'';
- return raidTop(z,{title:z.s.t,icon:`<span class="ff-hud-emblem" aria-hidden="true">${ic(I.adventure,18)}</span>`,retreat:back||tools?`<div class="ff-adv-tools">${back}${tools}</div>`:'',mode:'adventure',badge:'모험'});
+ return raidTop(z,{title:z.s.t,icon:`<span class="ff-hud-emblem" aria-hidden="true">${ic(I.adventure,18)}</span>`,retreat:tools?`<div class="ff-adv-tools">${back}${tools}</div>`:back,mode:'adventure',badge:'모험'});
 }
 function questScreen(){
  const z=ses,s=z.s,ph=z.phase;
@@ -1880,7 +1880,7 @@ async function duelStage(z){
    if(!shown)throw new ApiError(404,'');
    showDuelVillage(z,shown);
   }
-  z.phase='end';z.tab??=0;
+  z.phase='end';z.tab??=0;z.confirmForfeit=false;
   return;
  }
  const target=d.status==='playing'&&d.turn!==nickname?nickname:other;
@@ -2015,13 +2015,13 @@ function duelResult(z){
  const title=tied||!d.winner?'무승부':d.winner===nickname?'승리!':'패배!';
  const order=d.attacks.map((attack,i)=>({attack,by:duelAttacker(d,i)})).sort((a,b)=>(a.by!==nickname)-(b.by!==nickname));
  const tab=Math.min(z.tab??0,Math.max(0,order.length-1)),shown=order[tab];
- const tabs=order.length>1?`<div class="ff-friend-tabs duel-tabs" role="group" aria-label="공격 결과">${order.map((row,i)=>`<button type="button" data-a="duelTab:${i}" aria-pressed="${i===tab}">${row.by===nickname?'내 공격':esc(row.by)+' 공격'}<em>★${row.attack.stars}</em></button>`).join('')}</div>`:'';
+ const tabs=order.length>1?`<div class="ff-friend-tabs duel-tabs" role="group" aria-label="공격 결과">${order.map((row,i)=>`<button type="button" data-a="duelTab:${i}" aria-pressed="${i===tab}"><span>${row.by===nickname?'내 공격':esc(row.by)+' 공격'}</span> <em>★${row.attack.stars}</em></button>`).join('')}</div>`:'';
  let body='<p class="ctr mut">공격 기록이 없어요</p>';
  if(shown){
   const village=z.villages[shown.by===nickname?other:nickname];
   body=starRow(shown.attack.stars,true)+(village?raidPlays(attackServerResult(village.s,village.holdings,shown.attack),true,village.holdings):'');
  }
- const score=`<p class="ctr duel-score"><span>나 <b>★${nickname===d.challenger?d.challenger_stars:d.opponent_stars}</b></span><span><b>★${nickname===d.challenger?d.opponent_stars:d.challenger_stars}</b> ${esc(other)}</span></p>`;
+ const score=`<p class="duel-score"><span><span>나</span> <b>★${nickname===d.challenger?d.challenger_stars:d.opponent_stars}</b></span><span><span>${esc(other)}</span> <b>★${nickname===d.challenger?d.opponent_stars:d.challenger_stars}</b></span></p>`;
  const forfeit=d.forfeited_by?`<p class="ctr mut">${d.forfeited_by===nickname?'대전을 포기했어요':esc(d.forfeited_by)+'님이 포기했어요'}</p>`:'';
  const mine=nickname===d.challenger?d.challenger_rematch:d.opponent_rematch;
  const foot=tied?(mine?'<p class="ctr mut" role="status">상대가 재경기를 정하길 기다리고 있어요</p>'
@@ -2029,16 +2029,22 @@ function duelResult(z){
   :`<div class="row2">${btn('내 마을로','go:home','flat')}${btn('친구 목록','go:friends')}</div>`;
  return `<section class="ff-popsheet raid-result duel-result" role="dialog" aria-label="대전 결과"><h3 class="popt ctr">${title}</h3>${score}${forfeit}${tabs}<div class="duel-play">${body}</div>${foot}</section>`;
 }
+const duelForfeitButton=(z,style='flat')=>btn('포기하기','duelForfeit:ask',style,z.busy?'disabled':'');
+const duelForfeitDialog=z=>`<div class="scrim" data-a="duelForfeit:no"></div>
+ <section class="ff-pop duel-forfeit" role="dialog" aria-modal="true" aria-labelledby="duel-forfeit-title" aria-describedby="duel-forfeit-description" tabindex="-1">
+  <div class="ff-pop-text"><h3 class="popt" id="duel-forfeit-title">대전을 포기하고 나갈까요?</h3><span class="mut" id="duel-forfeit-description">${esc(duelOther(z.duel))}님이 이겨요.</span></div>
+  ${z.forfeitError?'<p class="mut ctr" role="alert">포기하지 못했어요. 다시 시도해 주세요.</p>':''}
+  <div class="row2">${btn('아니오','duelForfeit:no','flat',z.busy?'disabled':'')}${btn('예','duelForfeit:yes','pri',z.busy?'disabled':'')}</div>
+ </section>`;
 function duelOverlay(z){
- const d=z.duel,other=esc(duelOther(d));
- if(z.confirmForfeit)return pop(`<h3 class="popt">대전을 포기할까요?</h3><span class="mut">${other}님이 이겨요</span><div class="row2">${btn('계속하기','duelForfeit:no','flat')}${btn('포기하기','duelForfeit:yes','pri',z.busy?'disabled':'')}</div>`,'duelForfeit:no');
+ const other=esc(duelOther(z.duel));
  if(z.phase==='end')return duelResult(z);
  if(z.phase==='pick')return cardPicker(z,'raidUse','',null);
  if(z.phase==='processing')return '';
  const message=z.phase==='wait'?`${other}님이 대전을 수락하길 기다리고 있어요`
   :z.phase==='watch'?`${other}님이 내 마을을 공격할 카드를 고르고 있어요`
   :z.phase==='replay'?`${other}님이 공격하고 있어요`:'상대 마을에 건물이 없어서 대전을 이어갈 수 없어요';
- const actions=z.phase==='replay'?'':`<div class="raid-actions">${btn('나가기','go:home','flat')}${z.phase==='wait'?btn('요청 취소','duelCancel','flat',z.busy?'disabled':''):btn('포기하기','duelForfeit:ask','flat',z.busy?'disabled':'')}</div>`;
+ const actions=z.phase==='replay'?'':`<div class="raid-actions duel-actions">${z.phase==='wait'?btn('요청 취소','duelCancel','flat',z.busy?'disabled':''):duelForfeitButton(z)}</div>`;
  return `<p class="ff-raid-pending" role="status">${message}</p>${actions}`;
 }
 // 낸 카드는 손패 뒤로 보내고 남은 사용 횟수를 함께 보여 줘요.
@@ -2079,9 +2085,9 @@ V.battle=()=>{const z=raid,s=z.s;
  const head=renderRaidHud({
   title:s.t,icon:avatar(z.duel?duelIcon(z.duel,s.t):friends?.friends.find(row=>row.nickname===s.t)?.icon),
   value:total,sectors,expanded:Boolean(z.portfolio),portfolio:z.portfolio?raidPortfolioRows(z.holdings,total):'',
-  retreat:z.phase==='scout'?(connectedAccount&&/^[가-힣A-Za-z0-9_]{2,16}$/.test(z.owner??'')&&!z.reserving?iconButton(I.swords,'대전 요청','askDuel',z.owner,'flat raid-return',friendsBusy):''):z.phase!=='pick'?'':z.duel?`<div class="ff-adv-tools">${btn('나가기','go:home','flat raid-return')}${btn('포기','duelForfeit:ask','flat raid-return')}</div>`:returnButton,
+  retreat:z.phase==='scout'?(connectedAccount&&/^[가-힣A-Za-z0-9_]{2,16}$/.test(z.owner??'')&&!z.reserving?iconButton(I.swords,'대전 요청','askDuel',z.owner,'flat raid-return',friendsBusy):''):z.phase!=='pick'?'':z.duel?duelForfeitButton(z,'flat raid-return'):returnButton,
  });
- if(z.duel)return {header:duelBar(z)+head,street:street.markup,overlay:z.waitingForResult?'<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>':duelOverlay(z),dialog:'',phase:z.phase,mode:'raid'};
+ if(z.duel)return {header:duelBar(z)+head,street:street.markup,overlay:z.waitingForResult?'<p class="ff-raid-pending" role="status">공격 결과를 확인하고 있어요</p>':duelOverlay(z),dialog:z.confirmForfeit?duelForfeitDialog(z):'',phase:z.phase,mode:'raid'};
  let over='';
  if(z.phase==='scout')over=`<div class="raid-actions">${returnButton}${z.friend?'':btn('다른 마을','raidNext','flat')}${btn(z.reserving?'전투 준비 중':'전투','raidStart','pri',z.reserving?'disabled':'')}</div>`;
  if(z.phase==='pick')over=cardPicker(z,'raidUse','',null);
@@ -2134,14 +2140,15 @@ function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true}=
   const star=known&&stars?`<span class="stars mini${seen?' still':''}" role="img" aria-label="${hit?'별 받음':'별 없음'}"><i style="--n:${index+3}" class="${hit?'f':''}">${STAR}</i></span>`:'';
   const items=rows.map((row,at)=>{
    const sec=sectorOf(row),hot=worstSector&&sec===worstSector[0]&&at===0;
-   return `<li${hot?' class="worst"':''}><div><span><b>${esc(row.name)}</b>${sec?`<small class="raid-sec">${esc(SEC[sec]??sec)}</small>`:''}</span><strong class="${cl(row.change)}">${sg(row.change)}</strong></div>
+   const group=groupOf(row.name)??(sec?SEC[sec]??sec:'');
+   return `<li${hot?' class="worst"':''}><div><span class="raid-stock"><b>${esc(row.name)}</b>${group?`<small class="raid-sec">${esc(group)}</small>`:''}</span><strong class="${cl(row.change)}">${sg(row.change)}</strong></div>
    <meter class="${cl(row.change)}" min="0" max="100" value="${Math.min(100,Math.abs(row.change))}" aria-label="${esc(row.name)} 변화 폭"></meter>${row.reason?`<small class="raid-reason">${esc(row.reason)}</small>`:''}</li>`;
   }).join('');
   return `<li><details class="raid-play${known?hit?' is-hit':' is-miss':''}"${open===-2||index===open?' open':''}><summary>
    <span class="raid-face attack-card-skin">${face?`<span class="holder">${face}</span>`:''}</span>
    <span class="raid-meta"><b>${esc(cardName(play.card))}</b>${badge}</span>
    ${change?`<strong class="${cl(play.change)}">${sg(play.change)}</strong>`:''}${star}<i class="raid-chev" aria-hidden="true"></i></summary>
-   <div class="raid-body">${cmp}${worstSector?`<p class="raid-worst"><span>가장 아픈 업종</span><b>${esc(SEC[worstSector[0]]??worstSector[0])}</b><strong class="${cl(worstSector[1])}">마을 ${sg(worstSector[1]).replace('%','%p')}</strong></p>`:''}
+   <div class="raid-body">${cmp}${worstSector?`<p class="raid-worst"><b>가장 아픈 업종 : ${esc(SEC[worstSector[0]]??worstSector[0])}</b><strong class="${cl(worstSector[1])}">마을 ${sg(worstSector[1]).replace('%','%p')}</strong></p>`:''}
    <h4>종목별 영향과 이유</h4><ul class="ff-impact-rows raid-rows">${items}</ul></div></details></li>`;
  }).join('')}</ul>`;
 }
@@ -2733,16 +2740,25 @@ async function loadServerBoxes({notify=false}={}){
  const state=questState(S),fresh=applyServer(state,rows);
  applyTierServer(state,boxes,subqCtx().tier.month);
  if(notify)subqNotify(fresh);else save();
+ return {rows,boxes};
 }
-// 상자를 열면 서버가 종목을 골라 마을에 1주 넣어요. 보유 종목·현금·티어를 다시 불러와요.
-async function openServerBox(open){
- try{return await open()}
- catch(error){
-  if(error instanceof ApiError&&error.status===503)toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
-  else if(error instanceof ApiError&&error.status===409)toast('이 상자는 지금 열 수 없어요','이미 열었거나 아직 조건을 채우지 않았어요');
-  else toast('상자를 열지 못했어요','잠시 뒤에 다시 해 보세요');
-  loadServerBoxes().then(()=>draw(),()=>{});
-  return null;
+// 응답이 영영 안 와도 로딩 화면에 갇히지 않게 15초에서 끊어요.
+const inTime=promise=>new Promise((ok,fail)=>{const timer=setTimeout(fail,15000,new Error('timeout'));promise.then(ok,fail).finally(()=>clearTimeout(timer))});
+const NO_STOCK=['지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요'];
+const BOX_FAILED=['상자를 열지 못했어요','잠시 뒤에 다시 해 보세요'];
+// 상자를 열면 서버가 종목을 골라 마을에 1주 넣어요. 지급은 됐는데 응답만 끊길 수 있어서,
+// 실패하면 다시 열지(POST) 않고 상자 목록을 한 번 읽어(GET) 확인해요. 보유 종목·현금·티어는 afterServerBox 가 다시 불러와요.
+async function openServerBox(open,find){
+ try{
+  const box=await inTime(open());
+  if(!box)throw new Error('empty box');
+  return {box};
+ }catch(error){
+  const status=error instanceof ApiError?error.status:0;
+  const server=await inTime(loadServerBoxes()).catch(()=>null);
+  const box=status!==409&&server&&find(server);
+  if(box)return {box};
+  return {fail:status===503?NO_STOCK:status===409?['이 상자는 지금 열 수 없어요','이미 열었거나 아직 조건을 채우지 않았어요']:BOX_FAILED};
  }
 }
 const boxReward=box=>{const key=keyOf(box.symbol)??box.symbol;return {key,code:box.symbol,name:box.name,price:Number(box.price)}};
@@ -2752,13 +2768,16 @@ async function afterServerBox(){
 }
 V.quests=()=>({title:'퀘스트',body:questView(questState(S),subqCtx(),R.qs,R.qhelp)});
 // 상자에서 나올 수 있는 종목: 게임에 있는 일반 종목 중 지금 1주 가격이 그 상자 구간에 드는 것(굳건주식·ETF 제외).
-// 가격대가 높은 상자는 목록에 없는 종목도 필요해서 예시 종목을 더해요(실제 계정은 시세를 받아 와요).
-const BOX_EXTRA=[['삼성전기','it','009150',152000],['KT&G','consumer','033780',142000],['현대모비스','mobility','012330',355000],['삼성SDI','industrial','006400',385000],['LG에너지솔루션','industrial','373220',510000]];
+// 브론즈(1~3만 원)처럼 목록에 맞는 종목이 없거나 적은 구간이 있어서 예시 종목을 더해요(실제 계정은 서버가 골라요).
+const BOX_EXTRA=[['LG디스플레이','it','034220',11800],['삼성중공업','industrial','010140',19500],['대한항공','mobility','003490',23500],['삼성전기','it','009150',152000],['KT&G','consumer','033780',142000],['현대모비스','mobility','012330',355000],['삼성SDI','industrial','006400',385000],['LG에너지솔루션','industrial','373220',510000]];
 async function boxPool(stage){
  const need=[];
  for(const [name,sector,code,price] of BOX_EXTRA){
   const key=keyOf(code)??code;
-  if(!STOCKS[key]){STOCKS[key]=[name,sector,price,0,code];S.px[key]=price;(S.meta??={})[key]=STOCKS[key].slice(0,2)}
+  STOCKS[key]??=[name,sector,price,0,code];
+  // 모의 게임을 처음부터 다시 해도 가격과 이름이 저장에 남아야, 받은 주식이 새로고침 뒤에도 보여요.
+  S.px[key]??=STOCKS[key][2];
+  if(key===code)(S.meta??={})[key]??=[name,sector];
   if(connectedAccount&&!live.has(key))need.push(key);
  }
  if(need.length)await new Promise(done=>{const wait=setTimeout(done,4000);requestQuotes(need,()=>{clearTimeout(wait);done()})});
@@ -2767,74 +2786,67 @@ async function boxPool(stage){
   .map(k=>({key:k,name:STOCKS[k][0],code:STOCKS[k][4],price:S.px[k]}));
 }
 let boxBusy=false;
-async function claimBox(stage){
- if(boxBusy||R.s!=='quests'||claimableStage(questState(S),subqCtx())!==stage)return;
+// '상자 받기' 한 번의 흐름: 누르자마자 상자 화면(로딩)을 띄우고, 종목이 정해지면 상자를 보여줘요.
+// 실제 계정은 서버가 열어 준 순간 지급이 끝나고, 모의 화면은 상자를 누르는 순간 지급해요.
+async function claimReward({rank,open,find,record,closed}){
  boxBusy=true;
+ let reward,received=false;
+ const receive=()=>{
+  if(received)return;
+  received=true;
+  record(reward);
+  if(!connectedAccount){const h=S.hold[reward.key];S.hold[reward.key]=h?{q:h.q+1,a:(h.q*h.a+reward.price)/(h.q+1)}:{q:1,a:reward.price}}
+  save();
+ };
+ const chest=openRewardChest({rank,onOpen:receive,onClose:()=>closed(received)});
  try{
-  let reward;
   if(connectedAccount){
-   const opened=await openServerBox(()=>openSubquestBox(stage+1));
-   if(!opened?.box)return;
-   reward=boxReward(opened.box);
-   recordClaim(questState(S),stage,reward);save();
-   afterServerBox().then(()=>draw());
+   const {box,fail}=await openServerBox(open,find);
+   if(!box)return chest.fail(...fail);
+   reward=boxReward(box);
+   receive();
+   // 상자가 떠 있는 동안에는 뒤 화면을 새로 그리지 않아요(닫을 때 그려요).
+   afterServerBox().then(()=>{if(!$('#ff-unboxing'))draw()});
   }else{
-   const pool=await boxPool(stage);
-   if(R.s!=='quests'||claimableStage(questState(S),subqCtx())!==stage)return;
+   const pool=await boxPool(rank);
    reward=pool[Math.floor(Math.random()*pool.length)];
-   if(!reward)return toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
+   if(!reward)return chest.fail(...NO_STOCK);
   }
-  openRewardChest({
-   rank:stage,reward,
-   note:connectedAccount?'마을에 건물로 들어갔어요.':'',
-   onOpen:()=>{
-    if(connectedAccount)return;
-    recordClaim(questState(S),stage,{key:reward.key,code:reward.code,name:reward.name,price:reward.price});
-    const h=S.hold[reward.key];S.hold[reward.key]=h?{q:h.q+1,a:(h.q*h.a+reward.price)/(h.q+1)}:{q:1,a:reward.price};
-    save();
-   },
-   onClose:opened=>{
-    if(opened){subqSync({quiet:true});R.qs=Math.min(stage+1,5)}
-    if(R.s==='quests'){draw();$('.ff-quest-road [aria-pressed="true"]')?.focus({preventScroll:true})}
-   },
-  });
+  const shown=chest.ready({reward,note:connectedAccount?'마을에 건물로 들어갔어요.':'',granted:connectedAccount});
+  if(!shown&&connectedAccount)toast(`${esc(reward.name)} 1주를 받았어요`,'마을에 건물로 들어갔어요.');
+ }catch{
+  chest.fail(...BOX_FAILED);
  }finally{boxBusy=false}
 }
+function claimBox(stage){
+ if(boxBusy||R.s!=='quests'||claimableStage(questState(S),subqCtx())!==stage)return;
+ return claimReward({
+  rank:stage,
+  open:()=>openSubquestBox(stage+1).then(row=>row?.box),
+  find:server=>server.rows.find(row=>row.stage===stage+1)?.box,
+  record:reward=>recordClaim(questState(S),stage,reward),
+  closed:received=>{
+   if(received){subqSync({quiet:true});R.qs=Math.min(stage+1,5)}
+   if(R.s==='quests'){draw();$('.ff-quest-road [aria-pressed="true"]')?.focus({preventScroll:true})}
+  },
+ });
+}
 // 티어 보상 상자('f3' = 3번 티어 첫 달성, 'm' = 이번 달 월간). 상자 구간은 그 티어의 단계 상자와 같아요.
-async function claimTierBox(id){
+function claimTierBox(id){
  if(boxBusy||R.s!=='tier')return;
  const tc=subqCtx().tier,item=tierRewards(questState(S),tc).find(row=>row.id===id);
  if(!item||item.claimed)return;
- boxBusy=true;
- try{
-  let reward;
-  if(connectedAccount){
-   const opened=await openServerBox(()=>openTierBox(item.kind==='first'?item.id:'m'));
-   if(!opened)return;
-   reward=boxReward(opened);
-   recordTierClaim(questState(S),item,tc,reward);save();
-   afterServerBox().then(()=>draw());
-  }else{
-   const pool=await boxPool(item.rank);
-   if(R.s!=='tier'||tierRewards(questState(S),subqCtx().tier).find(row=>row.id===id)?.claimed!==false)return;
-   reward=pool[Math.floor(Math.random()*pool.length)];
-   if(!reward)return toast('지금은 이 상자에서 나올 종목이 없어요','잠시 뒤에 다시 열어 보세요');
-  }
-  openRewardChest({
-   rank:item.rank,reward,
-   note:connectedAccount?'마을에 건물로 들어갔어요.':'',
-   onOpen:()=>{
-    if(connectedAccount)return;
-    recordTierClaim(questState(S),item,tc,{key:reward.key,code:reward.code,name:reward.name,price:reward.price});
-    const h=S.hold[reward.key];S.hold[reward.key]=h?{q:h.q+1,a:(h.q*h.a+reward.price)/(h.q+1)}:{q:1,a:reward.price};
-    save();
-   },
-   onClose:opened=>{
-    if(opened)subqSync({quiet:true});
-    if(R.s==='tier'){draw();$('.ff-tier-rewards button')?.focus({preventScroll:true})}
-   },
-  });
- }finally{boxBusy=false}
+ const first=item.kind==='first';
+ return claimReward({
+  rank:item.rank,
+  open:()=>openTierBox(first?item.id:'m'),
+  find:server=>server.boxes.find(row=>row.box===(first?item.id:'m'+tc.month)),
+  record:reward=>recordTierClaim(questState(S),item,tc,reward),
+  closed:received=>{
+   if(received)subqSync({quiet:true});
+   if(R.s==='tier'){draw();$('.ff-tier-rewards button')?.focus({preventScroll:true})}
+  },
+ });
 }
 function flipTutorialCard(showingBack){
  if(!showingBack||R.s!=='ses'||S.tut!==CARD_USE_GUIDE||!ses?.sel||ses.readCard)return;
@@ -2897,12 +2909,24 @@ const A={
  },
  duelTab:i=>{if(raid?.phase!=='end')return;raid.tab=+i;draw();$(`[data-a="duelTab:${+i}"]`)?.focus({preventScroll:true})},
  duelRematch:answer=>duelAction(id=>duelRematch(id,answer==='yes'),'답을 보내지 못했어요. 다시 시도해 주세요'),
- duelForfeit:step=>{
+ duelForfeit:async step=>{
   const z=raid;
-  if(!z?.duel||z.busy)return;
-  if(step==='ask'||step==='no'){z.confirmForfeit=step==='ask';draw();$(step==='ask'?'[data-a="duelForfeit:no"].ff-btn':'[data-a="duelForfeit:ask"]')?.focus({preventScroll:true});return}
-  z.confirmForfeit=false;
-  duelAction(forfeitDuel,'포기하지 못했어요. 다시 시도해 주세요');
+  if(R.s!=='battle'||!z?.duel||z.busy||z.phase==='end')return;
+  if(step==='ask'||step==='no'){
+   z.confirmForfeit=step==='ask';z.forfeitError=false;draw();
+   $(step==='ask'?'.duel-forfeit button':'[data-a="duelForfeit:ask"]')?.focus({preventScroll:true});
+   return;
+  }
+  if(step!=='yes'||!z.confirmForfeit)return;
+  z.busy=true;z.forfeitError=false;draw();
+  $('.duel-forfeit')?.focus({preventScroll:true});
+  try{
+   await forfeitDuel(z.duel.id);
+   duels=duels.filter(d=>d.id!==z.duel.id);
+   if(raid===z)nav({s:'home'});
+  }catch{
+   if(raid===z){z.busy=false;z.forfeitError=true;draw();$('.duel-forfeit button')?.focus({preventScroll:true})}
+  }
  },
  revenge:name=>travel(name,true),
  acceptFriend:name=>changeFriend('accept',name),
@@ -2917,7 +2941,12 @@ const A={
  questStage:i=>{if(R.s!=='quests'||!/^[0-5]$/.test(i))return;R.qs=+i;draw();$(`.ff-quest-road [data-a="questStage:${i}"]`)?.focus({preventScroll:true})},
  questClaim:i=>claimBox(+i),
  tierClaim:id=>claimTierBox(id),
- questHelp:id=>{if(R.s!=='quests')return;const was=R.qhelp;R.qhelp=id||null;draw();$(id?'.ff-quest-help .ff-btn--pri':`[data-a="questHelp:${was}"]`)?.focus({preventScroll:true})},
+ questHelp:id=>{
+  if(R.s!=='quests')return;
+  const was=R.qhelp;R.qhelp=id||null;draw();
+  const target=id?$('.ff-quest-help .ff-btn--pri'):$(`[data-a="questHelp:${was}"]`)??$('.ff-quest-road [aria-pressed="true"]');
+  target?.focus({preventScroll:true});
+ },
  askRemoveFriend:name=>{
   if(R.s!=='friends'||friendsBusy||!friends?.friends.some(row=>row.nickname===name))return;
   R.remove=name;draw();
@@ -3262,7 +3291,7 @@ document.addEventListener('wheel',event=>{if(event.ctrlKey)event.preventDefault(
 document.addEventListener('keydown',e=>{
  if(traveling&&['Enter',' ','Escape','Tab'].includes(e.key)){e.preventDefault();return}
  if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-a]')){e.preventDefault();e.target.click()}
- const modal=$('.ff-market-modal, .detp');
+ const modal=$('.duel-forfeit, .ff-market-modal, .detp');
  const orderInfo=$('#ff-order-info-dialog[open]');
  if(modal&&!orderInfo&&S.tut==null&&e.key==='Tab'){
   const controls=[...modal.querySelectorAll('button:not([disabled]),input,summary,[tabindex="0"]')],at=controls.indexOf(document.activeElement);
@@ -3272,6 +3301,7 @@ document.addEventListener('keydown',e=>{
   }
  }
  if(e.key==='Escape'&&S.tut==null){
+  if(R.s==='battle'&&raid?.confirmForfeit){e.preventDefault();return A.duelForfeit('no')}
   if(R.term&&$('#ff-term-dialog')){e.preventDefault();return A.term(R.term)}
   if(orderInfo)return;
   if(R.s==='battle'&&raid?.portfolio||R.s==='ses'&&ses?.portfolio)return A.raidPortfolio();

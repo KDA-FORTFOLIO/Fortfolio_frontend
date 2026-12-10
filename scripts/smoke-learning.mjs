@@ -191,6 +191,10 @@ try {
     if (screenshots) await page.screenshot({path: `${screenshots}/learn-${width}.png`});
     await tap(page, 'play:1');
     await sceneReady(page, 'battle');
+    const adventureHud = page.locator('.ff-raid-hud[data-mode="adventure"]');
+    const adventureRetreat = adventureHud.getByRole('button', {name:'후퇴하기', exact:true});
+    assert.equal(await adventureRetreat.count(), 1);
+    assert.equal((await adventureRetreat.boundingBox()).x, (await adventureHud.boundingBox()).x);
     await battle(page).evaluate(root => { window.initialStreet = root; });
     const normal = await canvas(page);
     if (screenshots) await page.screenshot({path: `${screenshots}/before-${width}.png`});
@@ -391,6 +395,17 @@ try {
   }
   await raidPage.locator('.raid-result').waitFor();
   assert.ok(await raidView.locator('.ff-vt:not([data-damage="normal"])').count() > 0);
+  const play = raidPage.locator('.raid-result .raid-play').filter({has:raidPage.locator('.raid-worst')}).first();
+  await play.locator('summary').tap();
+  assert.match(await play.locator('.raid-worst').innerText(), /가장 아픈 업종 : \S/);
+  const label = play.locator('.raid-sec').first();
+  assert.ok(await label.evaluate(pill => {
+    const name = pill.previousElementSibling.getBoundingClientRect();
+    const box = pill.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(pill);
+    return box.left > name.right && box.width - text.getBoundingClientRect().width <= 13;
+  }));
   await tap(raidPage, 'raidNext');
   await raidPage.locator('.ses[data-phase="scout"]').waitFor();
   await sceneReady(raidPage, 'battle');
@@ -398,8 +413,43 @@ try {
   assert.equal(await raidView.locator('.ff-vt').count(), buildingCount);
   assert.equal(await raidView.evaluate(root => root === window.initialRaid), false);
   assert.equal(await raidView.locator('.ff-vt:not([data-damage="normal"])').count(), 0);
+
+  // 좁은 화면에서 여러 종목이 담긴 정보창을 열어도 퀘스트 버튼을 누를 수 있어요.
+  await raidPage.evaluate(key => {
+    const hold = Object.fromEntries(['ss','kb','lc','hy','ki','kz','nv','kk'].map(code => [code, {q:20, a:90000}]));
+    localStorage.setItem(key, JSON.stringify({v:4, began:true, cash:500000, hold}));
+    localStorage.removeItem(key + '.progress');
+  }, key);
+  await raidPage.reload();
+  await sceneReady(raidPage, 'home');
+  await building(raidPage, 'ss').press('Enter');
+  const info = await raidPage.locator('.vmembers').boundingBox();
+  const tools = await raidPage.locator('.ff-home-tools').boundingBox();
+  assert.ok(info.y >= tools.y + tools.height);
+  await tap(raidPage, 'go:quests');
+  const quests = raidPage.getByRole('dialog', {name:'퀘스트', exact:true});
+  await quests.waitFor();
+  assert.equal(await quests.locator('.ff-quest-list > li').count(), 5);
+  assert.equal(await quests.locator('.ff-quest-card, #ff-quest-title').count(), 0);
+  const questReward = quests.locator('.ff-quest-list + .ff-quest-reward');
+  assert.equal(await questReward.locator('.ff-quest-chest').count(), 1);
+  assert.match(await questReward.getByRole('progressbar', {name:'깬 퀘스트'}).innerText(), /^[0-4]\/5$/);
+  assert.equal(await questReward.getByRole('button', {name:'보상 받기', exact:true}).count(), 0);
+  await quests.getByRole('button', {name:'닫기'}).tap();
+  await tap(raidPage, 'go:tier');
+  const rewardRows = raidPage.locator('.ff-tier-rewards li');
+  assert.ok((await rewardRows.first().innerText()).includes('티어 첫 달성'));
+  assert.ok((await rewardRows.last().innerText()).includes('월간 보상'));
+  assert.equal(await rewardRows.locator('small').count(), 0);
+  await tap(raidPage, 'tierClaim:f0');
+  const chest = raidPage.locator('#ff-unboxing[open]');
+  await chest.locator('[data-open-chest]').tap();
+  await chest.locator('.result-stock').waitFor();
+  assert.match(await chest.locator('.result-stock').innerText(), /1주/);
+  await chest.getByRole('button', {name:'확인', exact:true}).tap();
+  assert.equal((await ledger(raidPage)).sq.rewards.filter(reward => reward.tier === 'f0').length, 1);
   await raids.close();
-  console.log('Chromium 320×568: 뒤집은 카드와 손패 사이 간격, 건물 수가 같은 다음 상대의 정상 마을 확인');
+  console.log('Chromium 320×568: 카드 간격, 전투 상세, 다음 상대의 정상 마을, 정보창과 메뉴, 티어 상자와 보상 확인');
 
   const tutorial = await browser.newContext(phone(320, 720));
   await tutorial.addInitScript(() => {

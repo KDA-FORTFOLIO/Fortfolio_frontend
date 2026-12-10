@@ -53,17 +53,27 @@
 
 .stock-result {
   visibility: hidden; opacity: 0; display: grid; gap: 10px; padding: 10px;
-  border-radius: 17px; border: 1px solid #fff; background: #fffdf8; color: var(--ink);
+  border-radius: 17px; border: 1px solid #fff; background: #fff; color: var(--ink);
   box-shadow: 0 12px 36px #0004; text-align: left;
 }
 .result-stock { display: flex; align-items: center; gap: 12px; padding: 3px 4px; }
-.result-icon { flex: none; display: grid; place-items: center; width: 45px; height: 45px; border-radius: 12px; background: var(--tier-hi); color: var(--tier-ink); }
+.result-icon { flex: none; display: grid; place-items: center; width: 45px; height: 45px; border: 1px solid var(--tier-edge); border-radius: 12px; background: #fff; color: var(--tier-ink); }
 .stock-code { display: block; color: var(--ink-muted); font-size: 11px; line-height: 1.2; }
 .result-stock p { margin-top: 3px; font-size: clamp(19px, 6cqw, 25px); line-height: 1.2; letter-spacing: -.04em; font-weight: 800; }
 .result-stock p strong { color: var(--brand); white-space: nowrap; }
 .result-note { padding: 0 4px; color: var(--ink-muted); font-size: 12px; line-height: 1.45; }
 .confirm-button { width: 100%; min-height: 45px; }
-#ff-unboxing[data-result] .stock-result { visibility: visible; opacity: 1; }
+#ff-unboxing:is([data-result], [data-failed]) .stock-result { visibility: visible; opacity: 1; }
+.result-fail { padding: 5px 4px 1px; line-height: 1.45; }
+.result-fail p { font-size: 17px; font-weight: 800; }
+.result-fail span { color: var(--ink-muted); font-size: 12px; }
+
+/* 종목이 정해지기 전에는 상자 대신 로딩 표시만 보여요. 누른 즉시 보여야 해서 지연 없이 띄워요. */
+.unbox-wait { display: none; }
+#ff-unboxing[data-loading] .unbox-wait { display: block; position: relative; }
+#ff-unboxing .unbox-wait .ff-wait { animation: none; }
+#ff-unboxing[data-loading] :is(.unbox-chest, .unbox-hint), #ff-unboxing[data-failed] .unbox-hint { display: none; }
+#ff-unboxing[data-failed] .unbox-chest { cursor: default; }
 
 /* 열기: 상자를 누르면 좌우로 흔들리고 가볍게 튀며, 뒤쪽 경첩을 따라 뚜껑이 열려요. */
 #ff-unboxing[open]:not(.instant) .unbox-chest { animation: chest-pop 440ms var(--reward-ease) both; }

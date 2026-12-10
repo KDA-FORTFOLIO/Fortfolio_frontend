@@ -38,7 +38,7 @@ try {
       await infoReady;
       return route.fulfill({ json: { ...stock, financials: [], peers: [], indicators: null } });
     }
-    if (path === '/friends') return route.fulfill({ json: { friends: [], incoming, outgoing: [] } });
+    if (path === '/friends') return route.fulfill({ json: { friends: [], incoming, outgoing: [{ nickname: '푸른마을', icon: null, buildings: 3 }] } });
     if (path.endsWith('/accept') && route.request().method() === 'POST') {
       incoming = [];
       return route.fulfill({ json: { status: 'friends' } });
@@ -63,6 +63,9 @@ try {
   assert.equal(await friendButton(1).innerText(), '1');
   await friendButton(1).tap();
   const dialog = page.getByRole('dialog', { name: '친구', exact: true });
+  const sentRequest = dialog.locator('.ff-friend-row').filter({ hasText: '푸른마을' });
+  await sentRequest.getByText('건물 3채', { exact: true }).waitFor();
+  assert.equal(await sentRequest.getByText('친구 요청', { exact: true }).count(), 0);
   await dialog.getByRole('button', { name: '솔바람 마을 수락', exact: true }).tap();
   await dialog.getByText('받은 요청이 없어요').waitFor();
   await dialog.getByRole('button', { name: '닫기', exact: true }).tap();
@@ -85,6 +88,7 @@ try {
   await page.clock.fastForward(31_000);
   await friendButton(1).waitFor();
 
+  await page.setViewportSize({ width: 390, height: 568 });
   const tier = page.getByRole('button', { name: '티어 브론즈, 설명과 순위 보기' });
   assert.match(await tier.evaluate(button => getComputedStyle(button).boxShadow), /0px 0px 0px 1px inset$/);
   await tier.tap();
@@ -98,14 +102,18 @@ try {
   const rankLayout = await heroes.evaluateAll(rows => ({
     ordered: rows.every((row, i) => row.firstElementChild.textContent === String(i + 1)
       && (!i || row.offsetTop > rows[i - 1].offsetTop)),
-    scrolls: rows[0].parentElement.scrollHeight > rows[0].parentElement.clientHeight,
+    dialogScrolls: rows[0].closest('.ff-dialog-body').scrollHeight > rows[0].closest('.ff-dialog-body').clientHeight,
+    listFits: rows[0].parentElement.scrollHeight === rows[0].parentElement.clientHeight,
     podiumHeight: rows[2].offsetHeight,
     rowHeight: rows[3].offsetHeight,
   }));
-  assert.ok(rankLayout.ordered && rankLayout.scrolls && rankLayout.podiumHeight > rankLayout.rowHeight);
+  assert.ok(rankLayout.ordered && rankLayout.dialogScrolls && rankLayout.listFits && rankLayout.podiumHeight > rankLayout.rowHeight);
+  await heroes.nth(9).scrollIntoViewIfNeeded();
+  assert.ok(await heroes.nth(9).evaluate(row => row.getBoundingClientRect().bottom <= row.closest('.ff-dialog-body').getBoundingClientRect().bottom + 1));
   assert.equal(await tierDialog.locator('.ff-tier-rank li.mine span').innerText(), me.nickname);
   if (process.env.FORTFOLIO_SMOKE_SCREENSHOTS) await page.screenshot({ path: process.env.FORTFOLIO_SMOKE_SCREENSHOTS + '/hero-top.png' });
   await tierDialog.getByRole('button', { name: '닫기', exact: true }).tap();
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: '상점', exact: true }).tap();
   assert.equal(await page.getByRole('button', { name: 'ETF', exact: true }).count(), 0, 'the shop has no ETF tile');
   await page.getByRole('button', { name: '헬스케어', exact: true }).tap();
