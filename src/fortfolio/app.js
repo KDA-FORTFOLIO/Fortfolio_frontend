@@ -1950,14 +1950,20 @@ const pause=ms=>new Promise(done=>setTimeout(done,ms));
 // 화면은 그대로 두고 글자만 매 순간 고쳐요. 선공이 아직 들어오지 않아 시간이 시작 전이면(turn_deadline 없음) 1:00에 멈춰 있어요.
 const duelLeft=d=>d?.turn_deadline?Date.parse(d.turn_deadline)-Date.now():null;
 const duelClock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+// 판의 첫 1분 앞에는 서버가 10초를 더 줘요(turn_deadline이 60초보다 멀어요). 그동안은 1:00에 멈춰 두고 둘러보라고만 알려요.
+const DUEL_TURN=60000;
+const duelIntro=z=>`<p class="duel-intro" role="status"${(duelLeft(z.duel)??0)>DUEL_TURN?'':' hidden'}>상대의 마을을 둘러보세요</p>`;
 function duelTimer(z){
- const left=duelLeft(z.duel)??(z.duel.status==='playing'?60000:null);
- return left==null?'':`<p class="duel-timer${left<=10000?' is-low':''}" role="timer" aria-label="${z.phase==='pick'?'내':'상대'} 남은 시간">${duelClock(left)}</p>`;
+ const left=duelLeft(z.duel)??(z.duel.status==='playing'?DUEL_TURN:null);
+ if(left==null)return '';
+ return `<p class="duel-timer${left<=10000?' is-low':''}" role="timer" aria-label="${z.phase==='pick'?'내':'상대'} 남은 시간">${duelClock(Math.min(left,DUEL_TURN))}</p>`;
 }
 setInterval(()=>{
  const el=$('.duel-timer'),left=duelLeft(raid?.duel);
  if(!el||left==null)return;
- el.textContent=duelClock(left);el.classList.toggle('is-low',left<=10000);
+ el.textContent=duelClock(Math.min(left,DUEL_TURN));el.classList.toggle('is-low',left<=10000);
+ const intro=$('.duel-intro');
+ if(intro)intro.hidden=left<=DUEL_TURN;
 },250);
 // 새 대전 상태를 받아 화면을 옮겨요. 내 공격 응답도 여기로 와요.
 async function applyDuel(z,d){
@@ -1997,10 +2003,12 @@ async function applyDuel(z,d){
  else if(z.phase==='end')$('.duel-result .ff-btn--pri')?.focus({preventScroll:true});
 }
 // 왼쪽 아래 작은 창: 지금 공격하는 사람의 마을이에요. 마을 그림과 같은 장면에 붙어서, 장면이 바뀔 때만 다시 그려져요.
+// 상대 차례에는 작은 창을 누르면 두 마을의 자리만 바꿔 볼 수 있어요(타이머·포기하기는 그대로).
 function duelPip(z){
  const pip=z.pip;
  if(!pip)return '';
- return `<figure class="duel-pip" aria-label="${esc(pip.owner)} 마을"><div class="duel-pip-view">${pip.street.markup}</div><figcaption>${pip.owner===nickname?'내 마을':esc(pip.owner)}</figcaption></figure>`;
+ const name=pip.owner===nickname?'내 마을':esc(pip.owner)+' 마을';
+ return `<figure class="duel-pip" data-a="duelPeek" role="button" tabindex="0" aria-label="${name} 크게 보기"><div class="duel-pip-view" aria-hidden="true">${pip.street.markup}</div><figcaption>${pip.owner===nickname?'내 마을':esc(pip.owner)}</figcaption></figure>`;
 }
 let duelPolling=false;
 setInterval(async()=>{
@@ -2072,11 +2080,11 @@ const duelForfeitDialog=z=>`<div class="scrim" data-a="duelForfeit:no"></div>
 function duelOverlay(z){
  const other=esc(duelOther(z.duel));
  if(z.phase==='end')return duelResult(z);
- if(z.phase==='pick')return cardPicker(z,'raidUse',duelTimer(z),null);
+ if(z.phase==='pick')return duelIntro(z)+cardPicker(z,'raidUse',duelTimer(z),null);
  if(z.phase==='processing')return '';
  // 상대 차례·상대 공격 연출 중에는 문구 없이 마을만 보여 줘요. 상대 차례엔 포기하기 위에 상대 남은 시간을 둬요.
  if(z.phase==='replay')return '';
- if(z.phase==='watch')return `${duelTimer(z)}<div class="raid-actions duel-actions">${duelForfeitButton(z)}</div>`;
+ if(z.phase==='watch')return `${duelIntro(z)}${duelTimer(z)}<div class="raid-actions duel-actions">${duelForfeitButton(z)}</div>`;
  const message=z.phase==='wait'?`${other}님이 대전을 수락하길 기다리고 있어요`:'상대 마을에 건물이 없어서 대전을 이어갈 수 없어요';
  const actions=`<div class="raid-actions duel-actions">${z.phase==='wait'?btn('요청 취소','duelCancel','flat',z.busy?'disabled':''):duelForfeitButton(z)}</div>`;
  return `<p class="ff-raid-pending" role="status">${message}</p>${actions}`;
@@ -2946,6 +2954,11 @@ const A={
   try{await dropDuel(z.duel.id);duels=duels.filter(d=>d.id!==z.duel.id);nav({s:'friends',tab:'req'})}
   catch(error){if(raid===z)toast(error.status===409?'상대가 이미 수락했어요':'요청을 취소하지 못했어요')}   // 수락됐으면 다음 확인 때 내 차례로 넘어가요
   finally{z.busy=false;if(raid===z)draw()}
+ },
+ duelPeek:()=>{
+  const z=raid;
+  if(!z?.duel||z.phase!=='watch'||!z.pip)return;
+  showDuelVillage(z,z.pip.owner);draw();
  },
  duelTab:i=>{if(raid?.phase!=='end')return;raid.tab=+i;draw();$(`[data-a="duelTab:${+i}"]`)?.focus({preventScroll:true})},
  duelRematch:answer=>duelAction(id=>duelRematch(id,answer==='yes'),'답을 보내지 못했어요. 다시 시도해 주세요'),
