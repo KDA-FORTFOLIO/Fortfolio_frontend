@@ -1805,7 +1805,7 @@ async function travel(friend,revenge=false){
 }
 // ── 1대1 대전(FRONTEND_GUIDE 13-1): 요청한 사람이 선공이에요. 공격할 차례면 상대 마을에서 카드 8장 중 3장을 내고,
 // 상대 차례면 내 마을을 띄워 두고 GET /duels/{id}를 불러 상대 공격이 오면 같은 연출로 보여 줘요.
-const DUEL_POLL=2500;
+const DUEL_POLL=1000;   // 웹소켓이 안 될 때 상대 공격이 늦게 뜨지 않게 자주 봐요
 async function changeDuel(action,arg){
  if(!connectedAccount||friendsBusy||!arg)return;
  if(action==='request'&&arg===nickname){friendsError='내 닉네임에는 요청을 보낼 수 없어요.';draw();return}
@@ -1941,8 +1941,9 @@ setInterval(()=>{
  const el=$('.duel-timer'),left=duelLeft(raid?.duel);
  if(!el||left==null)return;
  el.textContent=duelClock(Math.min(left,DUEL_TURN));el.classList.toggle('is-low',left<=10000);
- const intro=$('.duel-intro');
- if(intro&&!intro.hidden&&left<=DUEL_TURN){intro.hidden=true;if(raid.phase==='pick')draw()}   // 둘러보기가 끝나면 카드를 꺼내요
+ // 둘러보기가 시작되면 문구를 띄우고(상대 차례엔 마감만 바뀌어 다시 그리지 않아요), 끝나면 내리고 내 차례면 카드를 꺼내요.
+ const intro=$('.duel-intro'),looking=left>DUEL_TURN;
+ if(intro&&intro.hidden===looking){intro.hidden=!looking;if(raid.phase==='pick')draw()}
 },250);
 // 새 대전 상태를 받아 화면을 옮겨요. 내 공격 응답도 여기로 와요.
 async function applyDuel(z,d){
@@ -1989,20 +1990,24 @@ function duelPip(z){
  const name=pip.owner===nickname?'내 마을':esc(pip.owner)+' 마을';
  return `<figure class="duel-pip" data-a="duelPeek" role="button" tabindex="0" aria-label="${name} 크게 보기"><div class="duel-pip-view" aria-hidden="true">${pip.street.markup}</div><figcaption>${pip.owner===nickname?'내 마을':esc(pip.owner)}</figcaption></figure>`;
 }
-// 대전 웹소켓: 서버가 대전이 바뀔 때마다 changed를 보내면 GET으로 따라가요. 끊겨 있는 동안만 폴링이 대신하고, 다시 붙여요.
-let duelPolling=false,duelSocket=null,duelStale=false,duelRefused=null;
+// 대전 웹소켓: 서버가 대전이 바뀔 때마다 changed를 보내면 GET으로 따라가요.
+// 연결되면 서버가 곧바로 changed를 한 번 보내요. 그걸 받은 뒤에만 믿고(live) 폴링을 멈춰요. 끊겼거나 조용하면 폴링이 대신해요.
+const DUEL_SOCKET_HELLO=5000,DUEL_SOCKET_RETRY=30000;
+let duelPolling=false,duelSocket=null,duelStale=false,duelSocketPause={id:null,until:0};
 function syncDuelSocket(){
  const z=raid,id=z?.duel&&R.s==='battle'&&z.duel.status!=='done'?z.duel.id:null;
  if(duelSocket?.duelId===id)return;
  duelSocket?.close();duelSocket=null;
- if(!id||duelRefused===id)return;
+ if(!id||duelSocketPause.id===id&&Date.now()<duelSocketPause.until)return;
  const socket=duelSocket=openDuelSocket(id);
  socket.duelId=id;
- socket.onmessage=()=>{duelStale=true;refreshDuel()};
+ socket.onmessage=()=>{socket.live=true;duelStale=true;refreshDuel()};
  socket.onclose=event=>{
   if(duelSocket===socket)duelSocket=null;
-  if(event.code===4401||event.code===4404)duelRefused=id;   // 다시 붙어도 같아요: 폴링만 써요
+  if(event.code===4401||event.code===4404)duelSocketPause={id,until:Infinity};   // 다시 붙어도 같아요: 폴링만 써요
  };
+ // 열렸는데 첫 changed가 안 오면(프록시가 막는 등) 닫고 한동안 폴링만 써요.
+ setTimeout(()=>{if(!socket.live&&duelSocket===socket){duelSocketPause={id,until:Date.now()+DUEL_SOCKET_RETRY};socket.close()}},DUEL_SOCKET_HELLO);
 }
 async function refreshDuel(){
  const z=raid;
@@ -2020,7 +2025,7 @@ async function refreshDuel(){
 }
 setInterval(()=>{
  syncDuelSocket();
- if(duelSocket?.readyState!==WebSocket.OPEN||duelStale)refreshDuel();
+ if(!duelSocket?.live||duelStale)refreshDuel();
 },DUEL_POLL);
 async function duelAction(request,failure){
  const z=raid;
