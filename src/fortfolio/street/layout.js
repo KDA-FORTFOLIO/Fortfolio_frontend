@@ -11,6 +11,10 @@ const ATLAS = {cellW: 342, cellH: 636, anchorX: 171, anchorY: 518, foot: 246};
 const LEVEL_KRW = [500_000, 3_000_000];                    // 평가금액 단계 1·2·3의 경계
 const MIN_DAMAGE_LOSS = 5;
 const DAMAGE_LOSS = [[25, 'severe'], [15, 'moderate'], [MIN_DAMAGE_LOSS, 'minor']]; // 종목별 누적 하락률(%)
+// 전투 피해(2026-12-10): 카드마다 평균 마을(카드의 시장 평균)보다 더 떨어진 만큼만 '약점'(%p)으로 쌓아요.
+// 평균만큼은 모든 마을이 함께 맞는 피해라 건물 단계를 올리지 않아요. 약점 2·6·12%p에서 1·2·3단계예요.
+// 그림 단계는 여러 곳(배치, 파손 그림, 장면)에서 하락률로 정하므로, 약점을 같은 단계가 나오는 하락률로 바꿔 넘겨요.
+const WEAK_LOSS = [[0, 0], [2, MIN_DAMAGE_LOSS], [6, 15], [12, 25]];   // [약점 %p, 같은 단계의 하락률 %]
 
 // 아틀라스 칸별 1~3단계의 [왼쪽, 위, 오른쪽, 아래] 그림 범위
 const BOUNDS = {
@@ -93,6 +97,16 @@ function extensionLots(placed) {
 const levelFor = value => LEVEL_KRW.filter(min => value >= min).length + 1;
 // loss: 종목 손실률(%). 오르거나 값이 없으면 정상이에요.
 const damageState = loss => DAMAGE_LOSS.find(([min]) => loss >= min)?.[1] ?? 'normal';
+// 약점(%p) → 그림 단계를 정하는 하락률(%). 구간 사이는 곧게 잇고, 12%p를 넘으면 1:1로 늘어요.
+const weakLoss = weak => {
+  if (!(weak > 0)) return 0;
+  const at = WEAK_LOSS.findIndex(([w]) => weak < w);
+  if (at < 0) return WEAK_LOSS.at(-1)[1] + weak - WEAK_LOSS.at(-1)[0];
+  const [[w0, l0], [w1, l1]] = [WEAK_LOSS[at - 1], WEAK_LOSS[at]];
+  return l0 + (weak - w0) / (w1 - w0) * (l1 - l0);
+};
+// 건물 그림의 하락률: 약점(weak)이 있으면 약점으로, 없으면(체험·모험 학습·내 마을) 가격 변화율로 정해요.
+const lossOf = ({change, weak}) => weak != null ? weakLoss(weak) : change == null ? undefined : -change;
 
 function distances(sources) {
   const cost = new Map(sources.map(id => [id, 0]));
@@ -254,5 +268,5 @@ function frameCamera(bounds, height, zoom, y) {
 
 export {
   ATLAS, BLOCKS_BY_ID, FOOT, H, LEVEL_KRW, MIN_DAMAGE_LOSS, OX, OY, P, PLAZA, W, ZONES,
-  buildingAnchor, cameraLimits, damageState, extensionLots, frameCamera, layoutLots, levelFor, planStreet, plotRect, rectPoints, screen, spriteRect, streetBlock, streetBounds, world,
+  buildingAnchor, cameraLimits, damageState, extensionLots, frameCamera, layoutLots, levelFor, lossOf, planStreet, plotRect, rectPoints, screen, spriteRect, streetBlock, streetBounds, weakLoss, world,
 };

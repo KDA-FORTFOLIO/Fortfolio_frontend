@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CARD_SECTOR, IMP, K, LEGACY_STAGES, PRACTICE, STAGES, STOCKS } from '../src/fortfolio/data.js';
-import { planStreet, streetBounds, spriteRect } from '../src/fortfolio/street/layout.js';
+import { damageState, lossOf, planStreet, streetBounds, spriteRect, weakLoss } from '../src/fortfolio/street/layout.js';
 
-const { learningHoldings, learningResult } = await import('../src/fortfolio/learning.js');
+const { learningHoldings, learningResult, serverPlay, stack } = await import('../src/fortfolio/learning.js');
 const stage = LEGACY_STAGES[0];   // 실제 계정(서버 마을 1~15)이 쓰는 예전 단계표로 결과 계약을 확인해요
 const holdings = learningHoldings(stage);
 const result = learningResult('1:1', stage, 'chip', holdings);
@@ -64,4 +64,25 @@ assert.ok(!Object.values(STOCKS).some(([, sector]) => sector === 'etf'));
 const lastStage = LEGACY_STAGES.at(-1);
 assert.ok([PRACTICE, ...STAGES, ...LEGACY_STAGES].every(v => v.hold.every(([, sector]) => sector !== 'etf')));
 for (const b of learningResult('15:1', lastStage, 'crisis', learningHoldings(lastStage)).buildings) assert.notEqual(b.toStage, 'normal');
-console.log('학습 결과 계약, 정상/경미/중간/심각, 필지·프레임 고정, ETF 없음 확인');
+// 전투 피해(2026-12-10): 평균 마을(market)보다 더 떨어진 만큼(약점 %p)만 쌓아 단계가 올라요. 2·6·12%p에서 1·2·3단계
+assert.deepEqual([0, 1.9, 2, 5.9, 6, 11.9, 12, 30].map(w => damageState(weakLoss(w))),
+  ['normal', 'normal', 'minor', 'minor', 'moderate', 'moderate', 'severe', 'severe']);
+assert.equal(lossOf({change: -30}), 30);                       // 약점이 없으면 예전처럼 가격 변화율
+assert.equal(lossOf({change: -30, weak: 0}), 0);               // 평균만큼 떨어진 건물은 멀쩡해요
+const bank = [{id: 'kb'}, {id: 'shinhan'}];
+const play = (market, kb, shinhan) => ({card: 'x', market, hit: new Map([['kb', kb], ['shinhan', shinhan]])});
+// 금융위기(평균 −41%)에 은행이 −36%·−45%: 많이 떨어져도 평균만큼은 회색이라 kb는 그대로, shinhan만 약점 4%p
+let [one] = stack(bank, [play(-41, -36, -45)]);
+assert.deepEqual(one.buildings.map(b => [b.returnPercent, b.weakPercent, b.toStage]), [[-36, 0, 'normal'], [-45, 4, 'minor']]);
+// 작은 위기(평균 −3%)에 −10%: 약점 7%p가 쌓여 2단계
+const steps = stack(bank, [play(-41, -36, -45), play(-3, -10, -3)]);
+assert.deepEqual(steps.at(-1).buildings.map(b => [b.weakPercent, b.toStage]), [[7, 'moderate'], [4, 'minor']]);
+// 평균을 모르는 카드가 끼면 예전처럼 가격 변화율로 그려요(체험·모험 학습)
+assert.deepEqual(stack(bank, [{card: 'x', hit: new Map([['kb', -16]])}])[0].buildings.map(b => [b.weakPercent, b.toStage]),
+  [[null, 'moderate'], [null, 'normal']]);
+// 미리보기 카드는 서버가 보낸 평균 마을(공격과 같은 선)을 코스피 변화보다 먼저 써요
+const preview = {weighted_return_pct: '-0.12', market_return_pct: '-0.15', star: false, impact_details: []};
+assert.equal(serverPlay('x', preview, -10).market, -15);
+assert.equal(serverPlay('x', preview, -10).star, false);
+assert.equal(serverPlay('x', {...preview, market_return_pct: undefined, star: undefined}, -10).market, -10);
+console.log('학습 결과 계약, 정상/경미/중간/심각, 필지·프레임 고정, ETF 없음, 전투 약점 단계 확인');

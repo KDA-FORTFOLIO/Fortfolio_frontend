@@ -332,12 +332,16 @@ function foldTowns(stocks) {
   for (const [zone, list] of groups) {
     if (list.length <= TOWN_MAX) { out.push(...list); continue; }
     const weight = list.reduce((sum, stock) => sum + stock.weight, 0);
-    const known = list.filter(stock => stock.change != null);
-    const change = known.length ? known.reduce((sum, stock) => sum + stock.weight * stock.change, 0) / known.reduce((sum, stock) => sum + stock.weight, 0) : undefined;
+    // 가격 변화율·전투 약점(weak, %p)·그림 단계의 하락률(loss)을 비중으로 평균해요
+    const mean = key => {
+      const known = list.filter(stock => stock[key] != null);
+      return known.length ? known.reduce((sum, stock) => sum + stock.weight * stock[key], 0) / known.reduce((sum, stock) => sum + stock.weight, 0) : undefined;
+    };
+    const [change, weak, loss] = [mean('change'), mean('weak'), mean('loss')];
     const first = list[0];
     TOWN_CELLS.forEach(([col, row], i) => out.push({
       ...first, id: `town:${zone}#${i}`, town: `town:${zone}`, name: `${first.sectorName ?? zone} 마을`,
-      weight, change, count: list.length, merged: true, members: list.map(({id, name, weight, value, change, qty}) => ({id, name, weight, value, change, qty})), piece: {i, col, row},
+      weight, change, weak, loss, count: list.length, merged: true, members: list.map(({id, name, weight, value, change, weak, qty}) => ({id, name, weight, value, change, weak, qty})), piece: {i, col, row},
     }));
   }
   return out;
@@ -2413,7 +2417,7 @@ function draw(previewing) {
 
 const damageFrames = new Map();
 function damageFrame(stock) {
-  const loss = -stock.change;
+  const loss = stock.loss ?? -stock.change;   // 전투에서는 약점으로 바꾼 하락률(loss)을 받아요
   const stage = loss >= 25 ? 'severe' : loss >= 15 ? 'moderate' : loss >= 5 ? 'minor' : '';
   if (!stage || stock.sector === 'etf') return null;
   const path = resolveDamage?.({...stock, damage: stage}) ?? `../../../docs/building-damage/frames/${stock.sector}-${stock.level}/${stage}.png`;
@@ -2433,14 +2437,16 @@ function layout(stocks, width, height, top, bottom, share, expand = true, seats,
     if (!site) {
       const grouped = placed.findLast(item => item.zone === stock.zone) ?? placed.at(-1);
       const weight = grouped.weight + stock.weight;
-      if (grouped.change != null || stock.change != null) {
-        grouped.change = ((grouped.change ?? 0) * grouped.weight + (stock.change ?? 0) * stock.weight) / weight;
+      for (const key of ['change', 'weak', 'loss']) {
+        if (grouped[key] != null || stock[key] != null) {
+          grouped[key] = ((grouped[key] ?? 0) * grouped.weight + (stock[key] ?? 0) * stock.weight) / weight;
+        }
       }
       grouped.weight = weight;
       grouped.count = (grouped.count ?? 1) + 1;
       grouped.name = `외 ${grouped.count}종목`;
       grouped.merged = true;
-      grouped.damage = damageLevel(grouped.change);
+      grouped.damage = damageLevel(grouped.loss != null ? -grouped.loss : grouped.change);
       continue;
     }
     const [u, v] = town ? [site.u, site.v] : BLOCKS_BY_ID[site.block].anchors[site.slot];

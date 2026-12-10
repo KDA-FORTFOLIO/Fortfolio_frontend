@@ -1604,9 +1604,9 @@ function questScreen(){
  const quit=R.quit&&ph!=='end'?pop(`<h3 class="popt">그만할까요?</h3><span class="mut">${z.submitting?'세 번째 카드까지 보냈어요. 결과는 서버에 기록돼요':'세 장을 다 내기 전에는 기록되지 않아요'}</span><div class="row2">${btn('나가기','go:map','flat')}${btn('계속하기','close')}</div>`):'';
  return {header:head,street:street.markup,overlay:over,dialog:quit,phase:ph,mode:'adventure'};
 }
-// 튜토리얼 연습 결과: 전투 결과와 같은 창이에요. 마을이 시장보다 더 내리면 그 카드로 별 하나를 받아요.
+// 튜토리얼 연습 결과: 전투 결과와 같은 창이에요. 마을이 평균 마을보다 더 내리면 그 카드로 별 하나를 받아요.
 function tutorialResult(z,play,reward,button){
- const k=play.market!=null&&play.change<play.market?1:0;
+ const k=(play.star??(play.market!=null&&play.change<play.market))?1:0;
  const html=`<section class="ff-popsheet raid-result learn-end" role="dialog" aria-label="연습 공격 결과">${starRow(k,z.seen)}${k?'<h3 class="popt ctr">승리!</h3>':''}<p class="ctr mut">보상 <b>+${won(reward)}</b></p>${playsList([play],{seen:z.seen,holdings:z.holdings,open:0})}<div class="row2 one">${button}</div>${note}</section>`;
  z.seen=true;
  return html;
@@ -1620,8 +1620,8 @@ function practicePlayRow(z,card){
 V.ses=()=>{if(ses.server)return livePractice();if(ses.quest)return questScreen();const z=ses,s=z.s,ph=z.phase,n=stars(s,best()[1]),tried=Object.keys(z.used).length,hasMore=tried<z.cards.length;
  const head=S.tut==null?adventureTop(z,ph==='pick'&&!tried,lessonOf(z)?0:tried,true):hud(s.t,{back:'go:map',backLabel:'모험 지도로',mode:'adventure'})+sectorChips(s.hold);
  if(!z.street){
-  const changes=new Map(z.result?.buildings.map(b=>[b.id,b.returnPercent]));
-  z.street=districtStreet({holdings:z.holdings.map(h=>({...h,change:changes.get(h.id)})),cash:0,layout:'battle'});
+  const done=new Map(z.result?.buildings.map(b=>[b.id,b]));
+  z.street=districtStreet({holdings:z.holdings.map(h=>({...h,change:done.get(h.id)?.returnPercent,weak:done.get(h.id)?.weakPercent})),cash:0,layout:'battle'});
  }
  street=z.street;
  let over='';
@@ -1842,14 +1842,14 @@ async function duelVillage(z,owner){
  }
 }
 // 대전 공격 하나(카드 한 장)를 stack()이 쓰는 모양으로 바꿔요.
-const duelPlayOf=attack=>[...attack.card_results].sort((a,b)=>a.play_order-b.play_order).map(result=>({card:result.card_code,hit:new Map(result.impact_details.map(row=>[row.symbol,row.impact_pct*100]))}));
+const duelPlayOf=attack=>[...attack.card_results].sort((a,b)=>a.play_order-b.play_order).map(result=>({card:result.card_code,market:result.market_return_pct==null?undefined:Number(result.market_return_pct)*100,hit:new Map(result.impact_details.map(row=>[row.symbol,row.impact_pct*100]))}));
 // owner 마을이 이번 판 앞쪽 upto개 공격까지 받은 카드들이에요.
 const duelPlaysOn=(d,owner,upto=d.attacks.length)=>d.attacks.slice(0,upto).filter(a=>a.attacker_id!==owner).flatMap(duelPlayOf);
 // 받은 피해를 미리 칠한 마을 그림이에요.
 function damagedStreet(village,plays,layout){
  const last=plays.length?stack(village.holdings,plays).at(-1):null;
- const changes=new Map(last?.buildings.map(b=>[b.id,b.returnPercent]));
- return districtStreet({holdings:village.holdings.map(h=>({...h,change:changes.get(h.id)})),cash:0,layout});
+ const done=new Map(last?.buildings.map(b=>[b.id,b]));
+ return districtStreet({holdings:village.holdings.map(h=>({...h,change:done.get(h.id)?.returnPercent,weak:done.get(h.id)?.weakPercent})),cash:0,layout});
 }
 // 공격받는 마을은 메인 화면에, 공격하는 사람의 마을은 왼쪽 아래 작은 창에 둬요(영상 통화의 내 얼굴처럼).
 // 앞쪽 upto개 공격까지의 피해로 그리고, 같은 모습이면 다시 그리지 않아요. 바뀌면 장면 id를 새로 받아 두 마을이 자리를 바꿔요.
@@ -2174,7 +2174,7 @@ function groupShares(holdings){
  for(const h of holdings){const g=groupOf(h.name);if(g)by.set(g,(by.get(g)??0)+h.value/total*100)}
  return by;
 }
-// 카드마다 한 줄: 실제 카드 모습 + 별 여부. 누르면 시장과의 비교, 가장 아픈 업종, 종목별 이유가 펼쳐져요.
+// 카드마다 한 줄: 실제 카드 모습 + 별 여부. 누르면 평균 마을과의 비교, 가장 아픈 업종, 종목별 이유가 펼쳐져요.
 // story: 전투·대전 결과에서는 가장 아픈 업종·종목별 이유 대신 카드 상세 설명(사건·영향 → 전문가가 본 시장 → 업종이 더 빠진 이유)을 보여 줘요. 모험은 그대로예요.
 function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,story=false}={}){
  const shares=story?groupShares(holdings):null;
@@ -2185,12 +2185,20 @@ function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,s
   const {info,worst:worstSector}=sectorPain(rows,holdings);
   const sectorOf=row=>info.get(row.name)?.sector;
   const scale=play.market==null?1:Math.max(Math.abs(play.market),Math.abs(play.change),1);
-  const gap=play.market==null?0:play.change-play.market;
-  const cmp=play.market==null?'':`<div class="raid-cmp" role="img" aria-label="시장 ${sg(play.market)}, 상대 마을 ${sg(play.change)}">
-    <div><span>시장</span><span class="raid-bar"><i style="width:${Math.abs(play.market)/scale*100}%"></i></span><b class="${cl(play.market)}">${sg(play.market)}</b></div>
-    <div class="vil"><span>마을</span><span class="raid-bar"><i style="width:${Math.abs(play.change)/scale*100}%"></i></span><b class="${cl(play.change)}">${sg(play.change)}</b></div>
-    <p class="raid-why">${known?(hit?(gap<0?`같은 기간 시장보다 ${r1(Math.abs(gap)).toFixed(1)}%p 더 크게 내려서 ${got}.`:`같은 기간 시장보다 더 내려서 ${got}.`):(gap>=0?`같은 기간 시장보다 ${r1(Math.abs(gap)).toFixed(1)}%p 덜 내려서 ${none}.`:`같은 기간 시장보다 더 내리지 않아서 ${none}.`)):`같은 기간 시장은 ${sg(play.market)}였어요.`}</p></div>`;
-  const badge=known?`<span class="raid-badge ${hit?'hit':'miss'}">${hit?'약점 적중':'빗나감'}</span>`:'';
+  const gap=play.market==null?0:play.change-play.market,gp=`${r1(Math.abs(gap)).toFixed(1)}%p`;
+  // 이 마을 막대(2026-12-10): 회색은 평균 마을만큼(이 위기 때 모든 마을이 함께 맞는 피해), 주황은 평균보다 더 떨어진 만큼(약점)이에요.
+  const fell=Math.max(0,-play.change),avg=play.market==null?0:Math.max(0,-play.market),pct=v=>`${v/scale*100}%`;
+  const vilBar=play.change<0&&play.market!=null?`<i class="base" style="width:${pct(Math.min(fell,avg))}"></i>${fell>avg?`<i class="weak" style="width:${pct(fell-avg)}"></i>`:''}`:`<i style="width:${pct(Math.abs(play.change))}"></i>`;
+  const why=!known?`같은 기간 평균 마을은 ${sg(play.market)}였어요.`
+   :hit?(gap<0?`평균 마을보다 ${gp} 더 내려서 ${got}. 회색은 모든 마을이 함께 맞는 피해, 주황이 이 마을의 약점이에요.`:`평균 마을보다 더 내려서 ${got}.`)
+   :(gap>=0?`평균 마을보다 ${gp} 덜 내려서 ${none}. 이 마을은 이 위기를 잘 버텼어요.`:`평균 마을보다 더 내리지 않아서 ${none}.`);
+  const cmp=play.market==null?'':`<div class="raid-cmp" role="img" aria-label="평균 마을 ${sg(play.market)}, 이 마을 ${sg(play.change)}">
+    <div><span>평균 마을</span><span class="raid-bar"><i style="width:${pct(Math.abs(play.market))}"></i></span><b class="${cl(play.market)}">${sg(play.market)}</b></div>
+    <div class="vil"><span>이 마을</span><span class="raid-bar">${vilBar}</span><b class="${cl(play.change)}">${sg(play.change)}</b></div>
+    <p class="raid-why">${why}</p></div>`;
+  // 카드 줄의 큰 숫자는 평균 마을과의 차이예요: 약점이면 −%p, 덜 내렸으면 방어 +%p(평균을 모르면 마을 변화율).
+  const head=known?`<strong class="raid-gap ${hit?'weak':'shield'}">${hit?'−':'+'}${gp}</strong>`:`<strong class="${cl(play.change)}">${sg(play.change)}</strong>`;
+  const badge=known?`<span class="raid-badge ${hit?'hit':'miss'}">${hit?'약점 적중':'방어 성공'}</span>`:'';
   const star=known&&stars?`<span class="stars mini${seen?' still':''}" role="img" aria-label="${hit?'별 받음':'별 없음'}"><i style="--n:${index+3}" class="${hit?'f':''}">${STAR}</i></span>`:'';
   const items=rows.map((row,at)=>{
    const sec=sectorOf(row),hot=worstSector&&sec===worstSector[0]&&at===0;
@@ -2202,7 +2210,7 @@ function playsList(plays,{seen=true,holdings=[],open=-1,change=true,stars=true,s
   return `<li><details class="raid-play${known?hit?' is-hit':' is-miss':''}"${open===-2||index===open?' open':''}><summary>
    <span class="raid-face attack-card-skin">${face?`<span class="holder">${face}</span>`:''}</span>
    <span class="raid-meta"><b>${esc(cardName(play.card))}</b>${badge}</span>
-   ${change?`<strong class="${cl(play.change)}">${sg(play.change)}</strong>`:''}${star}<i class="raid-chev" aria-hidden="true"></i></summary>
+   ${change?head:''}${star}<i class="raid-chev" aria-hidden="true"></i></summary>
    <div class="raid-body">${cmp}${story?detail+`<details class="raid-more"><summary><span class="more-show">종목별 영향 더보기</span><span class="more-hide">종목별 영향 접기</span></summary>`:(worstSector?`<p class="raid-worst"><b>가장 아픈 업종 : ${esc(SEC[worstSector[0]]??worstSector[0])}</b><strong class="${cl(worstSector[1])}">마을 ${sg(worstSector[1]).replace('%','%p')}</strong></p>`:'')+'<h4>종목별 영향과 이유</h4>'}<ul class="ff-impact-rows raid-rows">${items}</ul>${story?'</details>':''}</div></details></li>`;
  }).join('')}</ul>`;
 }
@@ -2232,9 +2240,9 @@ function lessonPop(z){
 }
 function raidDetail(result){
  const items=result.cards.map((play,index)=>`<details class="ff-impact-card" ${index===0?'open':''}><summary><b>${play.star&&result.source!=='quest'?'★ ':''}${esc(cardName(play.card))}</b><strong class="${cl(play.change)}">${sg(play.change)}</strong></summary>
- ${play.market==null?'':`<p class="mut">같은 기간 시장 변화 ${sg(play.market)}</p>`}${impactRows([...play.rows].sort((a,b)=>a.change-b.change))}</details>`).join('');
+ ${play.market==null?'':`<p class="mut">같은 기간 평균 마을 ${sg(play.market)}</p>`}${impactRows([...play.rows].sort((a,b)=>a.change-b.change))}</details>`).join('');
  return `<div class="scrim detp-scrim" data-a="detail"></div><section class="ff-pop res detp" role="dialog" aria-modal="true" aria-labelledby="detp-t"><header><h3 class="popt" id="detp-t">카드가 준 영향</h3><button type="button" class="ff-dialog-x" data-a="detail" aria-label="닫기">${ic(I.x,17)}</button></header>
-  <div class="detp-summary"><b>${dmgText(result.villageReturnPercent)}</b><p>카드 ${RAID_CARDS}장의 영향을 더한 값이에요.${result.stars==null||result.source==='quest'?'':' 마을이 시장보다 더 빠진 카드마다 별(★)을 받아요.'}</p></div>
+  <div class="detp-summary"><b>${dmgText(result.villageReturnPercent)}</b><p>카드 ${RAID_CARDS}장의 영향을 더한 값이에요.${result.stars==null||result.source==='quest'?'':' 마을이 평균 마을보다 더 빠진 카드마다 별(★)을 받아요.'}</p></div>
   <div class="ff-impact-details" aria-label="카드별 영향">${items}</div></section>`;
 }
 // 전투·모험 공통: 한 장씩 써요. 낸 카드의 피해를 마을에 바로 반영한 뒤 다음 카드를 고르고, 세 번째 카드에서 서버에 한 번만 제출해요.
@@ -2397,7 +2405,7 @@ const TUT=[
 ['ses','.scoutc','위쪽에는 상대 마을의 업종 비중이 나와요. 비중이 큰 업종에 영향을 주는 카드부터 살펴봐요.','think',1,'left'],
 ['ses','[data-a="pick:chip"]','정보기술 건물이 많은 마을이에요. 반도체 카드를 눌러 크게 열어요.','battle',0,'left'],
 ['ses',`${LIFTED},[data-a="use"]`],
-['ses','.raid-result .raid-cmp','카드로 마을을 <b>시장보다 더 많이 떨어뜨리면 별 하나</b>를 받아요. 전투에서는 카드 세 장으로 별을 3개까지 모아요.','cheer',1,'below'],
+['ses','.raid-result .raid-cmp','위기는 모든 마을에 와요. 회색은 평균 마을만큼 함께 맞은 피해예요. <b>평균 마을보다 더 떨어뜨린 주황(약점)이 있으면 별 하나</b>를 받아요. 전투에서는 카드 세 장으로 별을 3개까지 모아요.','cheer',1,'below'],
 ['ses','[data-a="finish"]','결과를 확인했으면 끝내기를 눌러요.','explain'],
 ['ses','button[data-a="prac"]','모험에서 받은 보상은 내 마을의 현금이 돼요.','cheer'],
 ['home','.ff-vt[data-k="gk"]','연습을 마쳤으니 굳건주식을 팔아 볼까요? 내 마을에서 건물을 누르면 보유 종목을 볼 수 있어요.','surprise',0,'','.ff-sheet'],
@@ -2428,7 +2436,7 @@ function currentGuide(){
 V.recap=()=>dialog('마을이 크는 법','',`<div class="loop">${[
  ['store','상점에서 사요','주식을 사면 종목에 해당하는 건물이 생겨요. 보유 주식은 마을에서 팔 수 있어요.'],
  ['build','건물을 키워요','보유 수량과 키움 시세가 평가금액을 정해요. 평가금액에 따라 건물 외관도 바뀌어요.'],
- ['learn','모험과 전투에서 카드를 써요','카드를 뒤집어 효과를 읽고 위로 밀어요. 마을이 시장보다 더 떨어지면 카드 한 장마다 별 하나를 받아요.'],
+ ['learn','모험과 전투에서 카드를 써요','카드를 뒤집어 효과를 읽고 위로 밀어요. 마을이 평균 마을보다 더 떨어지면(약점) 카드 한 장마다 별 하나를 받아요.'],
  ['crown','총자산을 키워요','건물 평가금액과 현금을 합쳐 티어를 정해요.'],
  ].map(([icon,title,body])=>`<div><i>${ic(I[icon])}</i><span><b>${title}</b><small>${body}</small></span></div>`).join('')}</div>`,btn('알겠어요','recapok'));
 function tutNext(){S.tut++;const t=TUT[S.tut];if(t&&t[0]!==R.s)R={s:t[0]};save();draw()}
