@@ -217,9 +217,26 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
       canvas.width = ground.width = Math.round(r.width * dpr);
       canvas.height = ground.height = Math.round(r.height * dpr);
     }
-    ctx.setTransform(canvas.width / box.w, 0, 0, canvas.height / box.h, 0, 0);
+    follow(el, r, k);
+    view(false);
     clip(el, r);
     return true;
+  }
+  // 지도 따라가기: 공격이 끝난 뒤 사용자가 지도를 끌거나 확대해도 연기·불·잔해가 건물에 붙어 있게 해요(2026-12-10).
+  // 연출은 처음 본 지도 위치(세계 좌표)에 그리고, 지금 지도(.district-frame)가 옮겨지고 커진 만큼 캔버스를 따라 옮겨요.
+  // 화면 전체를 덮는 것(어둠·비·번쩍임·하늘)은 screen: true 로 표시해서 지도와 상관없이 화면에 그대로 그려요.
+  let cam0 = null, cam = { s: 1, x: 0, y: 0 };
+  function follow(el, r, k) {
+    const f = el.querySelector('.district-frame'), q = f?.getBoundingClientRect();
+    if (!q?.width) return;
+    const fx = (q.left - r.left) / k, fy = (q.top - r.top) / k, fw = q.width / k;
+    cam0 ??= { x: fx, y: fy, w: fw };
+    const sc = fw / cam0.w;
+    cam = { s: sc, x: fx - sc * cam0.x, y: fy - sc * cam0.y };
+  }
+  function view(screen, c = ctx, cv = canvas) {
+    c.setTransform(cv.width / box.w, 0, 0, cv.height / box.h, 0, 0);
+    if (!screen) c.transform(cam.s, 0, 0, cam.s, cam.x, cam.y);
   }
   // 마을이 스크롤 칸(전투 결과 등) 안에 있으면, 칸 밖으로 밀려난 부분은 연출도 잘라요. 머리글 위로 연기가 번지지 않게
   let clipStage, scroller;
@@ -242,7 +259,8 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     if (!r.width) return null;
-    const k = box.k, x = (r.left - box.x + r.width / 2) / k, ground = (r.top - box.y + r.height * 0.81) / k, w = r.width / k;
+    const k = box.k * cam.s;                                     // 화면 위치를 세계 좌표(처음 본 지도 기준)로 바꿔요
+    const x = ((r.left - box.x + r.width / 2) / box.k - cam.x) / cam.s, ground = ((r.top - box.y + r.height * 0.81) / box.k - cam.y) / cam.s, w = r.width / k;
     return { x, ground, hit: ground - r.height * 0.2 / k, w, body: w * (LEVEL_H[el.dataset.level] || 1.2) };
   }
   // 건물들이 있는 영역(땅 기준). 가스·불·물·금은 이 영역 안에서만 그려요
@@ -263,8 +281,9 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   function groundPaint(z, paint, keep = true) {
     return { z, keep, update() {}, draw(c) {
       const a = town();
-      gctx.setTransform(ground.width / box.w, 0, 0, ground.height / box.h, 0, 0);
+      view(true, gctx, ground);
       gctx.clearRect(0, 0, box.w, box.h);
+      view(false, gctx, ground);
       paint(gctx, a);
       gctx.globalCompositeOperation = 'destination-out';
       for (const s of a.s) {                                                         // 건물 몸체: 바닥 마름모를 위로 세운 육각기둥 모양
@@ -372,9 +391,11 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     last = now;
     if (now < frozenUntil) dt *= 0.2;                  // 히트 스톱: 맞는 순간 아주 잠깐 거의 멈춰서 '퍽' 하는 손맛이 나요
     if (sync()) {
+      view(true);                                      // 지우기는 지도 위치와 상관없이 화면 전체를 지워요
       ctx.clearRect(0, 0, box.w, box.h);
       live = live.filter(e => e.update(dt) !== false).concat(spawned.splice(0));
-      live.sort((a, b) => (a.z || 0) - (b.z || 0)).forEach(e => e.draw(ctx));
+      live.sort((a, b) => (a.z || 0) - (b.z || 0)).forEach(e => { view(e.screen); e.draw(ctx); });
+      view(true);
       keepClear();
     }
     raf = requestAnimationFrame(loop);
@@ -829,7 +850,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     const drops = Array.from({ length: 160 }, () => ({ x: rnd(-60, 420), y: rnd(-20, 800), v: rnd(0.55, 0.8), l: rnd(9, 15) }));
     const hazeLines = Array.from({ length: 12 }, () => ({ x: rnd(0, 1), y: rnd(0.3, 1), ph: rnd(0, 6), v: rnd(0.012, 0.022) }));
     let t = 0;
-    return { z: 6, keep: true, update(dt) {
+    return { z: 6, keep: true, screen: true, update(dt) {
       t += dt;
       for (const d of drops) { d.x += d.v * 0.4 * dt; d.y += d.v * dt; if (d.y > box.h + 10 || d.x > box.w + 10) { d.y = rnd(-30, -5); d.x = rnd(-80, box.w); } }
       for (const h of hazeLines) { h.y -= h.v * dt / box.h; if (h.y < 0.15) { h.y = rnd(0.7, 1); h.x = rnd(0, 1); } }
@@ -1338,7 +1359,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     const puffs = Array.from({ length: 34 }, () => ({ x: rnd(-0.1, 1.1), y: rnd(0, 1), s: rnd(50, 95), v: rnd(0.004, 0.01), ph: rnd(0, 6) }));
     const glows = [];
     let t = 0;
-    const S = { z: 6, keep: true, update(dt) {
+    const S = { z: 6, keep: true, screen: true, update(dt) {
       t += dt;
       for (let i = glows.length - 1; i >= 0; i--) if ((glows[i].t += dt) > 260) glows.splice(i, 1);
     }, base: () => box.h * 0.14, glow(fx, power) { glows.push({ x: fx, p: power, t: 0 }); }, draw(c) {
@@ -1598,7 +1619,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
   function vignette(rgb, ms) {
     let t = 0;
-    return { z: 6, update(dt) { t += dt; return t < ms; }, draw(c) {
+    return { z: 6, screen: true, update(dt) { t += dt; return t < ms; }, draw(c) {
       const a = 0.38 * Math.abs(Math.sin(t / ms * Math.PI * 3));
       const g = c.createRadialGradient(box.w / 2, box.h / 2, Math.min(box.w, box.h) * 0.45, box.w / 2, box.h / 2, Math.max(box.w, box.h) * 0.72);
       g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},${a})`);
@@ -1607,7 +1628,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   }
   function flash(ms) {
     let t = 0;
-    return { z: 7, update(dt) { t += dt; return t < ms; }, draw(c) { c.fillStyle = `rgba(255,255,255,${0.35 * (1 - t / ms)})`; c.fillRect(0, 0, box.w, box.h); } };
+    return { z: 7, screen: true, update(dt) { t += dt; return t < ms; }, draw(c) { c.fillStyle = `rgba(255,255,255,${0.35 * (1 - t / ms)})`; c.fillRect(0, 0, box.w, box.h); } };
   }
   function reticle(x, y, ms) {               // 조준경: 크고 흐릿하게 흔들리던 원과 모서리 괄호가 좁혀 들며 초점을 맞추고, 고정되면 진하게 한 번 번쩍여요
     let t = 0;
