@@ -429,10 +429,11 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       if (layout === 'battle' && stage?.dataset.mode === 'adventure' && view
           && (view.zoom !== 1 || view.x || view.y) && changes.size) {
         const bounds = root.getBoundingClientRect();
-        const chips = stage.querySelector('.scoutc').getBoundingClientRect();
+        // 모험 화면 위쪽은 업종 칩(.scoutc) 대신 마을 패널(.ff-raid-hud)이에요. 둘 다 없으면 거리 위 끝까지 봐요.
+        const topBottom = stage.querySelector('.scoutc, .ff-raid-hud')?.getBoundingClientRect().bottom ?? bounds.top;
         const clipped = Array.from(layer.querySelectorAll('.vtag:not([hidden])')).some(tag => {
           const badge = tag.getBoundingClientRect();
-          return badge.top < chips.bottom + 4 || badge.left < bounds.left
+          return badge.top < topBottom + 4 || badge.left < bounds.left
             || badge.right > bounds.right || badge.bottom > bounds.bottom;
         });
         if (clipped) camera.fit();
