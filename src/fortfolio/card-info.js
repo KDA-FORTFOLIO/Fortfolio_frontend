@@ -2,6 +2,7 @@
 // 서버가 아직 보내지 않는 필드(유형, 등급, 세 몫, 해설)는 오면 바로 보이고, 없으면 조용히 빠져요.
 import { esc, sg } from './display.ts';
 import { cardType } from './attack-fx/index.js';
+import CARD_DETAIL from './card-detail.json';
 
 // 유형 키 → 화면 이름 (문서 4절의 9개 유형)
 export const TYPE_LABEL = {
@@ -69,4 +70,24 @@ export function sectorNote(code, sector) { return EXPLAIN?.[code]?.sectors?.[sec
 /** "…때문에" 같은 인과 표현을 사건 기준 표현으로 바꿔요 */
 export function asEvent(text) {
   return String(text).replace(/(이|가)?\s*위기\s*때문에/g, ' 사건에서는').replace(/때문에/g, '때').trim();
+}
+
+// ── 전투·대전 결과의 카드 상세 설명(card-detail.json). 모험은 쓰지 않아요.
+// 데이터: 데분 crisis_impact_claude/src/commentary_export.py가 card_detail.json에서 만들어요.
+// ① 무슨 일이 있었나(사건·영향, 수치 없이) → ② 전문가가 본 시장 → ③ 업종이 더 빠진 이유.
+// ③은 전문가 근거가 있는 업종 중 상대 마을이 가진 업종만, 마을 비중이 큰 순서로 2개까지 보여 줘요.
+const cite = (source, href) => source
+  ? `<small class="story-cite">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(source)}</a>` : esc(source)}</small>` : '';
+
+/** groupShare: Map(업종 그룹 이름 → 마을 비중). 설명이 없는 카드면 빈 문자열이에요 */
+export function cardStory(code, groupShare = new Map()) {
+  const d = CARD_DETAIL[code];
+  if (!d) return '';
+  const inds = d.inds.filter(b => (groupShare.get(b.g) || 0) > 0)
+    .sort((a, b) => groupShare.get(b.g) - groupShare.get(a.g)).slice(0, 2);
+  const event = `<section class="story-step"><h4>무슨 일이 있었나</h4><p><b>사건</b>${esc(d.what)}</p><p><b>영향</b>${esc(d.impact)}</p></section>`;
+  const market = d.market ? `<section class="story-step"><h4>전문가가 본 시장</h4><p>${esc(d.market.text)}</p>${cite(d.market.source, d.market.href)}</section>` : '';
+  const sector = inds.length ? `<section class="story-step"><h4>업종이 더 빠진 이유</h4>${inds.map(b =>
+    `<div class="story-ind"><b>${esc(b.g)}</b><p>${esc(b.text)}</p>${b.expert ? `<p class="story-ex">${esc(b.expert)}</p>` : ''}${cite(b.source, b.href)}</div>`).join('')}</section>` : '';
+  return `<div class="raid-story">${event}${market}${sector}</div>`;
 }
