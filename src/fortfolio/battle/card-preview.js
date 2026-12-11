@@ -12,8 +12,8 @@ const cards = new Map(globalThis.CARDS.map(card => [card.code, {
 }]))
 // 체험 모드의 교육용 영향표 10종은 가장 가까운 승인 카드의 모습으로 보여요.
 const demoCards = {
-  chip: 'memory_winter', oil: 'war_outbreak', rate: 'tightening_shock',
-  crisis: 'financial_crisis', virus: 'pandemic', china: 'china_shock_2004',
+  chip: 'memory_winter', oil: 'iran_israel_2024', rate: 'tightening_shock',
+  crisis: 'financial_crisis', virus: 'swine_flu_2009', china: 'china_shock_2004',
   fx: 'msci_outflow_2019', ad: 'covid_korea_2020', drug: 'us_election_2020', order: 'trade_war',
 }
 
