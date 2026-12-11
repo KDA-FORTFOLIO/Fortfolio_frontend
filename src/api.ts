@@ -361,6 +361,8 @@ export interface DuelSummary {
   turn: string | null
   // 지금 차례가 끝나는 시각(UTC). 차례마다 1분이고, 지나면 그 차례는 별 0개로 넘어가요. playing이 아니면 null.
   turn_deadline: string | null
+  // 응답 시점에 남은 초. 옛 서버에는 없어요.
+  turn_seconds_left?: number | null
   created_at: string
 }
 export interface Duel extends DuelSummary {
@@ -378,18 +380,24 @@ export interface Duel extends DuelSummary {
   attacks: (AttackResult & { attacker_id: string })[]
 }
 const duelPath = (id: string) => '/duels/' + encodeURIComponent(id)
+// 휴대폰 시계가 서버와 다르면 타이머가 1:00에 멈추거나 바로 0:00이 돼서, 마감 시각을 남은 초로 이 기기 시계에 맞춰 다시 적어요.
+const duelApi = async (path: string, init?: RequestInit) => {
+  const duel = await api<Duel>(path, init)
+  if (duel.turn_seconds_left != null) duel.turn_deadline = new Date(Date.now() + duel.turn_seconds_left * 1000).toISOString()
+  return duel
+}
 export const getDuels = () => api<DuelSummary[]>('/duels')
-export const getDuel = (id: string) => api<Duel>(duelPath(id))
-export const requestDuel = (nickname: string) => api<Duel>('/duels', { method: 'POST', body: JSON.stringify({ nickname }) })
-export const acceptDuel = (id: string) => api<Duel>(duelPath(id) + '/accept', { method: 'POST' })
+export const getDuel = (id: string) => duelApi(duelPath(id))
+export const requestDuel = (nickname: string) => duelApi('/duels', { method: 'POST', body: JSON.stringify({ nickname }) })
+export const acceptDuel = (id: string) => duelApi(duelPath(id) + '/accept', { method: 'POST' })
 // 받은 요청 거절, 보낸 요청 취소. 204라 본문이 없어요.
 export const dropDuel = (id: string) => api<void>(duelPath(id), { method: 'DELETE' })
 // 내 차례에 카드 한 장. 바로 정산되고 차례가 상대로 넘어가요.
 export const duelAttack = (id: string, card_code: string) =>
-  api<Duel>(duelPath(id) + '/attack', { method: 'POST', body: JSON.stringify({ card_code }) })
+  duelApi(duelPath(id) + '/attack', { method: 'POST', body: JSON.stringify({ card_code }) })
 export const duelRematch = (id: string, again: boolean) =>
-  api<Duel>(duelPath(id) + '/rematch', { method: 'POST', body: JSON.stringify({ again }) })
-export const forfeitDuel = (id: string) => api<Duel>(duelPath(id) + '/forfeit', { method: 'POST' })
+  duelApi(duelPath(id) + '/rematch', { method: 'POST', body: JSON.stringify({ again }) })
+export const forfeitDuel = (id: string) => duelApi(duelPath(id) + '/forfeit', { method: 'POST' })
 // 대전 화면에 있는 동안 열어 둬요. 서버는 대전이 바뀔 때마다 {"type":"changed"}만 보내고, 앱은 그때 getDuel로 읽어요.
 // 토큰은 서버 로그에 남지 않게 주소가 아니라 첫 메시지로 보내요.
 export function openDuelSocket(id: string) {

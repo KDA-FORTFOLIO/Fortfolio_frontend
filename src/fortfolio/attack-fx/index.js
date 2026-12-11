@@ -254,8 +254,18 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   }
   // 건물 위치: 버튼 상자는 342×636 그림 칸이에요. 지면 앵커는 (171, 518)
   const LEVEL_H = { 1: 0.75, 2: 1.05, 3: 1.5 };              // 건물 몸체 높이(칸 너비 배수). 땅 그림을 지울 때 써요
+  // 대전의 작은 창(.duel-pip)은 다른 사람 마을이라, 건물은 큰 마을에서만 찾아요.
+  const buildings = () => [...(stage()?.querySelectorAll('.ff-vt') ?? [])].filter(b => !b.closest('.duel-pip'));
+  // 묶음 마을에 합쳐진 종목은 자기 건물이 없어서, 그 마을의 칸 하나를 맞혀요.
+  function building(t) {
+    if (t.selector) return stage()?.querySelector(t.selector);
+    const all = buildings(), own = all.find(b => b.dataset.k === String(t.id));
+    if (own) return own;
+    const pieces = all.filter(b => b.dataset.members?.split(' ').includes(String(t.id)));
+    return pieces[pieces[0]?.dataset.members.split(' ').indexOf(String(t.id)) % pieces.length];
+  }
   function spot(t) {
-    const el = stage()?.querySelector(t.selector || `.ff-vt[data-k="${CSS.escape(t.id)}"]`);
+    const el = building(t);
     if (!el) return null;
     const r = el.getBoundingClientRect();
     if (!r.width) return null;
@@ -325,7 +335,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   }
   // 맞은 건물: 연출 색으로 하얗게 번쩍이고, 밑동을 축으로 '움찔' 눌렸다 튕겨요(scale은 파손 그림의 transform과 따로예요)
   function recoil(h) {
-    const el = stage()?.querySelector(h.selector || `.ff-vt[data-k="${CSS.escape(h.id)}"]`);
+    const el = building(h);
     if (!el || reduced()) return;
     const base = getComputedStyle(el).filter, from = base === 'none' ? '' : base, col = HIT_COLOR[kind];
     el.animate([
@@ -358,7 +368,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   function swayBuildings(ms, deg, env = () => 1, lean = 0) {
     if (muted || stopped || reduced()) return;
     const n = Math.max(2, Math.round(ms / 33));
-    stage()?.querySelectorAll('.ff-vt').forEach(b => {
+    buildings().forEach(b => {
       const p = rnd(0, 6), f = rnd(1.6, 2.6);
       b.animate(Array.from({ length: n + 1 }, (_, i) => {
         const k = i / n, e = i === n ? 0 : env(k);
@@ -368,7 +378,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   }
 
   // 글씨가 있는 창(상단 버튼·결과 창·팝업) 자리는 매 프레임 지워서, 연출이 글씨를 덮지 않게 해요
-  const COVER = '.ff-hud > *, .ff-pop, .ff-popsheet, [role="dialog"]';
+  const COVER = '.ff-hud > *, .ff-pop, .ff-popsheet, [role="dialog"], .duel-pip';
   function keepClear() {
     const el = stage();
     if (!el) return;
@@ -1490,7 +1500,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   function tickerY(h) {
     const el = stage(); if (!el) return 56;
     const controls = layer.lastElementChild, belowControls = controls.offsetTop + controls.offsetHeight + 8;
-    const vts = [...el.querySelectorAll('.ff-vt')].map(b => b.getBoundingClientRect()).filter(r => r.width);
+    const vts = buildings().map(b => b.getBoundingClientRect()).filter(r => r.width);
     if (!vts.length) return belowControls;
     const low = vts.reduce((m, r) => (r.top + r.height * 0.81 > m.top + m.height * 0.81 ? r : m));
     const want = (low.top + low.height * 0.81 - box.y) / box.k + Math.max(26, low.width / box.k * 0.62);

@@ -147,10 +147,10 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
         fountain.style.top = `${plan.fountain.y}px`;
       }
       layer.innerHTML = plan.sprites.map((sprite, i) => {
-        const {left,top,width,height,id,name,block,slot,level,town,piece} = sprite;
+        const {left,top,width,height,id,name,block,slot,level,town,piece,members} = sprite;
         const tagged = tagShown(sprite);
         const label = tagged ? tagOf(sprite) : null;
-        const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(lossOf(sprite))}" data-sprite="${i}"${sprite.id === plan.previewSprite ? ' data-preview' : ''} aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
+        const attributes = `class="ff-vt" data-k="${esc(town ?? id)}"${members ? ` data-members="${esc(members.map(member => member.id).join(' '))}"` : ''}${piece?.i ? ' tabindex="-1"' : ''} data-site="${esc(block)}:${slot}" data-level="${level}" data-damage="${damageState(lossOf(sprite))}" data-sprite="${i}"${sprite.id === plan.previewSprite ? ' data-preview' : ''} aria-label="${esc(name)}" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px"`;
         const tag=`<span class="vtag ${label?.cls ?? ''}" data-tag="${i}" style="--n:${i};left:${left+width/2}px;top:${top}px" ${tagged?'':'hidden'}>${label?.text ?? ''}</span>`;
         const info = attributes.replace(`aria-label="${esc(name)}"`, `aria-label="${esc(name)}, ${esc(SEC[sprite.sector] ?? '')}"`);
         return (interactive ? `<button type="button" data-a="bld" ${home && !tutorial ? `aria-pressed="${id === selectedId}"` : ''} ${attributes}></button>`
@@ -436,10 +436,13 @@ export function districtStreet({holdings, cash, interactive, seats, layout = 'ho
       const moving = [];
       if (current && !still.matches && (animate.length || soft.length)) {
         current.sprites.forEach(stock => {
-          const key = [stock.id, stock.town].find(k => k != null && (animate.includes(k) || soft.includes(k)));
+          // 묶음 마을은 구성 종목이 맞아도 움직여요. 맞은 종목(animate)이 있으면 그쪽이 먼저예요.
+          const ids = [stock.id, stock.town, ...(stock.members?.map(member => member.id) ?? [])];
+          const key = ids.find(k => k != null && animate.includes(k)) ?? ids.find(k => k != null && soft.includes(k));
           if (key == null) return;
           const next = damageState(lossOf({change: valueFor(stock, changes), weak: valueFor(stock, weaks)}));
-          if (soft.includes(key) && next === damageState(lossOf(stock))) return;   // 모습이 그대로면 건너뛰어요
+          // 모습이 그대로면 건너뛰어요. 묶음 마을은 종목마다 맞아서, 모습이 바뀔 때만 한 번 무너져요
+          if ((soft.includes(key) || stock.members) && next === damageState(lossOf(stock))) return;
           const made = buildingCopy(stock);
           if (made) moving.push([made, next, soft.includes(key) && !animate.includes(key)]);
         });

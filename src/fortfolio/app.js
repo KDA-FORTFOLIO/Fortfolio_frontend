@@ -2126,7 +2126,8 @@ async function refreshDuel(){
 }
 setInterval(()=>{
  syncDuelSocket();
- if(!duelSocket?.live||duelStale)refreshDuel();
+ // 마감이 한참 지났는데 소식이 없으면 연결이 말없이 끊긴 거라 직접 읽어요.
+ if(!duelSocket?.live||duelStale||duelLeft(raid?.duel)<-5000)refreshDuel();
 },DUEL_POLL);
 async function duelAction(request,failure){
  const z=raid;
