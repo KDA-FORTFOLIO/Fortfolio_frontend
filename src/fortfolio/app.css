@@ -281,6 +281,8 @@ html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transfo
 .ff-tutorial-levels .plot{height:40px;align-items:end}
 .ff-tutorial-levels b{font-size:11px}
 .ff-tutorial-levels small{font-size:11px;word-break:keep-all}
+/* PC의 휴대폰 틀은 폭이 좁아서(270px) 금액 세 개가 서로 겹쳐요. */
+html:not([data-webview]) .ff-tutorial-levels small{font-size:9px;letter-spacing:-.03em}
 .loop{display:grid;gap:8px}.loop div{display:grid;grid-template-columns:38px 1fr;gap:10px;align-items:center;padding:11px;border-radius:14px;background:#fff}.loop i{width:38px;height:38px;border-radius:12px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center}.loop b{display:block;font-size:13px}.loop small{font-size:11px;color:var(--ink-muted)}
 /* 학습 */
 .lrn .ff-village{touch-action:pan-y;overflow:hidden}

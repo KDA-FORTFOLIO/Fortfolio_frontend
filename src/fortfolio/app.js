@@ -46,10 +46,20 @@ function syncVillageLight(){
  return true;
 }
 syncVillageLight();
+// 구형 브라우저(크롬 127 이하 등)는 CSS zoom으로 키운 요소의 위치를 키우기 전 값으로 알려줘요.
+function rectsFollowZoom(){
+ const probe=document.createElement('div');
+ probe.style.cssText='position:absolute;visibility:hidden;width:10px;zoom:2';
+ document.documentElement.append(probe);
+ const follows=probe.getBoundingClientRect().width>15;
+ probe.remove();
+ return follows;
+}
 function zoom(){
  const {style,clientWidth:width}=document.documentElement;
  if(webview){
-  style.setProperty('--learning-hand-scale',Math.max(1,Math.min(1.2,width/325)));
+  // 그런 브라우저에서 손패를 키우면 튜토리얼 강조 상자가 카드에서 밀려나서, 원래 크기로 둬요.
+  style.setProperty('--learning-hand-scale',rectsFollowZoom()?Math.max(1,Math.min(1.2,width/325)):1);
   return;
  }
  style.setProperty('--z',width<=560?Math.min(1.4,(width-16)/270):Math.max(.9,Math.min(1.7,(innerHeight-24)/600,(width-200)/270)));
@@ -2665,7 +2675,7 @@ function visibleGuideRect(el, ph, bounds){
  return {left,top,width:Math.max(0,right-left),height:Math.max(0,bottom-top)};
 }
 function tutorialLevels(){
- const labels=[won(LEVEL_KRW[0])+' 미만',won(LEVEL_KRW[0])+'부터',won(LEVEL_KRW[1])+'부터'];
+ const labels=[won(LEVEL_KRW[0])+' <wbr>미만',won(LEVEL_KRW[0])+'<wbr>부터',won(LEVEL_KRW[1])+'<wbr>부터'];
  return `<span class="ff-tutorial-levels" role="group" aria-label="같은 종목의 평가금액별 건물 예시">${labels.map((label,i)=>
   `<span data-level="${i+1}">${shopArt('it',40,52,i+1)}<b>Lv.${i+1}</b><small>${label}</small></span>`).join('')}</span>`;
 }
@@ -2698,7 +2708,12 @@ function coach(){
   const z=ph.getBoundingClientRect(),k=z.width/ph.offsetWidth;
   const left=z.left+ph.clientLeft*k,top=z.top+ph.clientTop*k;
   const bounds={left,top,right:left+ph.clientWidth*k,bottom:footer?.getBoundingClientRect().top??top+ph.clientHeight*k};
-  const r=el&&visibleGuideRect(el,ph,bounds);
+  // 강조 테두리는 대상 바깥으로 7px 나가요. 화면 끝에 붙은 대상은 그만큼 안으로 들여야 테두리가 다 보여요.
+  const edge=7*k,inner={left:left+edge,top:top+edge,right:bounds.right-edge,bottom:bounds.bottom-edge};
+  // 전투 결과 목록은 아래에 붙은 보상 버튼 밑으로 이어져서, 버튼 위까지만 둘러요.
+  const claim=el?.matches('.raid-plays')&&ph.querySelector('[data-a="tutorialClaim"]');
+  if(claim)inner.bottom=Math.min(inner.bottom,claim.getBoundingClientRect().top-edge);
+  const r=el&&visibleGuideRect(el,ph,inner);
   const visible=!!(r?.width&&r.height);
   const x=visible?(r.left-left)/k:ph.clientWidth/2;
   const y=visible?(r.top-top)/k:(bounds.bottom-top)/k/2;
