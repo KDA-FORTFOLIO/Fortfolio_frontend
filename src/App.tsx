@@ -79,14 +79,11 @@ export default function App({ frame, onReady }: { frame?: Frame; onReady: (nickn
                 {statusBar}
                 {!webview && <div className="ff-host">FortFolio</div>}
                 {screen === 'enter' ? (
-                  <>
-                    <EnterScreen onEnter={({ nickname, created }) => {
-                      setNickname(nickname)
-                      if (created) setWelcome(`${nickname}님, 환영해요`)
-                      setScreen('app')
-                    }} />
-                    <div className="pf gate-demo"><a className="ff-btn ff-btn--flat" href="?demo=1">모의 게임 체험</a></div>
-                  </>
+                  <EnterScreen onEnter={({ nickname, created }) => {
+                    setNickname(nickname)
+                    if (created) setWelcome(`${nickname}님, 환영해요`)
+                    setScreen('app')
+                  }} />
                 ) : screen === 'checking' ? (
                   <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: loadingMarkup('내 마을을 불러오는 중이에요') }} />
                 ) : (
