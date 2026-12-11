@@ -352,7 +352,7 @@ const exampleRate=()=>{const base=S.hold.gk?.a??(connectedAccount?S.px.gk:STOCKS
 const bld=()=>held().reduce((a,h)=>a+h.v,0),tot=()=>bld()+S.cash;
 // 보유 종목 수익률은 평균 매수가 기준이에요. 전일 종가 기준이면 산 직후에도 그날 등락만큼 손익이 생겨 보여요.
 const buyRate=k=>{if(k==='gk')return exampleRate();const h=S.hold[k],r=h?.a>0?(valueOf(k,h)/(h.q*h.a)-1)*100:NaN;return Number.isFinite(r)?r:null};
-const TIERS=['브론즈','실버','골드','플래티넘','다이아몬드','영웅'],TCUT=[0,10500000,13000000,17000000,25000000,50000000]; // 임시 구간
+const TIERS=['브론즈','실버','골드','플래티넘','다이아몬드','영웅'],TCUT=[0,1e7,3e7,1e8,1e9,1e10]; // 서버 TIERS와 같은 실제 주식 보유액 구간(1천만·3천만·1억·10억, 2026-12-11). 영웅은 체험 모드에서만 100억
 // 가장 높은 티어는 영웅이에요. 서버는 master로 보내요.
 const TIER_NAMES={bronze:'브론즈',silver:'실버',gold:'골드',platinum:'플래티넘',diamond:'다이아몬드',hero:'영웅',master:'영웅'};
 const tier=()=>account?TIER_NAMES[account.tier]??account.tier:TIERS[TCUT.filter(c=>tot()>=c).length-1];
