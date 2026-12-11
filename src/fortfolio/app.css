@@ -1636,10 +1636,8 @@ html:not([data-webview]) .ff .ff-tier-track{padding-inline:9%}
 .ff .duel-actions .ff-raid-pending{position:static;translate:none;justify-self:center;max-width:100%!important}
 .ff .raid-actions.duel-actions{grid-template-columns:minmax(0,1fr)}
 .ff .duel-forfeit p{margin:0}
-.ff .duel-score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px;font-size:14px}
-.ff .duel-score>span{display:flex;align-items:baseline;justify-content:center;gap:5px;min-width:0}
-.ff .duel-score>span>span,.ff .duel-tabs button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ff .duel-score b,.ff .duel-tabs em{flex:none;color:#7a4a00;white-space:nowrap}
+.ff .duel-tabs button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ff .duel-tabs em{flex:none;color:#7a4a00;white-space:nowrap}
 .ff .ff-friend-tabs.duel-tabs{grid-template-columns:repeat(2,minmax(0,1fr));margin:4px 0 8px}
 .ff .ff-req-kind{justify-self:start;width:max-content;margin-top:2px;padding:1px 7px;border-radius:99px;background:#e6e8ef;color:var(--ink-muted);font-size:10px;font-style:normal;font-weight:800}
 .ff .ff-req-kind.is-duel{background:color-mix(in srgb,var(--brand) 16%,#fff);color:var(--brand)}

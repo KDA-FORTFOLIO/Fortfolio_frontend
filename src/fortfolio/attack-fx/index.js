@@ -264,6 +264,8 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     const pieces = all.filter(b => b.dataset.members?.split(' ').includes(String(t.id)));
     return pieces[pieces[0]?.dataset.members.split(' ').indexOf(String(t.id)) % pieces.length];
   }
+  // 흔들 마을. 대전에선 바깥 판(.ff-village)에 작은 창도 들어 있어서 큰 마을 거리만 흔들어요.
+  const shaken = () => stage()?.querySelector(stage().querySelector('.duel-pip') ? '.ff-street' : '.ff-street, .ff-village');
   function spot(t) {
     const el = building(t);
     if (!el) return null;
@@ -308,7 +310,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
     } };
   }
   function shake(ms = 280, amp = 5, steps = 6) {
-    const el = stage()?.querySelector('.ff-street, .ff-village');
+    const el = shaken();
     if (!muted && !stopped) IMPACT[kind]?.(amp);
     if (!el || reduced()) return;
     el.animate(Array.from({ length: steps }, (_, i) => {
@@ -359,7 +361,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
       const y = e * 0.45 * (Math.sin(s * TAU * 3.1 + ph[2]) + rnd(-0.3, 0.3)), r = e * 0.07 * Math.sin(s * TAU * 1.7 + ph[1]);
       return { transform: `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) rotate(${r.toFixed(3)}deg)` };
     });
-    const el = stage()?.querySelector('.ff-street, .ff-village');
+    const el = shaken();
     el?.animate(frames, { duration: ms });
     canvas.animate(frames, { duration: ms });
     swayBuildings(ms, amp * sway, env);
@@ -850,7 +852,7 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   }
   function rumbleLite(ms, amp) {             // 태풍: 마을 전체가 바람에 계속 덜덜 떨려요(지진보다 잘고 빠르게)
     if (muted || stopped || reduced()) return;
-    const el = stage()?.querySelector('.ff-street, .ff-village'), n = Math.round(ms / 40);
+    const el = shaken(), n = Math.round(ms / 40);
     el?.animate(Array.from({ length: n + 1 }, (_, i) => {
       const e = i === n ? 0 : amp * Math.sin(i / n * Math.PI);
       return { transform: `translate(${(e * rnd(-1, 1)).toFixed(2)}px,${(e * rnd(-0.4, 0.4)).toFixed(2)}px)` };

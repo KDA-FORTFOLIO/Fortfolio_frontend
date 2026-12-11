@@ -2164,15 +2164,14 @@ function duelResult(z){
  let body='<p class="ctr mut">공격 기록이 없어요</p>';
  if(shown){
   const village=z.villages[shown.by===nickname?other:nickname];
-  body=starRow(shown.attack.stars,true)+(village?raidPlays(attackServerResult(village.s,village.holdings,shown.attack),true,village.holdings,shown.by!==nickname):'');
+  body=village?raidPlays(attackServerResult(village.s,village.holdings,shown.attack),true,village.holdings,shown.by!==nickname):'';
  }
- const score=`<p class="duel-score"><span><span>나</span> <b>★${nickname===d.challenger?d.challenger_stars:d.opponent_stars}</b></span><span><span>${esc(other)}</span> <b>★${nickname===d.challenger?d.opponent_stars:d.challenger_stars}</b></span></p>`;
  const forfeit=d.forfeited_by?`<p class="ctr mut">${d.forfeited_by===nickname?'대전을 포기했어요':esc(d.forfeited_by)+'님이 포기했어요'}</p>`:'';
  const mine=nickname===d.challenger?d.challenger_rematch:d.opponent_rematch;
  const foot=tied?(mine?'<p class="ctr mut" role="status">상대가 재경기를 정하길 기다리고 있어요</p>'
   :`<p class="ctr mut">별이 같아요. 재경기할까요?</p><div class="row2">${btn('그만하기','duelRematch:no','flat',z.busy?'disabled':'')}${btn('재경기','duelRematch:yes','pri',z.busy?'disabled':'')}</div>`)
   :`<div class="row2">${btn('내 마을로','go:home','flat')}${btn('친구 목록','go:friends')}</div>`;
- return `<section class="ff-popsheet raid-result duel-result" role="dialog" aria-label="대전 결과"><h3 class="popt ctr">${title}</h3>${score}${forfeit}${tabs}<div class="duel-play">${body}</div>${foot}</section>`;
+ return `<section class="ff-popsheet raid-result duel-result" role="dialog" aria-label="대전 결과">${shown?starRow(shown.attack.stars,true):''}<h3 class="popt ctr">${title}</h3>${forfeit}${tabs}<div class="duel-play">${body}</div>${foot}</section>`;
 }
 const duelForfeitButton=(z,style='pri')=>btn('포기하기','duelForfeit:ask',style,z.busy?'disabled':'');
 const duelForfeitDialog=z=>`<div class="scrim" data-a="duelForfeit:no"></div>
