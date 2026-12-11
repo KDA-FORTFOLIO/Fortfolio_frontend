@@ -2713,7 +2713,8 @@ function coach(){
   // 전투 결과 목록은 아래에 붙은 보상 버튼 밑으로 이어져서, 버튼 위까지만 둘러요.
   const claim=el?.matches('.raid-plays')&&ph.querySelector('[data-a="tutorialClaim"]');
   if(claim)inner.bottom=Math.min(inner.bottom,claim.getBoundingClientRect().top-edge);
-  const r=el&&visibleGuideRect(el,ph,inner);
+  // 올라온 카드는 뒤집고 밀면 3D로 돌고 움직여요. 테두리가 따라 흔들리지 않게 그 바깥의 카드 자리에 맞춰요.
+  const r=el&&visibleGuideRect(el.closest('.battle-preview-size')??el,ph,inner);
   const visible=!!(r?.width&&r.height);
   const x=visible?(r.left-left)/k:ph.clientWidth/2;
   const y=visible?(r.top-top)/k:(bounds.bottom-top)/k/2;

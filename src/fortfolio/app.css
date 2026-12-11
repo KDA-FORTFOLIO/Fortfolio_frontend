@@ -263,7 +263,7 @@ html:not([data-webview]) .ff-home-dialog{right:auto;bottom:auto;margin:0;transfo
 .vtag{position:absolute;z-index:3;transform:translate(-50%,-50%);padding:2px 8px;border-radius:99px;background:#fff;box-shadow:var(--shadow-hud);font-size:11px;font-weight:700;color:var(--ink-muted);white-space:nowrap;animation:pop .3s calc(.35s + var(--n)*.25s) both}.vtag.down{color:var(--down)}.vtag.up{color:var(--up)}@keyframes pop{from{opacity:0;transform:translate(-50%,0) scale(.6)}}
 .shake .ff-vt{animation:shk .12s 10 alternate}@keyframes shk{from{translate:-1px 0}to{translate:1px 0}}
 /* 튜토리얼 */
-.spot{--dim:rgba(12,16,34,.32);--ring:0 0 0 3px #fff,0 0 0 6px var(--brand),0 0 16px 9px rgba(255,255,255,.75);position:absolute;z-index:20;border-radius:16px;box-shadow:var(--ring),0 0 0 2000px var(--dim);pointer-events:none}.spot.none{box-shadow:0 0 0 2000px var(--dim)}.spot.lite{--dim:transparent}.spot.do:not(.none){animation:pls 1.1s ease-in-out infinite}@keyframes pls{50%{box-shadow:0 0 0 3px #fff,0 0 0 9px var(--brand),0 0 22px 14px rgba(255,255,255,.7),0 0 0 2000px var(--dim)}}
+.spot{--dim:rgba(12,16,34,.32);--ring:0 0 0 3px #fff,0 0 0 6px var(--brand),0 0 16px 9px rgba(255,255,255,.75);position:absolute;z-index:20;border-radius:16px;box-shadow:var(--ring),0 0 0 2000px var(--dim);pointer-events:none}.spot.none{box-shadow:0 0 0 2000px var(--dim)}.spot.lite{--dim:transparent}
 .coach{position:absolute;z-index:22;left:10px;right:10px;display:flex;justify-content:center;align-items:flex-end;gap:13px;pointer-events:none}
 .coach--left{justify-content:flex-start;padding-left:14px}
 .tut-lit{z-index:21!important}
