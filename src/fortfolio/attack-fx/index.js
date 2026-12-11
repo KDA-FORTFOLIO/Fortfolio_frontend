@@ -461,9 +461,21 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
   }
 
   const ATTACK = { missile: missileAttack, gas: gasAttack, quake: quakeAttack, typhoon: typhoonAttack, flood: floodAttack, fire: fireAttack, lightning: lightningAttack, cash: cashAttack, chain: chainAttack };
+  // 묶음 마을은 한 번만 쳐요(가장 많이 내린 종목으로). 종목 수만큼 치면 번개·사슬처럼 차례로 치는 연출이 그만큼 길어져요.
+  function onePerTown() {
+    const seen = new Set();
+    hits.splice(0, hits.length, ...hits.filter(h => {
+      const town = building(h)?.dataset.members;
+      if (!town) return true;
+      if (seen.has(town)) return false;
+      seen.add(town);
+      return true;
+    }));
+  }
   async function run() {
     await loadArt();
     if (stopped) return;
+    onePerTown();
     if (reduced()) { skip(); return; }
     sync();
     raf = requestAnimationFrame(loop);
@@ -492,7 +504,8 @@ export function playAttack({ stage, card, key, type, name, targets, onHit }) {
       const ready = () => {                    // 조준이 끝나고, 전투기가 표적 바로 앞까지 왔을 때 쏴요
         const s = spot(t);
         if (stopped || muted || !s) return resolve();
-        if (jet.t < LOCKED + i * TIMING.stagger || (jet.at().x < s.x - 100 && jet.t < FLY * 0.8)) return setTimeout(ready, 30);
+        // 표적이 많아도 전투기가 사라지기(FLY) 전에 다 쏴요. 사라지면 jet.t가 멈춰서 영영 기다리게 돼요.
+        if (jet.t < Math.min(LOCKED + i * TIMING.stagger, FLY * 0.8) || (jet.at().x < s.x - 100 && jet.t < FLY * 0.8)) return setTimeout(ready, 30);
         const from = jet.launch();                                     // 날개 밑에 걸린 미사일이 하나씩 떨어져 나가요
         sfx('whoosh');
         add(missile(from, { x: s.x, y: s.hit }, TIMING.flight, () => {
