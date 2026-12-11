@@ -462,6 +462,7 @@ const homeScreen = () => {
    draw();
    $('.ff-home-name')?.focus({preventScroll:true});
   } : undefined,
+  hideTools: S.tut != null,
   alerts: S.tut != null ? 0 : connectedAccount ? unseenAttacks : (S.atks || []).filter(a => !a.seen).length,
   friendRequests: requestCount(),
   cash: S.cash,
@@ -1735,9 +1736,11 @@ function playLivePractice(){
 // ── 전투: 구름이 지나가면 상대 마을에 도착해요. 공격하거나 다른 마을로 넘어가요.
 // 실제 계정은 서버의 다른 플레이어 마을, 체험 모드는 예시 마을이에요.
 const RAID_CARDS=3;
+// 튜토리얼 연습 전투는 한 장만 써요.
+const raidCards=z=>z?.tutorial?1:RAID_CARDS;
 const RAID_NAMES=['구름 마을 21','단풍 마을 63','호수 마을 05','새벽 마을 48','달빛 마을 77','초록 마을 19','파도 마을 92','솔숲 마을 30'];
 const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
-// 튜토리얼 연습 전투(2026-12-11): 실제 전투와 같은 화면에서 가상의 연습 마을을 카드 3장으로 공격해요.
+// 튜토리얼 연습 전투(2026-12-11): 실제 전투와 같은 화면에서 가상의 연습 마을을 카드 한 장으로 공격해요.
 // 업종이 셋뿐이고 손패 6장 중 3장이 그 업종에 크게 닿는 카드라, 처음 해도 별을 받기 쉬워요.
 // 피해·시장 평균은 교육용 영향표로 계산하고, 보상(10만 원)만 서버 튜토리얼 공격으로 받아요.
 const TUTORIAL_RAID={id:'tutorial',t:'연습 마을',hold:[['반짝반도체','it',50],['씽씽자동차','mobility',25],['든든은행','finance',25]]};
@@ -1752,12 +1755,6 @@ function tutorialPlay(z,card){
  const rows=z.holdings.map(h=>{const change=impact(card,h.name,h.sector);return {name:h.name,change,reason:reason(card,h.sector,change)}});
  const change=total(card,z.s.hold),market=kospi(card);
  return {card,change,market,star:change<market,rows,hit:new Map(z.holdings.map((h,i)=>[h.id,rows[i].change]))};
-}
-function tutorialRaidResult(z){
- const steps=stack(z.holdings,z.plays);
- return {source:'tutorial',targetId:String(z.s.id),villageReturnPercent:Math.max(-100,z.plays.reduce((sum,play)=>sum+play.change,0)),
-  buildings:steps.at(-1).buildings,steps,cards:z.plays.map(({card,change,market,star,rows})=>({card,change,market,star,rows})),
-  stars:z.plays.filter(play=>play.star).length,reward:TUTORIAL_REWARD};
 }
 function newRaid(){
  const t=shuffle(RAID_NAMES.filter(n=>n!==raid?.s.t))[0],picks=shuffle(BASE.filter(c=>c!=='gk')).slice(0,3+Math.floor(Math.random()*4));
@@ -2250,12 +2247,12 @@ function raidSlots(z){
  if(!slotsOn(z))return '';
  // 마을 상단은 게이지보다 먼저 그려져요: 아직 게이지가 안 움직인 마지막 카드의 별도 날아오는 중으로 쳐요.
  const last=z.plays.length-1,won=(p,i)=>p&&(p.star??(p.market!=null&&p.change<p.market))&&!(i===last&&(z.gaugePlay!==p||z.starFlying===i));
- return `<span class="raid-slots" role="img" aria-label="별 ${z.plays.filter(won).length}개">${Array.from({length:RAID_CARDS},(_,i)=>
+ return `<span class="raid-slots" role="img" aria-label="별 ${z.plays.filter(won).length}개">${Array.from({length:raidCards(z)},(_,i)=>
   `<i class="raid-slot${won(z.plays[i],i)?' on':''}" data-i="${i}">${STAR}</i>`).join('')}</span>`;
 }
 // 낸 카드는 손패 뒤로 보내고 남은 사용 횟수를 함께 보여 줘요.
 function cardPicker(z,act,controls='',selected=z.sel){
- const capacity=Math.min(RAID_CARDS,z.cards.length);
+ const capacity=Math.min(raidCards(z),z.cards.length);
  // 대전은 시간이 지나 넘어간 차례도 기회 하나를 써요(서버의 my_turns_left).
  const remaining=Math.max(0,z.duel?.my_turns_left!=null?Math.min(capacity,z.duel.my_turns_left):capacity-z.picked.length);
  const status=`${controls}<p class="raid-count" role="status">사용 가능 카드 ${remaining}/${capacity}</p>${raidGauge(z)}`;
@@ -2416,7 +2413,7 @@ function raidDetail(result){
 async function playRaid(flight=Promise.resolve(true)){
  const z=previewBattle(),screen=R.s;
  if(!z?.sel||z.phase!=='pick'||R.quit||z.portfolio)return;
- const card=z.sel,final=Boolean(z.duel)||z.picked.length===RAID_CARDS-1,gone=()=>previewBattle()!==z||R.s!==screen;
+ const card=z.sel,final=Boolean(z.duel)||z.picked.length===raidCards(z)-1,gone=()=>previewBattle()!==z||R.s!==screen;
  const records=Boolean(z.owner||z.quest);
  z.phase='processing';z.launching=true;z.submitting=final&&records;
  let waiting=records,waitTimer;
@@ -2506,8 +2503,7 @@ async function playRaid(flight=Promise.resolve(true)){
    const play=records?serverPlay(card,(z.preview?.card===card?await z.preview.result:null)??await stressTest(card,z.positions),serverCards?.find(c=>c.code===card)?.context?.kospi_change_pct):z.tutorial?tutorialPlay(z,card):practicePlay(z.s,card,z.holdings,z.picked.length);
    z.plays.push(play);
    step=stack(z.holdings,z.plays).at(-1);
-   if(final&&z.tutorial)z.result=tutorialRaidResult(z);
-   else if(final){
+   if(final&&!z.tutorial){
     z.result=practiceRaidResult(z.s,[...z.picked,card],z.holdings);
     logSent({id:'demo-'+Date.now(),who:z.s.t,icon:null,t:Date.now(),change:z.result.villageReturnPercent,reward:z.result.reward,rows:z.holdings.map((h,i)=>({name:h.name,change:z.result.buildings[i]?.returnPercent??0}))});
    }
@@ -2542,7 +2538,6 @@ async function playRaid(flight=Promise.resolve(true)){
  }
  if(!final){
   if(z.quest){z.phase='explain';draw();$('[data-a="explainNext"]')?.focus({preventScroll:true});return}
-  if(z.tutorial){S.tut=z.picked.length===1?TUT_GAUGE:CARD_PICK_GUIDE;z.readCard=false;save()}
   z.phase='pick';draw();
   $('.battle-hand-row [data-a^="pick:"]')?.focus({preventScroll:true});
   return;
@@ -2556,7 +2551,13 @@ async function playRaid(flight=Promise.resolve(true)){
   return;
  }
  // 세 번째 카드도 첫째·둘째처럼 아래 게이지(시장 평균과 비교)와 별이 날아가는 모습을 다 보여 준 뒤 결과 창을 열어요.
- if(z.tutorial){S.tut=TUT_RESULT;save()}
+ if(z.tutorial){
+  // 결과 창 없이 게이지만 설명하고, 화면을 누르면 마을로 돌아가요.
+  S.tut=TUT_GAUGE;save();
+  if(await revealLast(z,card,gone))return;
+  z.phase='pick';z.submitting=false;draw();
+  return;
+ }
  if(await revealLast(z,card,gone))return;
  z.phase='end';z.submitting=false;draw();
  if(fx===mine)mine.aftermath();
@@ -2628,7 +2629,7 @@ function battleGuide(){
   const hit=play.star??play.change<play.market;
   return ['battle','.raid-gauge',hit
    ?'위기는 모든 마을에 와요. 막대의 선이 <b>시장 평균</b>(국내 전 종목 평균)이에요. 이 마을이 평균보다 더 떨어진 <b>금색만큼이 약점</b>이고, 약점을 찌르면 <b>별 하나</b>를 받아요.'
-   :'위기는 모든 마을에 와요. 막대의 선이 <b>시장 평균</b>(국내 전 종목 평균)이에요. 이번 카드는 이 마을을 평균만큼도 못 떨어뜨려서 별이 없어요. 큰 업종에 닿는 카드를 골라 봐요.','explain',1];
+   :'위기는 모든 마을에 와요. 막대의 선이 <b>시장 평균</b>(국내 전 종목 평균)이에요. 이번 카드는 이 마을을 평균만큼도 못 떨어뜨려서 별이 없어요.','explain',1];
  }
  if(S.tut===TUT_RESULT){
   if(z.phase!=='end')return null;
@@ -3435,15 +3436,12 @@ raidBack:()=>{if(raid?.phase!=='pick'||raid.picked.length)return;leaveRaid(raid)
 raidNext:()=>travel(),raidUse:()=>playRaid(),
 tutorialClaim:()=>{
  const z=raid;
- if(!z?.tutorial||z.phase!=='end'||z.claiming)return;
- S.tut=TUT_CLAIM;   // 실패하면 이 버튼부터 다시 눌러요
+ if(!z?.tutorial||!z.plays.length||z.claiming)return;
  const home=()=>{raid=null;S.tut=tutorialCheckpoint.sell.guide;R={s:'home'};save()};
  if(!connectedAccount){S.cash+=1e7;S.px.gk=11000;home();draw();return}
  z.claiming=true;
  // 보상은 서버 튜토리얼 공격으로 받아요(이 단계에서 받은 손패 카드 한 장을 보내요).
- return tutorialAction('attack',()=>playTutorial(tutorialCards[0]?.code??z.picked[0]),result=>{
-  home();toast('연습 보상을 받았어요','+'+won(Number(result.reward??TUTORIAL_REWARD)));
- }).finally(()=>{z.claiming=false});
+ return tutorialAction('attack',()=>playTutorial(tutorialCards[0]?.code??z.picked[0]),home).finally(()=>{z.claiming=false});
 },
 raidSheet:()=>{if(sheetDragged){sheetDragged=false;return}if(raid)setSheetPeek(!raid.sheetPeek)},
 raidPortfolio:()=>{
@@ -3590,8 +3588,8 @@ document.addEventListener('click',e=>{if(traveling)return;const j=e.target.close
  if(R.s==='home'&&S.tut!=null&&constructing)return;   // 건물이 다 지어진 뒤에 안내를 넘겨요
  if(t){
   if(t[4]){
-   // 첫 카드 게이지 설명을 넘기면 다음 카드를 고르러 가요.
-   if(R.s==='battle'&&S.tut===TUT_GAUGE){S.tut=CARD_PICK_GUIDE;save();draw();return}
+   // 연습 전투의 게이지 설명을 넘기면 전투가 끝나요.
+   if(R.s==='battle'&&S.tut===TUT_GAUGE){A.tutorialClaim();return}
    tutNext();return;
   }
   const el=$('#app').querySelector(t[1]);

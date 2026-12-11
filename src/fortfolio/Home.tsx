@@ -46,6 +46,7 @@ export interface HomeView {
   alerts: number
   // 퀘스트: 받을 수 있는 단계 상자 수. 튜토리얼 중에는 버튼을 숨겨요(undefined).
   quests?: number
+  hideTools?: boolean
   questGift?: boolean
   friendRequests: number
   cash: number
@@ -103,7 +104,7 @@ function HomeDialog({ title, body, back, foot, dismiss }: HomeDialogView) {
   )
 }
 
-function HomeHeader({ villageName, alerts, quests, questGift, friendRequests, renameVillage, emblem, icon, icons, changeIcon, canLogout }: Pick<HomeView, 'villageName' | 'alerts' | 'quests' | 'questGift' | 'friendRequests' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon' | 'canLogout'>) {
+function HomeHeader({ villageName, hideTools, alerts, quests, questGift, friendRequests, renameVillage, emblem, icon, icons, changeIcon, canLogout }: Pick<HomeView, 'villageName' | 'hideTools' | 'alerts' | 'quests' | 'questGift' | 'friendRequests' | 'renameVillage' | 'emblem' | 'icon' | 'icons' | 'changeIcon' | 'canLogout'>) {
   const [picked, setPicked] = useState<IconChoice | null>(null)
   const [menu, setMenu] = useState(false)
   const exitDialog = useRef<HTMLDialogElement>(null)
@@ -133,7 +134,7 @@ function HomeHeader({ villageName, alerts, quests, questGift, friendRequests, re
             }}>{name}</button>
         ) : <span className="ff-home-name">{name}</span>}
       </h1>
-      <div className="ff-home-tools">
+      {!hideTools && <div className="ff-home-tools">
         {renameVillage && (
           <div className="ff-home-more" onKeyDown={event => {
             if (event.key !== 'Escape' || !menu) return
@@ -172,7 +173,7 @@ function HomeHeader({ villageName, alerts, quests, questGift, friendRequests, re
           <Icon paths={I.quest} />{quests > 0 && <i>{quests}</i>}
           {questGift && <span className="ff-quest-callout" aria-hidden="true">환영 선물 도착!</span>}
         </button>}
-      </div>
+      </div>}
       {canLogout && <dialog className="ff-name-dialog ff-exit-dialog" ref={logoutDialog} aria-labelledby="ff-logout-title"
         onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}>
         <form method="dialog">
